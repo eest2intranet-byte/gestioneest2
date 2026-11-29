@@ -40,178 +40,106 @@
       <h2 style="font-size:16.5px; font-weight:900; color:#0f172a;">E.E.S.T. N°2 de San Fernando</h2>
       <p style="font-size:12px; color:#64748b; font-weight:700; margin-bottom:14px;">"Pbro. Dr. Manuel de San Ginés"</p>
 
-      <!-- PASO 1: BIENVENIDA Y SELECTOR DE PERFIL -->
+      <!-- PASO 1: BIENVENIDA Y ACCESO CON GOOGLE (PERSONAL @abc.gob.ar / FAMILIAS GMAIL) -->
       <div id="loginStepWelcome">
         <p style="font-size:13px; color:#334155; font-weight:700; margin-bottom:12px;">
-          Bienvenido/a. Elegí cómo querés ingresar:
+          Bienvenido/a. Elegí cómo querés ingresar con Google:
         </p>
-
-        <div class="welcome-role-grid">
-          <button type="button" class="welcome-role-btn role-btn-familia" onclick="seleccionarModoLogin('FAMILIA')">
-            <span class="wr-icon">👨‍👩‍👧</span>
-            <span class="wr-text">
-              <strong>Portal de Familias</strong>
-              <small>Asistencia, calificaciones y comunicados del estudiante</small>
-            </span>
-            <span class="wr-arrow">›</span>
-          </button>
-
-          <button type="button" class="welcome-role-btn role-btn-personal" onclick="seleccionarModoLogin('PERSONAL')">
-            <span class="wr-icon">🏫</span>
-            <span class="wr-text">
-              <strong>Personal de la Escuela</strong>
-              <small>Docentes, preceptores, EOE y equipo directivo</small>
-            </span>
-            <span class="wr-arrow">›</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- PASO 2: FORMULARIO DE INGRESO SEGÚN PERFIL -->
-      <div id="loginStepForm" style="display:none;">
-        <div class="login-form-topbar">
-          <button type="button" class="btn-back-welcome" onclick="volverABienvenidaLogin()">← Volver</button>
-          <span id="loginModeBadge" class="login-mode-pill">Portal</span>
-        </div>
-
-        <div id="loginHintBox" class="login-hint-box" style="display:none;"></div>
 
         <div id="loginErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:12px;"></div>
 
-        <div class="form-group" style="text-align:left; margin-bottom:10px;">
-          <label id="lblAuthInputUser">Usuario</label>
-          <input type="text" id="authInputUser" placeholder="Tu usuario" autocomplete="username">
+        <div class="welcome-role-grid">
+          <button type="button" class="welcome-role-btn role-btn-familia" onclick="iniciarLoginConGoogle('FAMILIA')">
+            <span class="wr-icon">👨‍👩‍👧</span>
+            <span class="wr-text">
+              <strong>Portal de Familias (Google)</strong>
+              <small>Ingresá con tu correo Gmail personal (no @abc.gob.ar)</small>
+            </span>
+            <span class="wr-arrow">›</span>
+          </button>
+
+          <button type="button" class="welcome-role-btn role-btn-personal" onclick="iniciarLoginConGoogle('PERSONAL', false)">
+            <span class="wr-icon">🏫</span>
+            <span class="wr-text">
+              <strong>Personal de la Escuela (@abc.gob.ar)</strong>
+              <small>Docentes, preceptores, EOE, Secretaría y Dirección</small>
+            </span>
+            <span class="wr-arrow">›</span>
+          </button>
         </div>
 
-        <div class="form-group" style="text-align:left; margin-bottom:10px;">
-          <label id="lblAuthInputPass">Contraseña</label>
-          <input type="password" id="authInputPass" placeholder="Tu contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter') iniciarSesionSistema()">
-        </div>
-
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px; font-size:12px; color:#475569;">
-          <input type="checkbox" id="authChkRemember" checked style="width:16px; height:16px;">
-          <label for="authChkRemember" style="cursor:pointer; font-weight:700;">Recordar mi sesión en este dispositivo</label>
-        </div>
-
-        <button type="button" id="btnSubmitLogin" class="btn-main btn-print-blue" style="width:100%;" onclick="iniciarSesionSistema()">
-          Ingresar
-        </button>
-
-        <button type="button" class="btn-outline" style="width:100%; margin-top:8px; font-size:12px; color:#475569; border-color:#cbd5e1;" onclick="abrirRecuperarClaveLogin()">
-          🔑 ¿Olvidaste tu contraseña? Recuperarla por correo
-        </button>
-
-        <div id="boxLinkRegistroPersonal" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
-          <button type="button" class="btn-outline" style="width:100%; border-color:#93c5fd; color:#1e3a8a; font-weight:800;" onclick="abrirRegistroPersonalLogin()">
-            ✨ ¿Sos personal nuevo? Crear mi cuenta (@abc.gob.ar)
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
+          <button type="button" class="btn-outline" style="width:100%; font-size:11.5px; color:#64748b; border-color:#cbd5e1;" onclick="iniciarLoginConGoogle('PERSONAL', true)">
+            🛡️ Acceso Administrador Inicial (eest2intranet@gmail.com)
           </button>
         </div>
       </div>
 
-      <!-- PASO 3: AUTOREGISTRO DE PERSONAL CON @abc.gob.ar -->
-      <div id="loginStepRegister" style="display:none; text-align:left;">
+      <!-- PASO 2A: PRIMER INGRESO PERSONAL (@abc.gob.ar) -->
+      <div id="loginStepOnboardPersonal" style="display:none; text-align:left;">
         <div class="login-form-topbar">
-          <button type="button" class="btn-back-welcome" onclick="volverALoginPersonalDesdeRegistro()">← Volver al Login</button>
-          <span class="login-mode-pill mode-personal">✨ Crear Cuenta Personal</span>
+          <button type="button" class="btn-back-welcome" onclick="cancelarOnboardingGoogle()">← Salir</button>
+          <span class="login-mode-pill mode-personal">🏫 Activar Cuenta Personal</span>
         </div>
-
-        <div id="regErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
-
-        <div id="regSubStep1">
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>DNI (sin puntos — será tu usuario)</label>
-            <input type="text" id="regInputDni" inputmode="numeric" placeholder="Ej: 35123456">
-          </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>Apellido y Nombre</label>
-            <input type="text" id="regInputNombre" placeholder="Ej: GÓMEZ, LAURA">
-          </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>Correo Institucional (@abc.gob.ar)</label>
-            <input type="email" id="regInputEmail" placeholder="tuusuario@abc.gob.ar">
-          </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>Contraseña (mínimo 6 caracteres)</label>
-            <input type="password" id="regInputPass" placeholder="Elegí una contraseña personal">
-          </div>
-          <div class="form-grid" style="margin-bottom:12px;">
-            <div class="form-group">
-              <label>Código de Sector</label>
-              <input type="text" id="regInputCod1" placeholder="Ej: DOC-EEST2">
-            </div>
-            <div class="form-group">
-              <label>2° Cargo (Opcional)</label>
-              <input type="text" id="regInputCod2" placeholder="Ej: PR-EEST2">
-            </div>
-          </div>
-          <button type="button" id="btnRegSolicitarPin" class="btn-main btn-print-blue" style="width:100%;" onclick="solicitarPinRegistroPersonal()">
-            📧 Enviar código de verificación a mi @abc.gob.ar
-          </button>
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:10px;">
+          Sesión verificada con Google: <strong id="onbPerEmail"></strong>
         </div>
-
-        <div id="regSubStep2" style="display:none;">
-          <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px; font-size:12px; margin-bottom:12px; line-height:1.4;">
-            Te enviamos un <b>código de 6 dígitos</b> a <strong id="regLblEmailEnviado"></strong>.<br>
-            Revisá tu casilla (o Correo no deseado) e ingresalo abajo:
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label>Código de Verificación (6 dígitos)</label>
-            <input type="text" id="regInputPin" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:20px; letter-spacing:6px;">
-          </div>
-          <button type="button" id="btnRegConfirmarPin" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarPinRegistroPersonal()">
-            ✅ Confirmar y Activar mi Cuenta
-          </button>
-          <button type="button" class="btn-outline" style="width:100%; margin-top:8px;" onclick="document.getElementById('regSubStep2').style.display='none'; document.getElementById('regSubStep1').style.display='block';">
-            Corregir datos / Reenviar código
-          </button>
+        <div id="onbPerError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>DNI (sin puntos)</label>
+          <input type="text" id="onbPerDni" inputmode="numeric" placeholder="Ej: 35123456">
         </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Apellido y Nombre</label>
+          <input type="text" id="onbPerNombre" placeholder="Ej: GÓMEZ, LAURA">
+        </div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-group">
+            <label>Código de Sector</label>
+            <input type="text" id="onbPerCod1" placeholder="Ej: DOC-EEST2">
+          </div>
+          <div class="form-group">
+            <label>2° Cargo (Opcional)</label>
+            <input type="text" id="onbPerCod2" placeholder="Ej: PR-EEST2">
+          </div>
+        </div>
+        <button type="button" id="btnConfirmarOnbPer" class="btn-main btn-print-blue" style="width:100%;" onclick="confirmarOnboardingPersonalGoogle()">
+          ✅ Activar mi Cuenta Institucional
+        </button>
       </div>
 
-      <!-- PASO 4: RECUPERACIÓN DE CONTRASEÑA POR CORREO -->
-      <div id="loginStepRecover" style="display:none; text-align:left;">
+      <!-- PASO 2B: PRIMER INGRESO FAMILIA (DOBLE CANDADO: DNI + APELLIDO) -->
+      <div id="loginStepOnboardFamilia" style="display:none; text-align:left;">
         <div class="login-form-topbar">
-          <button type="button" class="btn-back-welcome" onclick="volverALoginDesdeRecuperar()">← Volver al Login</button>
-          <span class="login-mode-pill mode-personal">🔑 Recuperar Clave</span>
+          <button type="button" class="btn-back-welcome" onclick="cancelarOnboardingGoogle()">← Salir</button>
+          <span class="login-mode-pill mode-familia">👨‍👩‍👧 Vincular Estudiante</span>
         </div>
-
-        <div id="recErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
-
-        <div id="recSubStep1">
-          <p style="font-size:12px; color:#475569; margin-bottom:10px; line-height:1.4;">
-            Ingresá tu <b>usuario, DNI o correo registrado</b> y te enviaremos un código de 6 dígitos para crear una nueva contraseña.
-          </p>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label>Usuario, DNI o Correo electrónico</label>
-            <input type="text" id="recInputId" placeholder="Ej: 35123456 o usuario@abc.gob.ar" onkeydown="if(event.key==='Enter') solicitarPinRecuperarClave()">
-          </div>
-          <button type="button" id="btnRecSolicitarPin" class="btn-main btn-print-blue" style="width:100%;" onclick="solicitarPinRecuperarClave()">
-            📧 Enviar código de recuperación
-          </button>
+        <div style="background:#f0fdf4; border:1px solid #86efac; color:#166534; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:10px; line-height:1.4;">
+          Correo familiar verificado: <strong id="onbFamEmail"></strong><br>
+          Ingresá el <b>DNI y Apellido</b> de tu hijo/a para vincular tu correo a su legajo.
         </div>
-
-        <div id="recSubStep2" style="display:none;">
-          <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px; font-size:12px; margin-bottom:10px; line-height:1.4;">
-            Enviamos un <b>código de 6 dígitos</b> a <strong id="recLblEmailMask"></strong>. Revisá también <i>Correo no deseado</i>.
+        <div id="onbFamError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+        <div class="form-grid" style="margin-bottom:8px;">
+          <div class="form-group">
+            <label>DNI del Estudiante (sin puntos)</label>
+            <input type="text" id="onbFamDni" inputmode="numeric" placeholder="Ej: 48123456">
           </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>Código de 6 dígitos</label>
-            <input type="text" id="recInputPin" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:20px; letter-spacing:6px;">
+          <div class="form-group">
+            <label>Apellido del Estudiante</label>
+            <input type="text" id="onbFamApellido" placeholder="Ej: PÉREZ">
           </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label>Nueva contraseña (mínimo 6 caracteres)</label>
-            <input type="password" id="recInputPass1" placeholder="Elegí tu nueva contraseña" autocomplete="new-password">
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label>Repetir nueva contraseña</label>
-            <input type="password" id="recInputPass2" placeholder="Repetí la contraseña" autocomplete="new-password" onkeydown="if(event.key==='Enter') confirmarPinRecuperarClave()">
-          </div>
-          <button type="button" id="btnRecConfirmar" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarPinRecuperarClave()">
-            ✅ Guardar Nueva Contraseña
-          </button>
-          <button type="button" class="btn-outline" style="width:100%; margin-top:8px;" onclick="document.getElementById('recSubStep2').style.display='none'; document.getElementById('recSubStep1').style.display='block';">
-            Reenviar código / Cambiar usuario
-          </button>
         </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Tu Nombre y Apellido (Adulto Responsable)</label>
+          <input type="text" id="onbFamAdulto" placeholder="Ej: PÉREZ, MARÍA">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>Teléfono / WhatsApp (Opcional)</label>
+          <input type="tel" id="onbFamTel" placeholder="Ej: 1123456789">
+        </div>
+        <button type="button" id="btnConfirmarOnbFam" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarOnboardingFamiliaGoogle()">
+          ✅ Vincular e Ingresar al Portal
+        </button>
       </div>
     </div>
   </div>
@@ -233,6 +161,7 @@
         <button class="btn-icon" onclick="abrirModalCiclosLectivos()" id="btnAdminCiclos" style="display:none; background:#0f766e;" title="Ciclos Lectivos y Pase de Año">📅 Ciclos</button>
         <button class="btn-icon" onclick="abrirModalGestionUsuarios()" id="btnAdminUsuarios" style="display:none; background:#4f46e5;" title="Administrar Usuarios y Roles">👥 Usuarios</button>
         <button class="btn-icon staff-only-ctrl" id="btnMisAsignaciones" onclick="abrirModalMisAsignaciones()" style="display:none; background:#0369a1;" title="Mis cursos, materias y segundo rol">🎯 Mis Cargos</button>
+        <button class="btn-icon" id="btnFamiliaVincularOtro" onclick="vincularOtroHijoFamiliaPrompt()" style="display:none; background:#16a34a;" title="Vincular otro hijo/a a esta cuenta">➕ Otro Hijo/a</button>
         <button class="btn-icon" onclick="abrirModalAyuda()" style="background:#0284c7;" title="Guías de uso por rol y Régimen Académico (DGCyE)">❓ Ayuda</button>
         <button class="btn-icon" onclick="cambiarMiPropiaClavePrompt()" title="Cambiar mi contraseña o PIN">🔑 Clave</button>
         <button class="btn-icon" onclick="instalarPWA()" id="btnInstalarPWA" style="display:none;" title="Instalar App en el Celular">📲 Instalar App</button>
@@ -624,6 +553,15 @@
           Compartí cada código solo con su sector. Si alguno se filtra, cambialo acá y guardá (las cuentas ya creadas siguen funcionando normal).
         </p>
         <div id="contenedorCodigosAccesoAdmin"></div>
+      </div>
+
+      <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; margin-top:14px;">
+        <h3 style="font-size:13.5px; color:#15803d; margin-bottom:6px;">📥 Importar Backup desde Google Sheets (JSON)</h3>
+        <p style="font-size:11.5px; color:#166534; margin-bottom:8px;">
+          Seleccioná el archivo <code>backup_eest2_supabase.json</code> generado desde Apps Script para cargar automáticamente todos tus cursos, alumnos, notas, horarios y asistencias en Supabase.
+        </p>
+        <input type="file" id="inpImportBackupJSON" accept=".json,application/json" onchange="importarBackupJSONDesdeArchivo(this)" style="font-size:12px;">
+        <div id="lblEstadoImportBackup" style="font-size:12px; font-weight:800; color:#15803d; margin-top:6px;"></div>
       </div>
     </div>
   </div>
@@ -1102,8 +1040,10 @@
   </div>
 
   <div id="toast" class="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="catalogo_materias.js"></script>
   <script src="core.js"></script>
+  <script src="supabase-api.js"></script>
   <script src="academico.js"></script>
   <script src="parte.js"></script>
   <script src="ayuda.js"></script>

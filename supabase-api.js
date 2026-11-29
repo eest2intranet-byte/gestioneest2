@@ -1,0 +1,1633 @@
+// ============================================================================
+// CONECTOR SUPABASE + GOOGLE OAUTH + IMPORTADOR JSON (supabase-api.js)
+// E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando
+// Reemplaza transparentemente el backend de Apps Script por PostgreSQL/Supabase
+// ============================================================================
+
+const SUPABASE_URL = "https://mhfmvswpaxgewmuukjdk.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf";
+const APP_REDIRECT_URL = "https://eest2intranet-byte.github.io/gestioneest2/";
+const ADMIN_SEED_EMAIL = "eest2intranet@gmail.com";
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const SB_MESES = [
+  "Marzo", "Abril", "Mayo", "Junio", "Julio",
+  "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+];
+const SB_MESES_COLS = [
+  "marzo", "abril", "mayo", "junio", "julio",
+  "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+];
+const SB_SUB_COLS = ["val1", "cal1", "val2", "cal2", "int1", "int_dic", "int_feb", "final"];
+const SB_ROLES_ACCESO_TOTAL = ["ADMIN", "DIRECTIVO", "SECRETARIA", "JEFE_PR", "EOE"];
+
+// Mapas en memoria del curso activo para traducir filaHoja <-> UUID de Postgres
+let sbContexto = {
+  cicloActual: "2026",
+  estadoCicloActual: "ACTIVO",
+  cursoId: null,
+  cursoNombre: "",
+  perfil: null,
+  filaAEstId: {},      // { 3: "uuid-est", ... }
+  estIdAFila: {},      // { "uuid-est": 3, ... }
+  estIdObj: {},        // { "uuid-est": row }
+  materias: []         // [{ id, indice, nombre, columnaInicio, anchoCols, ... }]
+};
+
+function sbNorm(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .trim();
+}
+
+function sbLimpiarDni(s) {
+  return String(s || "").replace(/\D+/g, "").trim();
+}
+
+function sbClaveMat(s) {
+  return sbNorm(String(s || "").replace(/^Materia\s*\d+\s*:\s*/i, "").replace(/^Taller\s*:\s*/i, ""))
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+function sbEsSubTallerCB(nom) {
+  const n = String(nom || "").toLowerCase();
+  return n.includes("procedimientos t") || n.includes("lenguajes tecnol") || n.includes("lenguaje tecnol") || n.includes("sistemas tecnol");
+}
+
+function sbEsResumenTallerCB(nom) {
+  const n = String(nom || "").toLowerCase();
+  return n === "taller" || n.includes("taller (calif") || n.includes("taller (promedio") || n.includes("taller general");
+}
+
+function sbEsCursoCB(nom) {
+  return /^(1|2|3)(ro|do|er|°|\b|_)/i.test(String(nom || "").trim().toLowerCase());
+}
+
+function sbInferirMetaDefault(nom) {
+  const m = String(nom || "").trim().match(/^([1-7])/);
+  const anio = m ? parseInt(m[1], 10) : 0;
+  const esCB = anio >= 1 && anio <= 3;
+  return {
+    curso: String(nom || "").trim(),
+    ciclo: esCB ? "CICLO_BASICO" : (anio >= 4 ? "CICLO_SUPERIOR" : "SIN_CLASIFICAR"),
+    anio: anio,
+    modalidad: esCB ? "CICLO_BASICO" : "SIN_CLASIFICAR",
+    grupoTaller1: "",
+    grupoTaller2: ""
+  };
+}
+
+// Coincidencia inteligente Apellido + Inicial (no excluyente)
+const SB_PREPS = { DE: true, DEL: true, LA: true, LAS: true, LOS: true, DI: true, DA: true, SAN: true, VAN: true, VON: true };
+const SB_NOISE = { PROF: true, PROFA: true, SUPL: true, SUPLENTE: true, TIT: true, TITULAR: true, PROV: true, PROVISIONAL: true, ING: true, LIC: true, DR: true, DRA: true, SR: true, SRA: true, PR: true, PRECEPTOR: true, PRECEPTORA: true };
+
+function sbExtraerIdentidad(nombreCompleto) {
+  const raw = sbNorm(nombreCompleto);
+  if (!raw) return null;
+  let apToks = [], nomToks = [];
+  if (raw.includes(",")) {
+    const p = raw.split(",");
+    apToks = p[0].replace(/[^A-Z0-9\s]/g, " ").split(/\s+/).filter(t => t && !SB_NOISE[t]);
+    nomToks = p.slice(1).join(" ").replace(/[^A-Z0-9\s]/g, " ").split(/\s+/).filter(t => t && !SB_NOISE[t]);
+  } else {
+    const toks = raw.replace(/[^A-Z0-9\s]/g, " ").split(/\s+/).filter(t => t && !SB_NOISE[t]);
+    if (!toks.length) return null;
+    let i = 0;
+    while (i < toks.length && SB_PREPS[toks[i]]) { apToks.push(toks[i]); i++; }
+    if (i < toks.length) { apToks.push(toks[i]); i++; }
+    nomToks = toks.slice(i);
+  }
+  const apCore = apToks.length ? apToks[apToks.length - 1] : "";
+  const apFull = apToks.join(" ");
+  const nomIniciales = nomToks.filter(t => t.length >= 1).map(t => t.charAt(0));
+  const sinComaAlt = (!raw.includes(",") && apToks.length === 1 && nomToks.length === 1 && nomToks[0].length >= 3)
+    ? { ap: nomToks[0], nom: [apToks[0]], ini: [apToks[0].charAt(0)] }
+    : null;
+  return { apCore, apFull, nomToks, nomIniciales, sinComaAlt };
+}
+
+function sbCoincideSeg(seg, apCore, apFull, nomToks, nomIniciales) {
+  if (!apCore || apCore.length < 3) return false;
+  const toks = seg.replace(/[^A-Z0-9\s]/g, " ").split(/\s+/).filter(t => t && !SB_NOISE[t]);
+  if (!toks.length) return false;
+  const apWords = apFull.split(" ").filter(Boolean);
+  let matchIdx = -1, apLen = 1;
+  if (apWords.length > 1) {
+    for (let i = 0; i <= toks.length - apWords.length; i++) {
+      if (apWords.every((w, j) => toks[i + j] === w)) { matchIdx = i; apLen = apWords.length; break; }
+    }
+  }
+  if (matchIdx === -1) {
+    matchIdx = toks.indexOf(apCore);
+    if (matchIdx === -1) return false;
+    apLen = 1;
+  }
+  const resto = toks.filter((t, idx) => !(idx >= matchIdx && idx < matchIdx + apLen) && !SB_PREPS[t]);
+  if (!resto.length || !nomIniciales || !nomIniciales.length) return true;
+  return resto.some(rt => {
+    if (rt.length === 1) return nomIniciales.includes(rt);
+    return (nomToks || []).some(nt => nt === rt || nt.startsWith(rt) || rt.startsWith(nt));
+  });
+}
+
+function sbCoincidePersonaCelda(nombreUsuario, celdaHorario) {
+  const ident = sbExtraerIdentidad(nombreUsuario);
+  if (!ident) return false;
+  let s = sbNorm(celdaHorario);
+  if (!s || /^[_\-.\s]+$/.test(s)) return false;
+  s = s.replace(/\(\s*(?:GR\.?|GRUPO)?\s*[A-Z0-9]{1,2}\s*\)/g, " ");
+  const segs = s.split(/[\/;|]/).map(x => x.trim()).filter(Boolean);
+  return segs.some(seg =>
+    sbCoincideSeg(seg, ident.apCore, ident.apFull, ident.nomToks, ident.nomIniciales) ||
+    (ident.sinComaAlt && sbCoincideSeg(seg, ident.sinComaAlt.ap, ident.sinComaAlt.ap, ident.sinComaAlt.nom, ident.sinComaAlt.ini))
+  );
+}
+
+// ============================================================================
+// GOOGLE OAUTH + ONBOARDING (PERSONAL @abc.gob.ar Y FAMILIAS CON DOBLE CANDADO)
+// ============================================================================
+
+async function iniciarLoginConGoogle(modo, permitirAdminSeed = false) {
+  localStorage.setItem("eest2_login_intent", modo);
+  const queryParams = { prompt: "select_account" };
+  if (modo === "PERSONAL" && !permitirAdminSeed) {
+    queryParams.hd = "abc.gob.ar";
+  }
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: APP_REDIRECT_URL,
+      queryParams
+    }
+  });
+  if (error) {
+    mostrarPantallaLogin("Error al iniciar con Google: " + error.message);
+  }
+}
+
+async function sbVerificarSesionInicial() {
+  const { data: { session }, error } = await sb.auth.getSession();
+  if (error || !session) {
+    ocultarPantallaCargaInicial();
+    mostrarPantallaLogin("");
+    return;
+  }
+
+  const user = session.user;
+  const email = String(user.email || "").toLowerCase().trim();
+  const intent = localStorage.getItem("eest2_login_intent") || "";
+  const esAbc = /^[a-z0-9._%+-]+@abc\.gob\.ar$/i.test(email);
+  const esAdminSeed = (email === ADMIN_SEED_EMAIL);
+
+  // Buscar perfil existente
+  const { data: perfil } = await sb
+    .from("perfiles_usuarios")
+    .select("*")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (perfil) {
+    if (!perfil.activo) {
+      await sb.auth.signOut();
+      ocultarPantallaCargaInicial();
+      mostrarPantallaLogin("Tu cuenta se encuentra deshabilitada. Consultá con el Equipo Directivo.");
+      return;
+    }
+    sbContexto.perfil = perfil;
+    sesionAuth.usuario = perfil.email;
+    sesionAuth.token = session.access_token;
+    document.getElementById("loginOverlayScreen").classList.remove("open");
+    const ultimoCurso = localStorage.getItem("eest2_ultimo_curso") || "";
+    await cargarDatosDesdeSheet(ultimoCurso, perfil.rol !== "FAMILIA");
+    return;
+  }
+
+  // Usuario autenticado con Google pero SIN perfil todavía -> Onboarding según dominio
+  ocultarPantallaCargaInicial();
+  if (intent === "PERSONAL" && !esAbc && !esAdminSeed) {
+    await sb.auth.signOut();
+    mostrarPantallaLogin(`El correo "${email}" no pertenece a @abc.gob.ar. Para ingresar como Personal Escolar debés usar tu cuenta institucional @abc.gob.ar.`);
+    return;
+  }
+  if (intent === "FAMILIA" && esAbc) {
+    await sb.auth.signOut();
+    mostrarPantallaLogin("El Portal de Familias admite cuentas personales (no @abc.gob.ar). Ingresá con tu correo Gmail personal.");
+    return;
+  }
+
+  document.getElementById("loginOverlayScreen").classList.add("open");
+  document.getElementById("loginStepWelcome").style.display = "none";
+  const sf = document.getElementById("loginStepForm");
+  if (sf) sf.style.display = "none";
+
+  if (esAbc || esAdminSeed) {
+    mostrarOnboardingPersonalGoogle(email, user.user_metadata?.full_name || "", esAdminSeed);
+  } else {
+    mostrarOnboardingFamiliaGoogle(email, user.user_metadata?.full_name || "");
+  }
+}
+
+function mostrarOnboardingPersonalGoogle(email, nombreSugerido, esAdminSeed) {
+  const box = document.getElementById("loginStepOnboardPersonal");
+  const boxFam = document.getElementById("loginStepOnboardFamilia");
+  if (boxFam) boxFam.style.display = "none";
+  if (!box) return;
+  box.style.display = "block";
+  document.getElementById("onbPerEmail").textContent = email;
+  document.getElementById("onbPerNombre").value = String(nombreSugerido || "").toUpperCase();
+  const grpCod1 = document.getElementById("onbPerCod1");
+  if (grpCod1) {
+    grpCod1.placeholder = esAdminSeed ? "(Opcional para Admin inicial)" : "Ej: DOC-EEST2 o PR-EEST2";
+  }
+  document.getElementById("onbPerError").style.display = "none";
+}
+
+function mostrarOnboardingFamiliaGoogle(email, nombreSugerido) {
+  const box = document.getElementById("loginStepOnboardFamilia");
+  const boxPer = document.getElementById("loginStepOnboardPersonal");
+  if (boxPer) boxPer.style.display = "none";
+  if (!box) return;
+  box.style.display = "block";
+  document.getElementById("onbFamEmail").textContent = email;
+  document.getElementById("onbFamAdulto").value = String(nombreSugerido || "").toUpperCase();
+  document.getElementById("onbFamError").style.display = "none";
+}
+
+async function confirmarOnboardingPersonalGoogle() {
+  const errEl = document.getElementById("onbPerError");
+  errEl.style.display = "none";
+  const dni = document.getElementById("onbPerDni").value.trim();
+  const nombre = document.getElementById("onbPerNombre").value.trim();
+  const cod1 = document.getElementById("onbPerCod1").value.trim();
+  const cod2 = document.getElementById("onbPerCod2").value.trim();
+
+  const btn = document.getElementById("btnConfirmarOnbPer");
+  try {
+    btn.disabled = true;
+    btn.textContent = "⏳ Activando cuenta...";
+    const { data, error } = await sb.rpc("registrar_personal_abc", {
+      p_dni: dni,
+      p_nombre: nombre,
+      p_codigo_1: cod1,
+      p_codigo_2: cod2
+    });
+    if (error) throw error;
+    document.getElementById("loginStepOnboardPersonal").style.display = "none";
+    mostrarToast("✅ Cuenta institucional activada");
+    await sbVerificarSesionInicial();
+  } catch (err) {
+    errEl.textContent = err.message || "Error al activar cuenta.";
+    errEl.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✅ Activar mi Cuenta Institucional";
+  }
+}
+
+async function confirmarOnboardingFamiliaGoogle() {
+  const errEl = document.getElementById("onbFamError");
+  errEl.style.display = "none";
+  const dni = document.getElementById("onbFamDni").value.trim();
+  const apellido = document.getElementById("onbFamApellido").value.trim();
+  const adulto = document.getElementById("onbFamAdulto").value.trim();
+  const tel = document.getElementById("onbFamTel").value.trim();
+
+  const btn = document.getElementById("btnConfirmarOnbFam");
+  try {
+    btn.disabled = true;
+    btn.textContent = "⏳ Verificando estudiante...";
+    const { data, error } = await sb.rpc("vincular_estudiante_familia", {
+      p_dni_estudiante: dni,
+      p_apellido_estudiante: apellido,
+      p_adulto_responsable: adulto,
+      p_telefono: tel
+    });
+    if (error) throw error;
+    document.getElementById("loginStepOnboardFamilia").style.display = "none";
+    mostrarToast(`✅ Vinculado a ${data.nombre} (${data.curso})`, 4000);
+    await sbVerificarSesionInicial();
+  } catch (err) {
+    errEl.textContent = err.message || "No se pudo vincular el estudiante.";
+    errEl.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✅ Vincular e Ingresar al Portal";
+  }
+}
+
+async function vincularOtroHijoFamiliaPrompt() {
+  const dni = prompt("Ingresá el DNI del otro estudiante (sin puntos):");
+  if (!dni) return;
+  const apellido = prompt("Ingresá el Apellido del estudiante (doble verificación):");
+  if (!apellido) return;
+  try {
+    mostrarToast("⏳ Verificando y vinculando...");
+    const { data, error } = await sb.rpc("vincular_estudiante_familia", {
+      p_dni_estudiante: dni,
+      p_apellido_estudiante: apellido,
+      p_adulto_responsable: "",
+      p_telefono: ""
+    });
+    if (error) throw error;
+    mostrarToast(`✅ Vinculado a ${data.nombre} (${data.curso})`, 4000);
+    await cargarDatosDesdeSheet(data.curso, false);
+  } catch (err) {
+    mostrarToast("⚠️ " + err.message, 4500);
+  }
+}
+
+async function cancelarOnboardingGoogle() {
+  await sb.auth.signOut();
+  localStorage.removeItem("eest2_login_intent");
+  document.getElementById("loginStepOnboardPersonal").style.display = "none";
+  document.getElementById("loginStepOnboardFamilia").style.display = "none";
+  mostrarPantallaLogin("");
+}
+
+// Sobrescribir cierre de sesión para usar Supabase Auth
+window.cerrarSesionActual = async function() {
+  if (!confirm("¿Querés cerrar tu sesión actual?")) return;
+  await sb.auth.signOut();
+  sbContexto.perfil = null;
+  sesionAuth = { usuario: "", token: "" };
+  localStorage.removeItem("eest2_login_intent");
+  mostrarPantallaLogin("");
+};
+
+// ============================================================================
+// CARGA DE DATOS DEL CURSO (EQUIVALENTE EXACTO A obtenerDatosCurso DE GS)
+// ============================================================================
+
+async function sbRegistrarAuditoria(accion, curso, detalle) {
+  try {
+    const p = sbContexto.perfil;
+    await sb.from("auditoria").insert({
+      user_id: p?.id || null,
+      usuario: p?.dni || p?.email || "",
+      rol: p?.rol || "",
+      accion: accion,
+      ciclo: sbContexto.cicloActual || "",
+      curso: curso || "",
+      detalle: String(detalle || "").slice(0, 200)
+    });
+  } catch (e) {}
+}
+
+function sbRolesDePerfil(p) {
+  if (!p) return [];
+  const arr = [String(p.rol || "").toUpperCase()];
+  if (p.rol_secundario && p.rol_secundario !== p.rol) arr.push(String(p.rol_secundario).toUpperCase());
+  return arr;
+}
+
+async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("Sesión expirada. Volvé a ingresar.");
+
+  const { data: perfil, error: errP } = await sb
+    .from("perfiles_usuarios")
+    .select("*")
+    .eq("id", session.user.id)
+    .single();
+  if (errP || !perfil) throw new Error("Perfil no encontrado.");
+  sbContexto.perfil = perfil;
+
+  const roles = sbRolesDePerfil(perfil);
+  const esFam = perfil.rol === "FAMILIA";
+  const esAdmin = roles.includes("ADMIN") || roles.includes("DIRECTIVO");
+  const tieneTotal = roles.some(r => SB_ROLES_ACCESO_TOTAL.includes(r)) || (perfil.cursos_permitidos || []).includes("TODOS");
+
+  // 1. Ciclos lectivos
+  const { data: ciclos } = await sb.from("ciclos_lectivos").select("*").order("ciclo", { ascending: true });
+  const ciclosLista = (ciclos || []).map(c => ({
+    ciclo: c.ciclo,
+    etiqueta: c.etiqueta,
+    estado: c.estado,
+    fechaCreacion: c.fecha_creacion ? new Date(c.fecha_creacion).toLocaleDateString("es-AR") : ""
+  }));
+
+  let cicloElegido = ciclosLista.find(c => c.ciclo === String(cicloReq || ""))
+    || ciclosLista.find(c => c.estado === "ACTIVO")
+    || ciclosLista[ciclosLista.length - 1]
+    || { ciclo: "2026", estado: "ACTIVO" };
+
+  sbContexto.cicloActual = cicloElegido.ciclo;
+  sbContexto.estadoCicloActual = cicloElegido.estado;
+
+  // 2. Cursos del ciclo
+  const { data: todosCursosRows } = await sb
+    .from("cursos")
+    .select("*")
+    .eq("ciclo", cicloElegido.ciclo)
+    .order("nombre", { ascending: true });
+
+  const todosCursos = todosCursosRows || [];
+  let cursosVisiblesRows = todosCursos;
+
+  if (!esFam && !tieneTotal) {
+    const permitidosSet = new Set((perfil.cursos_permitidos || []).map(c => c.toLowerCase()));
+    (perfil.materias_docente || []).forEach(m => { if (m?.curso) permitidosSet.add(String(m.curso).toLowerCase()); });
+    cursosVisiblesRows = todosCursos.filter(c => permitidosSet.has(c.nombre.toLowerCase()));
+  }
+
+  const cursosNombres = cursosVisiblesRows.map(c => c.nombre);
+  const cursosTotalesNombres = todosCursos.map(c => c.nombre);
+  const metadatosCursos = {};
+  todosCursos.forEach(c => {
+    metadatosCursos[c.nombre] = {
+      curso: c.nombre,
+      ciclo: c.ciclo_nivel || "SIN_CLASIFICAR",
+      anio: c.anio || 0,
+      modalidad: c.modalidad || "SIN_CLASIFICAR",
+      grupoTaller1: c.grupo_taller_1 || "",
+      grupoTaller2: c.grupo_taller_2 || ""
+    };
+  });
+
+  // Usuarios y códigos solo para Admin/Directivo
+  let usuariosSistema = [];
+  let codigosAcceso = [];
+  if (esAdmin) {
+    const [resU, resC] = await Promise.all([
+      sb.from("perfiles_usuarios").select("*").order("nombre", { ascending: true }),
+      sb.from("codigos_acceso").select("*").order("rol", { ascending: true })
+    ]);
+    usuariosSistema = (resU.data || []).map(u => ({
+      id: u.id,
+      usuario: u.dni || u.email,
+      claveEncriptada: true,
+      nombre: u.nombre,
+      rol: u.rol,
+      rolSecundario: u.rol_secundario || "",
+      emailAbc: u.email,
+      cursosPermitidos: (u.cursos_permitidos || []).join(", "),
+      materiasDocente: u.materias_docente || [],
+      activo: u.activo
+    }));
+    codigosAcceso = resC.data || [];
+  }
+
+  const infoUsuarioActual = {
+    id: perfil.id,
+    usuario: perfil.dni || perfil.email,
+    nombre: perfil.nombre,
+    rol: perfil.rol,
+    rolSecundario: perfil.rol_secundario || "",
+    roles: roles,
+    emailAbc: perfil.email,
+    accesoTotal: tieneTotal,
+    cursosPermitidos: perfil.cursos_permitidos || [],
+    materiasDocente: perfil.materias_docente || [],
+    dniEstudiante: esFam ? perfil.dni : "",
+    alumnoAsignado: ""
+  };
+
+  if (cursosVisiblesRows.length === 0) {
+    sbContexto.cursoId = null;
+    sbContexto.cursoNombre = "";
+    return {
+      cicloActual: cicloElegido.ciclo,
+      estadoCicloActual: cicloElegido.estado,
+      ciclosLectivos: ciclosLista,
+      cursoActual: "",
+      cursos: [],
+      cursosTotales: cursosTotalesNombres,
+      metadatosCursos,
+      usuarioActual: infoUsuarioActual,
+      usuariosSistema,
+      codigosAcceso,
+      esCicloBasico: false,
+      materias: [],
+      estudiantes: [],
+      columnasInasistencias: null,
+      historialAsistencias: [],
+      horarioParte: { preceptores: {}, bloques: [] },
+      notificacionesCurso: [],
+      actasCurso: [],
+      pendientesCurso: []
+    };
+  }
+
+  const cursoObj = cursosVisiblesRows.find(c => c.nombre === nombreCursoReq) || cursosVisiblesRows[0];
+  sbContexto.cursoId = cursoObj.id;
+  sbContexto.cursoNombre = cursoObj.nombre;
+
+  // 3. Cargar en paralelo todas las tablas del curso elegido (velocidad < 150ms!)
+  const [resMats, resEsts, resHors, resPartes, resNotifs, resActas] = await Promise.all([
+    sb.from("materias").select("*").eq("curso_id", cursoObj.id).order("indice", { ascending: true }),
+    sb.from("estudiantes").select("*").eq("curso_id", cursoObj.id).order("orden", { ascending: true }),
+    sb.from("horarios_parte").select("*").eq("curso_id", cursoObj.id).order("orden_bloque", { ascending: true }),
+    sb.from("asistencias_partes").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(220),
+    sb.from("notificaciones").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(150),
+    esFam ? Promise.resolve({ data: [] }) : sb.from("actas").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(100)
+  ]);
+
+  const matsRows = resMats.data || [];
+  const estsRows = resEsts.data || [];
+  const estIds = estsRows.map(e => e.id);
+
+  // Calificaciones y Asistencia mensual de los estudiantes de este curso
+  let calsRows = [];
+  let asistMensRows = [];
+  if (estIds.length > 0) {
+    const [rC, rAM] = await Promise.all([
+      sb.from("calificaciones").select("*").in("estudiante_id", estIds),
+      sb.from("asistencias_mensual").select("*").in("estudiante_id", estIds)
+    ]);
+    calsRows = rC.data || [];
+    asistMensRows = rAM.data || [];
+  }
+
+  // Materias pendientes para los estudiantes de este curso
+  const { data: pendRows } = await sb.from("materias_pendientes").select("*").order("created_at", { ascending: false });
+
+  // Armar estructura de materias (8 columnas virtuales por materia)
+  const matIdAIndice = {};
+  const materias = matsRows.map((m, idx) => {
+    const indice = (m.indice !== undefined && m.indice !== null) ? m.indice : idx;
+    matIdAIndice[m.id] = indice;
+    return {
+      id: m.id,
+      indice: indice,
+      nombre: m.nombre,
+      columnaInicio: 5 + idx * 8,
+      anchoCols: 8,
+      esSubTallerCB: Boolean(m.es_sub_taller_cb || sbEsSubTallerCB(m.nombre)),
+      esResumenTallerCB: Boolean(m.es_resumen_taller_cb || sbEsResumenTallerCB(m.nombre))
+    };
+  });
+  sbContexto.materias = materias;
+
+  // Mapear calificaciones por estudiante_id -> indiceMateria
+  const mapaCals = {};
+  calsRows.forEach(c => {
+    const idxM = matIdAIndice[c.materia_id];
+    if (idxM === undefined) return;
+    if (!mapaCals[c.estudiante_id]) mapaCals[c.estudiante_id] = {};
+    mapaCals[c.estudiante_id][idxM] = {
+      val1: c.val1 || "",
+      cal1: c.cal1 || "",
+      val2: c.val2 || "",
+      cal2: c.cal2 || "",
+      int1: c.int1 || "",
+      intDic: c.int_dic || "",
+      intFeb: c.int_feb || "",
+      final: c.final || ""
+    };
+  });
+
+  const mapaAsistMens = {};
+  asistMensRows.forEach(am => { mapaAsistMens[am.estudiante_id] = am; });
+
+  sbContexto.filaAEstId = {};
+  sbContexto.estIdAFila = {};
+  sbContexto.estIdObj = {};
+
+  const estudiantes = estsRows.map((e, idx) => {
+    const filaHoja = idx + 3;
+    sbContexto.filaAEstId[filaHoja] = e.id;
+    sbContexto.estIdAFila[e.id] = filaHoja;
+    sbContexto.estIdObj[e.id] = e;
+
+    const notas = {};
+    materias.forEach(m => {
+      notas[m.indice] = (mapaCals[e.id] && mapaCals[e.id][m.indice]) || {
+        val1: "", cal1: "", val2: "", cal2: "", int1: "", intDic: "", intFeb: "", final: ""
+      };
+    });
+
+    const am = mapaAsistMens[e.id] || {};
+    const mesesObj = {};
+    let suma = 0;
+    SB_MESES.forEach((mesNom, mIdx) => {
+      const v = Number(am[SB_MESES_COLS[mIdx]] || 0);
+      mesesObj[mesNom] = Math.round(v * 100) / 100;
+      suma += v;
+    });
+
+    return {
+      _uuid: e.id,
+      filaHoja: filaHoja,
+      orden: e.orden,
+      nombre: e.nombre,
+      grupo: e.grupo || "SIN ASIGNAR",
+      estado: e.estado || "Activo",
+      dni: e.dni || "",
+      adultoResponsable: e.adulto_responsable || "",
+      emailFamilia: e.email_familia || "",
+      telefonoFamilia: e.telefono_familia || "",
+      notas: notas,
+      inasistencias: { meses: mesesObj, total: Math.round(suma * 100) / 100 }
+    };
+  });
+
+  const colIniInas = 5 + materias.length * 8;
+  const columnasInasistencias = {};
+  SB_MESES.forEach((m, i) => { columnasInasistencias[m] = colIniInas + i; });
+  columnasInasistencias.Total = colIniInas + 10;
+
+  const historialAsistencias = (resPartes.data || []).map((p, idx) => ({
+    id: p.id,
+    filaHistorial: idx + 2,
+    timestamp: p.created_at ? new Date(p.created_at).toLocaleString("es-AR") : "",
+    fecha: p.fecha,
+    mes: p.mes,
+    curso: cursoObj.nombre,
+    turnoGrupo: p.turno_grupo,
+    preceptor: p.preceptor,
+    matricula: p.matricula,
+    presentes: p.presentes,
+    ausentes: p.ausentes,
+    tardes: p.tardes,
+    nominaAusentes: p.nomina_ausentes,
+    nominaTardes: p.observaciones ? `${p.nomina_tardes} | Obs: ${p.observaciones}` : p.nomina_tardes,
+    valorAusencia: Number(p.valor_ausencia || 0.5),
+    estadoDia: p.estado_dia || "NORMAL",
+    materiasSinProfesor: p.materias_sin_profesor || []
+  }));
+
+  const horarioParte = {
+    preceptores: {
+      tm: cursoObj.preceptor_tm || "___________",
+      tt: cursoObj.preceptor_tt || "___________",
+      tv: cursoObj.preceptor_tv || "___________"
+    },
+    bloques: (resHors.data || []).map((b, idx) => ({
+      id: b.id,
+      filaConfig: idx + 2,
+      dia: b.dia,
+      horario: b.horario,
+      turno: b.turno,
+      grupo: b.grupo,
+      materia: b.materia,
+      profesor: b.profesor,
+      modalidad: b.modalidad,
+      esTaller: Boolean(b.es_taller || b.modalidad === "TALLER")
+    }))
+  };
+
+  const notificacionesCurso = (resNotifs.data || []).map(n => ({
+    id: n.id,
+    fechaHora: n.created_at ? new Date(n.created_at).toLocaleString("es-AR") : "",
+    curso: cursoObj.nombre,
+    ordenAlumno: n.orden_alumno || "",
+    nombreAlumno: n.nombre_alumno || "",
+    dniAlumno: n.dni_alumno || "",
+    tipo: n.tipo || "COMUNICADO",
+    asunto: n.asunto || "",
+    mensaje: n.mensaje || "",
+    fechaCitacion: n.fecha_citacion || "",
+    horaCitacion: n.hora_citacion || "",
+    emailDestino: n.email_destino || "",
+    emailEnviado: "PORTAL_APP",
+    estadoLectura: n.estado_lectura || "PENDIENTE",
+    fechaLectura: n.fecha_lectura ? new Date(n.fecha_lectura).toLocaleString("es-AR") : "",
+    emitidoPor: n.emitido_por || ""
+  }));
+
+  const actasCurso = (resActas.data || []).map(a => ({
+    id: a.id,
+    reservada: Boolean(a.reservada),
+    fecha: a.fecha,
+    hora: a.hora || "",
+    curso: cursoObj.nombre,
+    ordenAlumno: a.orden_alumno || "",
+    nombreAlumno: a.nombre_alumno || "",
+    dniAlumno: a.dni_alumno || "",
+    tipoActa: a.tipo_acta || "",
+    escalon: a.escalon || "",
+    totalFaltas: a.total_faltas || "0",
+    adultoResponsable: a.adulto_responsable || "",
+    autoridades: a.autoridades || "",
+    cuerpoTexto: a.cuerpo_texto || "",
+    labradaPor: a.labrada_por || ""
+  }));
+
+  // Filtrar materias pendientes para los alumnos presentes en este curso
+  const dnisSet = new Set(estudiantes.map(e => sbLimpiarDni(e.dni)).filter(Boolean));
+  const nomsSet = new Set(estudiantes.map(e => sbNorm(e.nombre)).filter(Boolean));
+  const pendientesCurso = (pendRows || []).filter(p => {
+    const dp = sbLimpiarDni(p.dni_alumno);
+    return (dp && dnisSet.has(dp)) || nomsSet.has(sbNorm(p.nombre_alumno));
+  }).map(p => ({
+    id: p.id,
+    dniAlumno: p.dni_alumno || "",
+    nombreAlumno: p.nombre_alumno || "",
+    cursoActual: p.curso_actual || "",
+    anioOrigen: p.anio_origen || "",
+    materia: p.materia || "",
+    area: p.area || "TEORIA",
+    condicion: p.condicion || "COMISION_EVALUADORA",
+    estado: p.estado || "PENDIENTE",
+    notaAcreditacion: p.nota_acreditacion || "",
+    instanciaFecha: p.instancia_fecha || "",
+    observaciones: p.observaciones || "",
+    cargadoPor: p.cargado_por || ""
+  }));
+
+  return {
+    cicloActual: cicloElegido.ciclo,
+    estadoCicloActual: cicloElegido.estado,
+    ciclosLectivos: ciclosLista,
+    cursoActual: cursoObj.nombre,
+    cursos: cursosNombres,
+    cursosTotales: cursosTotalesNombres,
+    metadatosCursos,
+    usuarioActual: infoUsuarioActual,
+    usuariosSistema,
+    codigosAcceso,
+    esCicloBasico: Boolean(cursoObj.es_ciclo_basico || sbEsCursoCB(cursoObj.nombre)),
+    materias,
+    estudiantes,
+    columnasInasistencias,
+    historialAsistencias,
+    horarioParte,
+    notificacionesCurso,
+    actasCurso,
+    pendientesCurso
+  };
+}
+
+// ============================================================================
+// DESPACHADOR DE TODAS LAS ACCIONES (INTERCEPTA fetch(scriptUrl))
+// ============================================================================
+
+async function sbAplicarCambioCelda(filaHoja, colHoja, valor) {
+  const estId = sbContexto.filaAEstId[Number(filaHoja)];
+  if (!estId) return;
+  const nc = Number(colHoja);
+
+  if (nc >= 1 && nc <= 4) {
+    const campo = nc === 1 ? "orden" : (nc === 2 ? "nombre" : (nc === 3 ? "grupo" : "estado"));
+    if (campo === "nombre" && String(valor || "").trim() === "") {
+      await sb.from("estudiantes").delete().eq("id", estId);
+      return;
+    }
+    const upd = {};
+    upd[campo] = nc === 1 ? (parseInt(valor, 10) || 1) : String(valor || "");
+    await sb.from("estudiantes").update(upd).eq("id", estId);
+    return;
+  }
+
+  // Nota de materia
+  const mat = sbContexto.materias.find(m => nc >= m.columnaInicio && nc < m.columnaInicio + 8);
+  if (!mat) return;
+  const offset = nc - mat.columnaInicio;
+  const colNombre = SB_SUB_COLS[offset];
+  if (!colNombre || colNombre === "final") return;
+
+  const { data: exist } = await sb
+    .from("calificaciones")
+    .select("*")
+    .eq("estudiante_id", estId)
+    .eq("materia_id", mat.id)
+    .maybeSingle();
+
+  const row = {
+    estudiante_id: estId,
+    materia_id: mat.id,
+    val1: exist?.val1 || "",
+    cal1: exist?.cal1 || "",
+    val2: exist?.val2 || "",
+    cal2: exist?.cal2 || "",
+    int1: exist?.int1 || "",
+    int_dic: exist?.int_dic || "",
+    int_feb: exist?.int_feb || ""
+  };
+  row[colNombre] = String(valor || "");
+
+  await sb.from("calificaciones").upsert(row, { onConflict: "estudiante_id,materia_id" });
+}
+
+async function sbLeerNotasPorFilas(filasArr) {
+  const estIds = filasArr.map(f => sbContexto.filaAEstId[Number(f)]).filter(Boolean);
+  if (!estIds.length) return {};
+  const { data: cals } = await sb.from("calificaciones").select("*").in("estudiante_id", estIds);
+  const matIdAIdx = {};
+  sbContexto.materias.forEach(m => { matIdAIdx[m.id] = m.indice; });
+
+  const out = {};
+  filasArr.forEach(f => {
+    const nf = Number(f);
+    out[nf] = {};
+    sbContexto.materias.forEach(m => {
+      out[nf][m.indice] = { val1: "", cal1: "", val2: "", cal2: "", int1: "", intDic: "", intFeb: "", final: "" };
+    });
+  });
+
+  (cals || []).forEach(c => {
+    const nf = sbContexto.estIdAFila[c.estudiante_id];
+    const idxM = matIdAIdx[c.materia_id];
+    if (nf && idxM !== undefined) {
+      out[nf][idxM] = {
+        val1: c.val1 || "", cal1: c.cal1 || "", val2: c.val2 || "", cal2: c.cal2 || "",
+        int1: c.int1 || "", intDic: c.int_dic || "", intFeb: c.int_feb || "", final: c.final || ""
+      };
+    }
+  });
+  return out;
+}
+
+async function sbAutoDetectarCoincidencias(nombreUsuario, roles) {
+  const { data: cursos } = await sb.from("cursos").select("*").eq("ciclo", sbContexto.cicloActual);
+  const { data: horarios } = await sb.from("horarios_parte").select("*");
+  const mapaCursos = {};
+  (cursos || []).forEach(c => { mapaCursos[c.id] = c; });
+
+  const cursosPreceptor = [];
+  const materiasDocente = [];
+  const vistos = new Set();
+
+  if (roles.includes("PRECEPTOR")) {
+    (cursos || []).forEach(c => {
+      if (
+        sbCoincidePersonaCelda(nombreUsuario, c.preceptor_tm) ||
+        sbCoincidePersonaCelda(nombreUsuario, c.preceptor_tt) ||
+        sbCoincidePersonaCelda(nombreUsuario, c.preceptor_tv)
+      ) {
+        if (!cursosPreceptor.includes(c.nombre)) cursosPreceptor.push(c.nombre);
+      }
+    });
+  }
+
+  if (roles.includes("DOCENTE")) {
+    (horarios || []).forEach(h => {
+      const c = mapaCursos[h.curso_id];
+      if (!c || !h.materia || !h.profesor) return;
+      if (sbCoincidePersonaCelda(nombreUsuario, h.profesor)) {
+        const k = c.nombre.toLowerCase() + "::" + sbClaveMat(h.materia);
+        if (!vistos.has(k)) {
+          vistos.add(k);
+          materiasDocente.push({ curso: c.nombre, materia: h.materia, profesorHorario: h.profesor });
+        }
+      }
+    });
+  }
+  return { cursosPreceptor, materiasDocente };
+}
+
+async function manejarAccionSupabase(payload) {
+  const accion = payload.accion;
+  const cursoNom = payload.curso || sbContexto.cursoNombre || "";
+
+  if (accion === "obtenerDatos") {
+    const data = await sbObtenerDatosCurso(payload.curso || "", payload.ciclo || "");
+    return { ok: true, data };
+  }
+
+  if (accion === "actualizarCelda") {
+    await sbAplicarCambioCelda(payload.filaHoja, payload.columnaHoja, payload.valor);
+    const notasPorFila = Number(payload.columnaHoja) >= 5 ? await sbLeerNotasPorFilas([payload.filaHoja]) : {};
+    return { ok: true, resultado: { fila: payload.filaHoja, columna: payload.columnaHoja, valor: payload.valor, notasActualizadasFila: notasPorFila[Number(payload.filaHoja)] || null } };
+  }
+
+  if (accion === "actualizarCeldasLote") {
+    const cambios = payload.cambios || [];
+    const filasT = new Set();
+    for (const c of cambios) {
+      await sbAplicarCambioCelda(c.filaHoja || c.fila, c.columnaHoja || c.columna, c.valor);
+      if (Number(c.columnaHoja || c.columna) >= 5) filasT.add(Number(c.filaHoja || c.fila));
+    }
+    const notasPorFila = filasT.size ? await sbLeerNotasPorFilas(Array.from(filasT)) : {};
+    return { ok: true, resultado: { actualizadas: cambios.length, notasPorFila } };
+  }
+
+  if (accion === "registrarAsistencia") {
+    const cursoId = sbContexto.cursoId;
+    const estadoDia = String(payload.estadoDia || "NORMAL").toUpperCase();
+    const modDia = payload.modalidadDia || "DOBLE";
+    const valAus = estadoDia !== "NORMAL" ? 0 : (modDia === "TRIPLE" ? 0.33 : (modDia === "SIMPLE" ? 1.0 : 0.5));
+    const items = payload.registros || [];
+
+    // Verificar si existía parte previo para esa fecha+turno para revertir su impacto mensual
+    const { data: prevParte } = await sb
+      .from("asistencias_partes")
+      .select("*")
+      .eq("curso_id", cursoId)
+      .eq("fecha", payload.fechaFormateada)
+      .eq("turno_grupo", payload.turnoGrupo)
+      .maybeSingle();
+
+    const mesCol = String(payload.mes || "Noviembre").toLowerCase();
+    const ordAEstId = {};
+    Object.keys(sbContexto.estIdObj).forEach(id => { ordAEstId[Number(sbContexto.estIdObj[id].orden)] = id; });
+
+    const deltas = {}; // { estId: deltaMes }
+    if (prevParte && prevParte.estado_dia === "NORMAL") {
+      const prevVal = Number(prevParte.valor_ausencia || 0.5);
+      String(prevParte.nomina_ausentes || "").split("|").forEach(seg => {
+        if (seg.includes("[J]")) return;
+        const m = seg.trim().match(/^(\d+)\./);
+        if (m && ordAEstId[Number(m[1])]) {
+          const eid = ordAEstId[Number(m[1])];
+          deltas[eid] = (deltas[eid] || 0) - prevVal;
+        }
+      });
+      String(prevParte.nomina_tardes || "").split("|").forEach(seg => {
+        const m = seg.trim().match(/^(\d+)\./);
+        if (m && ordAEstId[Number(m[1])]) {
+          const eid = ordAEstId[Number(m[1])];
+          deltas[eid] = (deltas[eid] || 0) - 0.25;
+        }
+      });
+    }
+
+    let p = 0, a = 0, t = 0;
+    const ausTxt = [], tarTxt = [];
+    if (estadoDia === "NORMAL") {
+      items.forEach(it => {
+        const eid = sbContexto.filaAEstId[Number(it.filaHoja)];
+        if (it.estadoAsistencia === "P") p++;
+        else if (it.estadoAsistencia === "A") {
+          a++; ausTxt.push(`${it.orden}. ${it.nombre} (${it.grupo})`);
+          if (eid) deltas[eid] = (deltas[eid] || 0) + valAus;
+        } else if (it.estadoAsistencia === "J") {
+          a++; ausTxt.push(`${it.orden}. ${it.nombre} (${it.grupo}) [J]`);
+        } else if (it.estadoAsistencia === "T") {
+          t++; tarTxt.push(`${it.orden}. ${it.nombre} (${it.grupo})`);
+          if (eid) deltas[eid] = (deltas[eid] || 0) + 0.25;
+        }
+      });
+    }
+
+    await sb.from("asistencias_partes").upsert({
+      curso_id: cursoId,
+      fecha: payload.fechaFormateada,
+      mes: payload.mes,
+      turno_grupo: payload.turnoGrupo,
+      preceptor: payload.preceptor || sbContexto.perfil?.nombre || "",
+      matricula: items.length,
+      presentes: p,
+      ausentes: a,
+      tardes: t,
+      valor_ausencia: valAus,
+      estado_dia: estadoDia,
+      motivo_dia: payload.motivoDiaTexto || "",
+      materias_sin_profesor: payload.materiasSinProfesor || [],
+      nomina_ausentes: estadoDia !== "NORMAL" ? `[SIN ACTIVIDAD: ${payload.motivoDiaTexto || estadoDia} — No computa inasistencias]` : (ausTxt.length ? ausTxt.join(" | ") : "Sin ausentes"),
+      nomina_tardes: estadoDia !== "NORMAL" ? "Sin actividad" : (tarTxt.length ? tarTxt.join(" | ") : "Sin tardes"),
+      observaciones: payload.observaciones || ""
+    }, { onConflict: "curso_id,fecha,turno_grupo" });
+
+    // Aplicar deltas a asistencias_mensual
+    const eidsMod = Object.keys(deltas).filter(id => Math.abs(deltas[id]) > 0.001);
+    if (eidsMod.length > 0 && SB_MESES_COLS.includes(mesCol)) {
+      const { data: currAM } = await sb.from("asistencias_mensual").select("*").in("estudiante_id", eidsMod);
+      const mapCurr = {};
+      (currAM || []).forEach(r => { mapCurr[r.estudiante_id] = r; });
+
+      const upserts = eidsMod.map(eid => {
+        const base = mapCurr[eid] || { estudiante_id: eid };
+        const nuevo = Math.max(0, Math.round(((Number(base[mesCol] || 0)) + deltas[eid]) * 100) / 100);
+        const obj = { estudiante_id: eid };
+        SB_MESES_COLS.forEach(mc => { obj[mc] = Number(base[mc] || 0); });
+        obj[mesCol] = nuevo;
+        return obj;
+      });
+      await sb.from("asistencias_mensual").upsert(upserts, { onConflict: "estudiante_id" });
+    }
+
+    await sbRegistrarAuditoria("REGISTRAR_ASISTENCIA", cursoNom, `${payload.fechaFormateada} ${payload.turnoGrupo}`);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarHorarioParte") {
+    const cursoId = sbContexto.cursoId;
+    const prec = payload.preceptores || {};
+    const updCurso = {
+      preceptor_tm: prec.tm || "___________",
+      preceptor_tt: prec.tt || "___________",
+      preceptor_tv: prec.tv || "___________"
+    };
+    if (payload.metadatosCurso) {
+      const m = payload.metadatosCurso;
+      if (m.modalidad) updCurso.modalidad = m.modalidad;
+      if (m.anio) updCurso.anio = Number(m.anio);
+      if (m.grupoTaller1) updCurso.grupo_taller_1 = m.grupoTaller1;
+      if (m.grupoTaller2) updCurso.grupo_taller_2 = m.grupoTaller2;
+    }
+    await sb.from("cursos").update(updCurso).eq("id", cursoId);
+    await sb.from("horarios_parte").delete().eq("curso_id", cursoId);
+
+    const bloques = (payload.bloques || []).map((b, idx) => ({
+      curso_id: cursoId,
+      dia: String(b.dia || "LUNES").toUpperCase(),
+      horario: b.horario || "",
+      turno: b.turno || "TT - Teoría",
+      grupo: b.grupo || "TEORÍA",
+      materia: String(b.materia || "").toUpperCase(),
+      profesor: String(b.profesor || "").toUpperCase(),
+      modalidad: String(b.modalidad || (b.esTaller ? "TALLER" : "TEORIA")).toUpperCase(),
+      es_taller: Boolean(b.esTaller || String(b.modalidad || "").toUpperCase() === "TALLER"),
+      orden_bloque: idx
+    }));
+    if (bloques.length > 0) await sb.from("horarios_parte").insert(bloques);
+
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "crearCurso") {
+    const nomLimpio = String(payload.nombreCurso || "").trim().replace(/\s+/g, "_");
+    const esCB = payload.esCicloBasico !== undefined ? Boolean(payload.esCicloBasico) : sbEsCursoCB(nomLimpio);
+    const meta = payload.metadatosCurso || sbInferirMetaDefault(nomLimpio);
+    const prec = payload.preceptores || {};
+
+    const { data: nuevoC, error: errC } = await sb.from("cursos").insert({
+      ciclo: sbContexto.cicloActual,
+      nombre: nomLimpio,
+      ciclo_nivel: esCB ? "CICLO_BASICO" : "CICLO_SUPERIOR",
+      anio: Number(meta.anio || 0),
+      modalidad: meta.modalidad || (esCB ? "CICLO_BASICO" : "SIN_CLASIFICAR"),
+      grupo_taller_1: meta.grupoTaller1 || "",
+      grupo_taller_2: meta.grupoTaller2 || "",
+      es_ciclo_basico: esCB,
+      preceptor_tm: prec.tm || "___________",
+      preceptor_tt: prec.tt || "___________",
+      preceptor_tv: prec.tv || "___________"
+    }).select().single();
+    if (errC) throw errC;
+
+    // Materias iniciales
+    let matsBase = (payload.materias || []).filter(Boolean);
+    if (!matsBase.length) {
+      matsBase = esCB
+        ? ["Prácticas del Lenguaje", "Matemática", "Ciencias Naturales", "Ciencias Sociales", "Inglés", "Educación Artística", "Educación Física", "Construcción de Ciudadanía", "Taller"]
+        : ["Materia 1", "Materia 2", "Materia 3", "Materia 4", "Materia 5", "Materia 6"];
+    }
+    const matsFin = [];
+    matsBase.forEach(m => {
+      if (esCB && m.toLowerCase() === "taller") {
+        matsFin.push("Taller: Procedimientos Técnicos", "Taller: Lenguajes Tecnológicos", "Taller: Sistemas Tecnológicos", "TALLER (Calificación General)");
+      } else matsFin.push(m);
+    });
+    await sb.from("materias").insert(matsFin.map((nom, idx) => ({
+      curso_id: nuevoC.id,
+      indice: idx,
+      nombre: nom,
+      es_sub_taller_cb: sbEsSubTallerCB(nom),
+      es_resumen_taller_cb: sbEsResumenTallerCB(nom)
+    })));
+
+    if ((payload.estudiantesIniciales || []).length > 0) {
+      await sb.from("estudiantes").insert(payload.estudiantesIniciales.map((e, i) => ({
+        curso_id: nuevoC.id,
+        orden: e.orden || (i + 1),
+        nombre: String(e.nombre || "").toUpperCase(),
+        grupo: e.grupo || "SIN ASIGNAR",
+        estado: "Activo"
+      })));
+    }
+    return { ok: true, data: await sbObtenerDatosCurso(nomLimpio, sbContexto.cicloActual) };
+  }
+
+  if (accion === "eliminarCurso") {
+    await sb.from("cursos").delete().eq("ciclo", sbContexto.cicloActual).eq("nombre", payload.nombreCurso);
+    return { ok: true, data: await sbObtenerDatosCurso("", sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarMetadatosCurso") {
+    const m = payload.metadatosCurso || {};
+    await sb.from("cursos").update({
+      modalidad: m.modalidad || "SIN_CLASIFICAR",
+      anio: Number(m.anio || 0),
+      ciclo_nivel: (m.modalidad === "CICLO_BASICO" || Number(m.anio) <= 3) ? "CICLO_BASICO" : "CICLO_SUPERIOR",
+      grupo_taller_1: m.grupoTaller1 || "",
+      grupo_taller_2: m.grupoTaller2 || ""
+    }).eq("ciclo", sbContexto.cicloActual).eq("nombre", payload.nombreCurso);
+    const d = await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual);
+    return { ok: true, metadatosCursos: d.metadatosCursos };
+  }
+
+  if (accion === "agregarEstudiante") {
+    const a = payload.datosAlumno || {};
+    await sb.from("estudiantes").insert({
+      curso_id: sbContexto.cursoId,
+      orden: Number(a.orden || 1),
+      nombre: String(a.nombre || "").toUpperCase(),
+      grupo: a.grupo || "SIN ASIGNAR",
+      estado: a.estado || "Activo"
+    });
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "agregarEstudiantesLote") {
+    const rows = (payload.estudiantes || []).map((e, i) => ({
+      curso_id: sbContexto.cursoId,
+      orden: Number(e.orden || (i + 1)),
+      nombre: String(e.nombre || "").toUpperCase(),
+      grupo: e.grupo || "SIN ASIGNAR",
+      estado: e.estado || "Activo"
+    }));
+    if (rows.length) await sb.from("estudiantes").insert(rows);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "renumerarEstudiantes") {
+    const { data: ests } = await sb.from("estudiantes").select("*").eq("curso_id", sbContexto.cursoId).order("orden", { ascending: true });
+    const sorted = (ests || []).sort((a, b) => (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, "es"));
+    for (let i = 0; i < sorted.length; i++) {
+      if (sorted[i].orden !== i + 1) {
+        await sb.from("estudiantes").update({ orden: i + 1 }).eq("id", sorted[i].id);
+      }
+    }
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "agregarMateria") {
+    const maxIdx = sbContexto.materias.reduce((m, x) => Math.max(m, x.indice), -1);
+    const nom = String(payload.nombreMateria || "").trim();
+    await sb.from("materias").insert({
+      curso_id: sbContexto.cursoId,
+      indice: maxIdx + 1,
+      nombre: nom,
+      es_sub_taller_cb: sbEsSubTallerCB(nom),
+      es_resumen_taller_cb: sbEsResumenTallerCB(nom)
+    });
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "actualizarNombreMateria") {
+    const mat = sbContexto.materias.find(m => m.columnaInicio === Number(payload.columnaInicio));
+    if (mat) await sb.from("materias").update({ nombre: payload.nuevoNombre }).eq("id", mat.id);
+    return { ok: true, resultado: { nombre: payload.nuevoNombre } };
+  }
+
+  if (accion === "eliminarMateria") {
+    const mat = sbContexto.materias.find(m => m.columnaInicio === Number(payload.columnaInicio));
+    if (mat) await sb.from("materias").delete().eq("id", mat.id);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarDatosFamiliaEstudiante") {
+    const df = payload.datosFamilia || {};
+    const estRow = Object.values(sbContexto.estIdObj).find(e => sbNorm(e.nombre) === sbNorm(df.nombre));
+    if (estRow) {
+      await sb.from("estudiantes").update({
+        dni: sbLimpiarDni(df.dni),
+        adulto_responsable: String(df.adultoResponsable || "").toUpperCase(),
+        email_familia: String(df.emailFamilia || "").toLowerCase(),
+        telefono_familia: String(df.telefonoFamilia || "")
+      }).eq("id", estRow.id);
+    }
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "enviarNotificacionFamilia") {
+    const n = payload.notificacion || {};
+    const estRow = Object.values(sbContexto.estIdObj).find(e => sbNorm(e.nombre) === sbNorm(n.nombreAlumno));
+    await sb.from("notificaciones").insert({
+      curso_id: sbContexto.cursoId,
+      estudiante_id: estRow ? estRow.id : null,
+      orden_alumno: String(n.ordenAlumno || ""),
+      nombre_alumno: n.nombreAlumno || "CURSO COMPLETO",
+      dni_alumno: sbLimpiarDni(n.dniAlumno || ""),
+      tipo: n.tipo || "COMUNICADO",
+      asunto: n.asunto,
+      mensaje: n.mensaje,
+      fecha_citacion: n.fechaCitacion || "",
+      hora_citacion: n.horaCitacion || "",
+      email_destino: n.emailDestino || "",
+      emitido_por: sbContexto.perfil?.nombre || ""
+    });
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual), emailEnviado: false, detalleEmail: "Publicada en el Portal de Familias." };
+  }
+
+  if (accion === "confirmarLecturaNotificacion") {
+    await sb.from("notificaciones").update({
+      estado_lectura: "NOTIFICADO",
+      fecha_lectura: new Date().toISOString(),
+      leido_por: sbContexto.perfil?.nombre || "FAMILIA"
+    }).eq("id", payload.idNotificacion);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "eliminarNotificacionFamilia") {
+    await sb.from("notificaciones").delete().eq("id", payload.idNotificacion);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarActa") {
+    const a = payload.acta || {};
+    await sb.from("actas").insert({
+      curso_id: sbContexto.cursoId,
+      fecha: a.fecha || "",
+      hora: a.hora || "",
+      orden_alumno: String(a.ordenAlumno || ""),
+      nombre_alumno: a.nombreAlumno || "",
+      dni_alumno: sbLimpiarDni(a.dniAlumno || ""),
+      tipo_acta: a.tipoActa || "",
+      escalon: a.escalon || "",
+      reservada: String(a.escalon || "").includes("[RESERVADA]"),
+      total_faltas: String(a.totalFaltas || "0"),
+      adulto_responsable: a.adultoResponsable || "",
+      autoridades: a.autoridades || "",
+      cuerpo_texto: a.cuerpoTexto || "",
+      labrada_por: sbContexto.perfil?.nombre || ""
+    });
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "eliminarActa") {
+    await sb.from("actas").delete().eq("id", payload.idActa);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarMateriaPendiente") {
+    const p = payload.pendiente || {};
+    await sb.from("materias_pendientes").insert({
+      dni_alumno: sbLimpiarDni(p.dniAlumno || ""),
+      nombre_alumno: String(p.nombreAlumno || "").toUpperCase(),
+      curso_actual: cursoNom,
+      anio_origen: p.anioOrigen || "",
+      materia: String(p.materia || "").toUpperCase(),
+      area: p.area || "TEORIA",
+      condicion: p.condicion || "COMISION_EVALUADORA",
+      estado: "PENDIENTE",
+      instancia_fecha: p.instanciaFecha || "",
+      observaciones: p.observaciones || "",
+      cargado_por: sbContexto.perfil?.nombre || ""
+    });
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "acreditarMateriaPendiente") {
+    const ac = payload.acreditacion || {};
+    await sb.from("materias_pendientes").update({
+      estado: "ACREDITADA",
+      nota_acreditacion: String(ac.nota),
+      instancia_fecha: ac.instanciaFecha || "",
+      observaciones: ac.observaciones || ""
+    }).eq("id", ac.idPendiente);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "reabrirMateriaPendiente") {
+    await sb.from("materias_pendientes").update({ estado: "PENDIENTE", nota_acreditacion: "" }).eq("id", payload.idPendiente);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "cambiarCondicionPendiente") {
+    await sb.from("materias_pendientes").update({ condicion: payload.nuevaCondicion }).eq("id", payload.idPendiente);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "eliminarMateriaPendiente") {
+    await sb.from("materias_pendientes").delete().eq("id", payload.idPendiente);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "obtenerMisCoincidenciasHorarios") {
+    const roles = sbRolesDePerfil(sbContexto.perfil);
+    const coincidencias = await sbAutoDetectarCoincidencias(sbContexto.perfil.nombre, roles);
+    return { ok: true, coincidencias };
+  }
+
+  if (accion === "actualizarMisAsignaciones") {
+    const p = sbContexto.perfil;
+    let rol1 = p.rol, rol2 = p.rol_secundario || "";
+    let detalle = [];
+
+    if (payload.quitarRol) {
+      const q = String(payload.quitarRol).toUpperCase();
+      if (!rol2) throw new Error("No podés quitar tu único rol activo.");
+      if (q === rol2) rol2 = "";
+      else if (q === rol1) { rol1 = rol2; rol2 = ""; }
+      detalle.push("Rol removido: " + q);
+    }
+
+    if (payload.codigoSegundoRol) {
+      if (rol2) throw new Error("Ya tenés 2 roles asignados.");
+      const { data: codRow } = await sb.from("codigos_acceso").select("rol").eq("codigo", String(payload.codigoSegundoRol).toUpperCase().trim()).maybeSingle();
+      if (!codRow) throw new Error("Código de sector inválido.");
+      if (codRow.rol === rol1) throw new Error("Ya tenés asignado ese rol.");
+      rol2 = codRow.rol;
+      detalle.push("2° rol: " + rol2);
+    }
+
+    const rolesAct = rol2 ? [rol1, rol2] : [rol1];
+    const det = await sbAutoDetectarCoincidencias(p.nombre, rolesAct);
+    const tieneTot = rolesAct.some(r => SB_ROLES_ACCESO_TOTAL.includes(r));
+
+    const upd = { rol: rol1, rol_secundario: rol2 };
+    if (tieneTot) upd.cursos_permitidos = ["TODOS"];
+    else if (rolesAct.includes("PRECEPTOR")) upd.cursos_permitidos = det.cursosPreceptor;
+    else upd.cursos_permitidos = [];
+
+    if (rolesAct.includes("DOCENTE")) {
+      if (Array.isArray(payload.materiasDocente)) {
+        const permSet = new Set(det.materiasDocente.map(d => d.curso.toLowerCase() + "::" + sbClaveMat(d.materia)));
+        upd.materias_docente = payload.materiasDocente.filter(m => permSet.has(String(m.curso).toLowerCase() + "::" + sbClaveMat(m.materia)));
+      } else if (payload.sincronizarDesdeHorarios || payload.codigoSegundoRol) {
+        upd.materias_docente = det.materiasDocente.map(d => ({ curso: d.curso, materia: d.materia }));
+      }
+    } else {
+      upd.materias_docente = [];
+    }
+
+    await sb.from("perfiles_usuarios").update(upd).eq("id", p.id);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual), detalle: detalle.join(" | ") || "Sincronizado" };
+  }
+
+  if (accion === "guardarCodigosAcceso") {
+    const rows = (payload.codigos || []).map(c => ({ rol: c.rol, codigo: c.codigo, descripcion: c.descripcion || "" }));
+    await sb.from("codigos_acceso").upsert(rows, { onConflict: "rol" });
+    const { data: cods } = await sb.from("codigos_acceso").select("*").order("rol");
+    return { ok: true, codigosAcceso: cods || [] };
+  }
+
+  if (accion === "obtenerAuditoria") {
+    const { data: aud } = await sb.from("auditoria").select("*").order("fecha_hora", { ascending: false }).limit(120);
+    return {
+      ok: true,
+      auditoria: (aud || []).map(a => ({
+        fechaHora: a.fecha_hora ? new Date(a.fecha_hora).toLocaleString("es-AR") : "",
+        usuario: a.usuario, rol: a.rol, accion: a.accion, ciclo: a.ciclo, curso: a.curso, detalle: a.detalle
+      }))
+    };
+  }
+
+  if (accion === "guardarUsuario") {
+    const du = payload.datosUsuario || {};
+    const { data: hit } = await sb.from("perfiles_usuarios").select("id").or(`dni.eq.${du.usuario},email.eq.${du.emailAbc || du.usuario}`).maybeSingle();
+    if (!hit) throw new Error("En Supabase el usuario se crea automáticamente al iniciar sesión con Google. Desde acá podés editar roles y cursos de usuarios ya registrados.");
+    await sb.from("perfiles_usuarios").update({
+      nombre: String(du.nombre || "").toUpperCase(),
+      rol: du.rol,
+      rol_secundario: du.rolSecundario || "",
+      cursos_permitidos: Array.isArray(du.cursosPermitidos) ? du.cursosPermitidos : String(du.cursosPermitidos || "").split(",").map(s => s.trim()).filter(Boolean),
+      activo: du.activo !== false
+    }).eq("id", hit.id);
+    const d = await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual);
+    return { ok: true, usuarios: d.usuariosSistema, cursosTotales: d.cursosTotales };
+  }
+
+  if (accion === "eliminarUsuario") {
+    await sb.from("perfiles_usuarios").delete().or(`dni.eq.${payload.usuarioEliminar},email.eq.${payload.usuarioEliminar}`);
+    const d = await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual);
+    return { ok: true, usuarios: d.usuariosSistema, cursosTotales: d.cursosTotales };
+  }
+
+  if (accion === "crearCicloLectivo") {
+    const anio = String(payload.anioNuevo || "").trim();
+    if (payload.activarNuevo) {
+      await sb.from("ciclos_lectivos").update({ estado: "CERRADO" }).eq("estado", "ACTIVO");
+    }
+    await sb.from("ciclos_lectivos").insert({
+      ciclo: anio,
+      etiqueta: `Ciclo ${anio} (Mar ${anio} - Feb ${Number(anio) + 1})`,
+      estado: payload.activarNuevo ? "ACTIVO" : "PREPARACION"
+    });
+    // Copiar cursos y horarios desde cicloBase
+    const { data: cursosBase } = await sb.from("cursos").select("*").eq("ciclo", payload.cicloBase || sbContexto.cicloActual);
+    for (const cb of (cursosBase || [])) {
+      const { data: cn } = await sb.from("cursos").insert({
+        ciclo: anio, nombre: cb.nombre, ciclo_nivel: cb.ciclo_nivel, anio: cb.anio,
+        modalidad: cb.modalidad, grupo_taller_1: cb.grupo_taller_1, grupo_taller_2: cb.grupo_taller_2,
+        es_ciclo_basico: cb.es_ciclo_basico, preceptor_tm: cb.preceptor_tm, preceptor_tt: cb.preceptor_tt, preceptor_tv: cb.preceptor_tv
+      }).select().single();
+      if (cn) {
+        const [{ data: mb }, { data: hb }] = await Promise.all([
+          sb.from("materias").select("*").eq("curso_id", cb.id),
+          sb.from("horarios_parte").select("*").eq("curso_id", cb.id)
+        ]);
+        if (mb?.length) await sb.from("materias").insert(mb.map(m => ({ curso_id: cn.id, indice: m.indice, nombre: m.nombre, es_taller: m.es_taller, es_sub_taller_cb: m.es_sub_taller_cb, es_resumen_taller_cb: m.es_resumen_taller_cb })));
+        if (hb?.length) await sb.from("horarios_parte").insert(hb.map(h => ({ curso_id: cn.id, dia: h.dia, horario: h.horario, turno: h.turno, grupo: h.grupo, materia: h.materia, profesor: h.profesor, modalidad: h.modalidad, es_taller: h.es_taller, orden_bloque: h.orden_bloque })));
+      }
+    }
+    return { ok: true, resultado: { cursosCopiados: (cursosBase || []).length }, data: await sbObtenerDatosCurso("", anio) };
+  }
+
+  if (accion === "cambiarEstadoCiclo") {
+    if (payload.nuevoEstado === "ACTIVO") {
+      await sb.from("ciclos_lectivos").update({ estado: "CERRADO" }).eq("estado", "ACTIVO");
+    }
+    await sb.from("ciclos_lectivos").update({ estado: payload.nuevoEstado }).eq("ciclo", payload.cicloObjetivo);
+    return { ok: true, data: await sbObtenerDatosCurso("", payload.cicloObjetivo) };
+  }
+
+  throw new Error("Acción no implementada en Supabase: " + accion);
+}
+
+// ============================================================================
+// IMPORTADOR DE BACKUP JSON DESDE GOOGLE SHEETS (1 CLIC)
+// ============================================================================
+
+async function importarBackupJSONDesdeArchivo(inputFile) {
+  const file = inputFile?.files?.[0];
+  if (!file) return;
+  const statusEl = document.getElementById("lblEstadoImportBackup");
+  const setSt = (msg) => { if (statusEl) statusEl.textContent = msg; };
+
+  try {
+    setSt("⏳ Leyendo archivo JSON...");
+    const txt = await file.text();
+    const backup = JSON.parse(txt);
+
+    // 1. Ciclos lectivos
+    setSt("⏳ Importando ciclos lectivos...");
+    for (const c of (backup.ciclosLectivos || [])) {
+      await sb.from("ciclos_lectivos").upsert({
+        ciclo: String(c.ciclo),
+        etiqueta: c.etiqueta || `Ciclo ${c.ciclo}`,
+        estado: c.estado || "ACTIVO"
+      }, { onConflict: "ciclo" });
+    }
+
+    // 2. Códigos de acceso
+    if ((backup.codigosAcceso || []).length > 0) {
+      await sb.from("codigos_acceso").upsert(backup.codigosAcceso.map(x => ({
+        rol: x.rol, codigo: x.codigo, descripcion: x.descripcion || ""
+      })), { onConflict: "rol" });
+    }
+
+    // 3. Cursos por ciclo
+    const ciclosKeys = Object.keys(backup.cursosPorCiclo || {});
+    let totalCursos = 0, totalEsts = 0;
+
+    for (const cicloStr of ciclosKeys) {
+      const cursosArr = backup.cursosPorCiclo[cicloStr] || [];
+      for (const cData of cursosArr) {
+        totalCursos++;
+        setSt(`⏳ Importando curso ${cData.nombre} (${cicloStr})...`);
+        const meta = cData.meta || sbInferirMetaDefault(cData.nombre);
+        const prec = (cData.horarioParte && cData.horarioParte.preceptores) || {};
+
+        const { data: cursoRow, error: errC } = await sb.from("cursos").upsert({
+          ciclo: cicloStr,
+          nombre: cData.nombre,
+          ciclo_nivel: meta.ciclo || "SIN_CLASIFICAR",
+          anio: Number(meta.anio || 0),
+          modalidad: meta.modalidad || "SIN_CLASIFICAR",
+          grupo_taller_1: meta.grupoTaller1 || "",
+          grupo_taller_2: meta.grupoTaller2 || "",
+          es_ciclo_basico: Boolean(cData.esCicloBasico),
+          preceptor_tm: prec.tm || "___________",
+          preceptor_tt: prec.tt || "___________",
+          preceptor_tv: prec.tv || "___________"
+        }, { onConflict: "ciclo,nombre" }).select().single();
+        if (errC) throw errC;
+
+        // Limpiar datos previos del curso para reimportación idempotente
+        await Promise.all([
+          sb.from("materias").delete().eq("curso_id", cursoRow.id),
+          sb.from("estudiantes").delete().eq("curso_id", cursoRow.id),
+          sb.from("horarios_parte").delete().eq("curso_id", cursoRow.id),
+          sb.from("asistencias_partes").delete().eq("curso_id", cursoRow.id)
+        ]);
+
+        // Materias
+        const matIdxAId = {};
+        if ((cData.materias || []).length > 0) {
+          const { data: insMats } = await sb.from("materias").insert(cData.materias.map((m, i) => ({
+            curso_id: cursoRow.id,
+            indice: m.indice !== undefined ? m.indice : i,
+            nombre: m.nombre,
+            es_sub_taller_cb: Boolean(m.esSubTallerCB),
+            es_resumen_taller_cb: Boolean(m.esResumenTallerCB)
+          }))).select();
+          (insMats || []).forEach(im => { matIdxAId[im.indice] = im.id; });
+        }
+
+        // Estudiantes + calificaciones + asistencia mensual
+        if ((cData.estudiantes || []).length > 0) {
+          const { data: insEsts } = await sb.from("estudiantes").insert(cData.estudiantes.map((e, i) => ({
+            curso_id: cursoRow.id,
+            orden: Number(e.orden || (i + 1)),
+            nombre: e.nombre,
+            grupo: e.grupo || "SIN ASIGNAR",
+            estado: e.estado || "Activo",
+            dni: sbLimpiarDni(e.dni || ""),
+            adulto_responsable: e.adultoResponsable || "",
+            email_familia: e.emailFamilia || "",
+            telefono_familia: e.telefonoFamilia || ""
+          }))).select();
+
+          const calsBatch = [];
+          const amBatch = [];
+
+          (insEsts || []).forEach((estDB, idx) => {
+            totalEsts++;
+            const orig = cData.estudiantes[idx];
+            if (!orig) return;
+
+            if (orig.notas) {
+              Object.keys(orig.notas).forEach(idxMat => {
+                const matId = matIdxAId[Number(idxMat)];
+                const nm = orig.notas[idxMat];
+                if (!matId || !nm) return;
+                if (nm.val1 || nm.cal1 || nm.val2 || nm.cal2 || nm.int1 || nm.intDic || nm.intFeb || nm.final) {
+                  calsBatch.push({
+                    estudiante_id: estDB.id,
+                    materia_id: matId,
+                    val1: nm.val1 || "", cal1: nm.cal1 || "", val2: nm.val2 || "", cal2: nm.cal2 || "",
+                    int1: nm.int1 || "", int_dic: nm.intDic || "", int_feb: nm.intFeb || "", final: nm.final || ""
+                  });
+                }
+              });
+            }
+
+            if (orig.inasistencias && orig.inasistencias.meses) {
+              const amObj = { estudiante_id: estDB.id };
+              SB_MESES.forEach((mNom, mIdx) => {
+                amObj[SB_MESES_COLS[mIdx]] = Number(orig.inasistencias.meses[mNom] || 0);
+              });
+              amBatch.push(amObj);
+            }
+          });
+
+          if (calsBatch.length > 0) await sb.from("calificaciones").insert(calsBatch);
+          if (amBatch.length > 0) await sb.from("asistencias_mensual").insert(amBatch);
+        }
+
+        // Horarios
+        const bloques = (cData.horarioParte && cData.horarioParte.bloques) || [];
+        if (bloques.length > 0) {
+          await sb.from("horarios_parte").insert(bloques.map((b, i) => ({
+            curso_id: cursoRow.id, dia: b.dia, horario: b.horario, turno: b.turno, grupo: b.grupo,
+            materia: b.materia, profesor: b.profesor, modalidad: b.modalidad || "TEORIA",
+            es_taller: Boolean(b.esTaller), orden_bloque: i
+          })));
+        }
+
+        // Historial asistencias
+        if ((cData.historialAsistencias || []).length > 0) {
+          const partesMap = new Map();
+          cData.historialAsistencias.forEach(p => {
+            const k = `${p.fecha}::${p.turnoGrupo}`;
+            if (!partesMap.has(k)) {
+              partesMap.set(k, {
+                curso_id: cursoRow.id, fecha: p.fecha, mes: p.mes, turno_grupo: p.turnoGrupo,
+                preceptor: p.preceptor || "", matricula: Number(p.matricula || 0),
+                presentes: Number(p.presentes || 0), ausentes: Number(p.ausentes || 0), tardes: Number(p.tardes || 0),
+                valor_ausencia: Number(p.valorAusencia || 0.5), estado_dia: p.estadoDia || "NORMAL",
+                materias_sin_profesor: p.materiasSinProfesor || [],
+                nomina_ausentes: p.nominaAusentes || "Sin ausentes", nomina_tardes: p.nominaTardes || "Sin tardes"
+              });
+            }
+          });
+          await sb.from("asistencias_partes").insert(Array.from(partesMap.values()));
+        }
+      }
+    }
+
+    // 4. Materias pendientes globales
+    if ((backup.materiasPendientes || []).length > 0) {
+      setSt("⏳ Importando materias pendientes...");
+      await sb.from("materias_pendientes").insert(backup.materiasPendientes.map(p => ({
+        dni_alumno: sbLimpiarDni(p.dniAlumno), nombre_alumno: p.nombreAlumno, curso_actual: p.cursoActual,
+        anio_origen: p.anioOrigen, materia: p.materia, area: p.area || "TEORIA",
+        condicion: p.condicion || "COMISION_EVALUADORA", estado: p.estado || "PENDIENTE",
+        nota_acreditacion: p.notaAcreditacion || "", instancia_fecha: p.instanciaFecha || "",
+        observaciones: p.observaciones || "", cargado_por: p.cargadoPor || ""
+      })));
+    }
+
+    setSt(`✅ Importación exitosa: ${totalCursos} curso(s) y ${totalEsts} estudiante(s) migrados a Supabase.`);
+    mostrarToast("✅ Backup importado a Supabase", 4500);
+    await cargarDatosDesdeSheet("", false);
+  } catch (err) {
+    setSt("⚠️ Error al importar: " + err.message);
+    mostrarToast("⚠️ Error al importar: " + err.message, 5000);
+  } finally {
+    if (inputFile) inputFile.value = "";
+  }
+}
+
+// ============================================================================
+// INTERCEPTOR TRANSPARENTE DE fetch() HACIA SUPABASE
+// ============================================================================
+
+const fetchPrevioAntesSupabase = window.fetch.bind(window);
+window.fetch = async function(input, init) {
+  const url = typeof input === "string" ? input : input.url;
+  if (url && (url.includes("script.google.com") || url === scriptUrl) && init && init.method && init.method.toUpperCase() === "POST" && init.body) {
+    try {
+      const payload = JSON.parse(init.body);
+      const resObj = await manejarAccionSupabase(payload);
+      return new Response(JSON.stringify(resObj), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: err.message || String(err) }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+  }
+  return fetchPrevioAntesSupabase(input, init);
+};
+
+// Arranque automático de sesión con Supabase Auth al cargar la página
+window.addEventListener("DOMContentLoaded", () => {
+  // Ocultar botones que ya no hacen falta con Google Auth (Clave y URL Script)
+  const btnClave = document.querySelector('button[onclick="cambiarMiPropiaClavePrompt()"]');
+  if (btnClave) btnClave.style.display = "none";
+  const btnCfgUrl = document.getElementById("btnHeaderConfigUrl");
+  if (btnCfgUrl) btnCfgUrl.style.display = "none";
+
+  sbVerificarSesionInicial();
+});

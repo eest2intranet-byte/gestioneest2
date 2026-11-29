@@ -215,15 +215,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   sincronizarSelectoresAppWA();
 
-  const ultimoCurso = localStorage.getItem("eest2_ultimo_curso") || "";
-  if (sesionAuth.token) {
-    cargarDatosDesdeSheet(ultimoCurso, true);
-  } else {
-    setTimeout(() => {
-      ocultarPantallaCargaInicial();
-      mostrarPantallaLogin("");
-    }, 650);
-  }
+  // La sesión inicial la resuelve supabase-api.js mediante Google OAuth
 });
 
 function cambiarPreferenciaAppWA(nuevoTipo) {
@@ -456,16 +448,15 @@ async function confirmarPinRegistroPersonal() {
 
 function mostrarPantallaLogin(msgError) {
   const banner = document.getElementById("loginErrorBanner");
-  if (msgError) {
-    if (!modoLoginSeleccionado) {
-      seleccionarModoLogin("PERSONAL");
-    }
-    if (banner) {
+  const sw = document.getElementById("loginStepWelcome");
+  if (sw) sw.style.display = "block";
+  if (banner) {
+    if (msgError) {
       banner.textContent = msgError;
       banner.style.display = "block";
+    } else {
+      banner.style.display = "none";
     }
-  } else {
-    volverABienvenidaLogin();
   }
   document.getElementById("loginOverlayScreen").classList.add("open");
 }
@@ -2636,6 +2627,8 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
     }
   }
 
+  const btnOtroHijo = document.getElementById("btnFamiliaVincularOtro");
+  if (btnOtroHijo) btnOtroHijo.style.display = esFam ? "inline-flex" : "none";
   if (esFam) {
     mostrarVista("alumno");
     if (typeof renderVistaAlumno === "function") renderVistaAlumno();
