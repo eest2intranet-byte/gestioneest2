@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>E.E.S.T. N° 2 — Gestión Escolar</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EEST N°2 Gestión">
+  <meta name="theme-color" content="#1e3a8a">
+  <link rel="apple-touch-icon" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error:', err));
+      });
+    }
+  </script>
+</head>
+<body>
+  <div class="watermark-school-bg">
+    <img class="school-logo-eest2" alt="Escudo EEST N°2">
+  </div>
+  <div id="initialLoaderOverlay" class="initial-loader-overlay">
+    <div class="loader-logo-card">
+      <img class="school-logo-eest2" alt="Escudo E.E.S.T. N°2">
+    </div>
+    <div class="loader-title">E.E.S.T. N°2 de San Fernando</div>
+    <div style="font-size:13px; color:#e2e8f0; font-weight:700; margin-bottom:2px;">"Pbro. Dr. Manuel de San Ginés"</div>
+    <div class="loader-spinner"></div>
+    <div class="loader-subtitle" id="loaderTextMsg">Cargando sistema...</div>
+  </div>
+  <div id="loginOverlayScreen" class="login-overlay-screen">
+    <div class="login-card-box">
+      <img class="school-logo-eest2" alt="Escudo EEST N°2">
+      <h2 style="font-size:16.5px; font-weight:900; color:#0f172a;">E.E.S.T. N°2 de San Fernando</h2>
+      <p style="font-size:12px; color:#64748b; font-weight:700; margin-bottom:14px;">"Pbro. Dr. Manuel de San Ginés"</p>
+
+      <!-- PASO 1: BIENVENIDA Y SELECTOR DE PERFIL -->
+      <div id="loginStepWelcome">
+        <p style="font-size:13px; color:#334155; font-weight:700; margin-bottom:12px;">
+          Bienvenido/a. Elegí cómo querés ingresar:
+        </p>
+
+        <div class="welcome-role-grid">
+          <button type="button" class="welcome-role-btn role-btn-familia" onclick="seleccionarModoLogin('FAMILIA')">
+            <span class="wr-icon">👨‍👩‍👧</span>
+            <span class="wr-text">
+              <strong>Portal de Familias</strong>
+              <small>Asistencia, calificaciones y comunicados del estudiante</small>
+            </span>
+            <span class="wr-arrow">›</span>
+          </button>
+
+          <button type="button" class="welcome-role-btn role-btn-personal" onclick="seleccionarModoLogin('PERSONAL')">
+            <span class="wr-icon">🏫</span>
+            <span class="wr-text">
+              <strong>Personal de la Escuela</strong>
+              <small>Docentes, preceptores, EOE y equipo directivo</small>
+            </span>
+            <span class="wr-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 2: FORMULARIO DE INGRESO SEGÚN PERFIL -->
+      <div id="loginStepForm" style="display:none;">
+        <div class="login-form-topbar">
+          <button type="button" class="btn-back-welcome" onclick="volverABienvenidaLogin()">← Volver</button>
+          <span id="loginModeBadge" class="login-mode-pill">Portal</span>
+        </div>
+
+        <div id="loginHintBox" class="login-hint-box" style="display:none;"></div>
+
+        <div id="loginErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:12px;"></div>
+
+        <div class="form-group" style="text-align:left; margin-bottom:10px;">
+          <label id="lblAuthInputUser">Usuario</label>
+          <input type="text" id="authInputUser" placeholder="Tu usuario" autocomplete="username">
+        </div>
+
+        <div class="form-group" style="text-align:left; margin-bottom:10px;">
+          <label id="lblAuthInputPass">Contraseña</label>
+          <input type="password" id="authInputPass" placeholder="Tu contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter') iniciarSesionSistema()">
+        </div>
+
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px; font-size:12px; color:#475569;">
+          <input type="checkbox" id="authChkRemember" checked style="width:16px; height:16px;">
+          <label for="authChkRemember" style="cursor:pointer; font-weight:700;">Recordar mi sesión en este dispositivo</label>
+        </div>
+
+        <button type="button" id="btnSubmitLogin" class="btn-main btn-print-blue" style="width:100%;" onclick="iniciarSesionSistema()">
+          Ingresar
+        </button>
+
+        <button type="button" class="btn-outline" style="width:100%; margin-top:8px; font-size:12px; color:#475569; border-color:#cbd5e1;" onclick="abrirRecuperarClaveLogin()">
+          🔑 ¿Olvidaste tu contraseña? Recuperarla por correo
+        </button>
+
+        <div id="boxLinkRegistroPersonal" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
+          <button type="button" class="btn-outline" style="width:100%; border-color:#93c5fd; color:#1e3a8a; font-weight:800;" onclick="abrirRegistroPersonalLogin()">
+            ✨ ¿Sos personal nuevo? Crear mi cuenta (@abc.gob.ar)
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 3: AUTOREGISTRO DE PERSONAL CON @abc.gob.ar -->
+      <div id="loginStepRegister" style="display:none; text-align:left;">
+        <div class="login-form-topbar">
+          <button type="button" class="btn-back-welcome" onclick="volverALoginPersonalDesdeRegistro()">← Volver al Login</button>
+          <span class="login-mode-pill mode-personal">✨ Crear Cuenta Personal</span>
+        </div>
+
+        <div id="regErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+
+        <div id="regSubStep1">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>DNI (sin puntos — será tu usuario)</label>
+            <input type="text" id="regInputDni" inputmode="numeric" placeholder="Ej: 35123456">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Apellido y Nombre</label>
+            <input type="text" id="regInputNombre" placeholder="Ej: GÓMEZ, LAURA">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Correo Institucional (@abc.gob.ar)</label>
+            <input type="email" id="regInputEmail" placeholder="tuusuario@abc.gob.ar">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Contraseña (mínimo 6 caracteres)</label>
+            <input type="password" id="regInputPass" placeholder="Elegí una contraseña personal">
+          </div>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label>Código de Sector</label>
+              <input type="text" id="regInputCod1" placeholder="Ej: DOC-EEST2">
+            </div>
+            <div class="form-group">
+              <label>2° Cargo (Opcional)</label>
+              <input type="text" id="regInputCod2" placeholder="Ej: PR-EEST2">
+            </div>
+          </div>
+          <button type="button" id="btnRegSolicitarPin" class="btn-main btn-print-blue" style="width:100%;" onclick="solicitarPinRegistroPersonal()">
+            📧 Enviar código de verificación a mi @abc.gob.ar
+          </button>
+        </div>
+
+        <div id="regSubStep2" style="display:none;">
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px; font-size:12px; margin-bottom:12px; line-height:1.4;">
+            Te enviamos un <b>código de 6 dígitos</b> a <strong id="regLblEmailEnviado"></strong>.<br>
+            Revisá tu casilla (o Correo no deseado) e ingresalo abajo:
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Código de Verificación (6 dígitos)</label>
+            <input type="text" id="regInputPin" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:20px; letter-spacing:6px;">
+          </div>
+          <button type="button" id="btnRegConfirmarPin" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarPinRegistroPersonal()">
+            ✅ Confirmar y Activar mi Cuenta
+          </button>
+          <button type="button" class="btn-outline" style="width:100%; margin-top:8px;" onclick="document.getElementById('regSubStep2').style.display='none'; document.getElementById('regSubStep1').style.display='block';">
+            Corregir datos / Reenviar código
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 4: RECUPERACIÓN DE CONTRASEÑA POR CORREO -->
+      <div id="loginStepRecover" style="display:none; text-align:left;">
+        <div class="login-form-topbar">
+          <button type="button" class="btn-back-welcome" onclick="volverALoginDesdeRecuperar()">← Volver al Login</button>
+          <span class="login-mode-pill mode-personal">🔑 Recuperar Clave</span>
+        </div>
+
+        <div id="recErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+
+        <div id="recSubStep1">
+          <p style="font-size:12px; color:#475569; margin-bottom:10px; line-height:1.4;">
+            Ingresá tu <b>usuario, DNI o correo registrado</b> y te enviaremos un código de 6 dígitos para crear una nueva contraseña.
+          </p>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Usuario, DNI o Correo electrónico</label>
+            <input type="text" id="recInputId" placeholder="Ej: 35123456 o usuario@abc.gob.ar" onkeydown="if(event.key==='Enter') solicitarPinRecuperarClave()">
+          </div>
+          <button type="button" id="btnRecSolicitarPin" class="btn-main btn-print-blue" style="width:100%;" onclick="solicitarPinRecuperarClave()">
+            📧 Enviar código de recuperación
+          </button>
+        </div>
+
+        <div id="recSubStep2" style="display:none;">
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px; font-size:12px; margin-bottom:10px; line-height:1.4;">
+            Enviamos un <b>código de 6 dígitos</b> a <strong id="recLblEmailMask"></strong>. Revisá también <i>Correo no deseado</i>.
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Código de 6 dígitos</label>
+            <input type="text" id="recInputPin" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:20px; letter-spacing:6px;">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Nueva contraseña (mínimo 6 caracteres)</label>
+            <input type="password" id="recInputPass1" placeholder="Elegí tu nueva contraseña" autocomplete="new-password">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Repetir nueva contraseña</label>
+            <input type="password" id="recInputPass2" placeholder="Repetí la contraseña" autocomplete="new-password" onkeydown="if(event.key==='Enter') confirmarPinRecuperarClave()">
+          </div>
+          <button type="button" id="btnRecConfirmar" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarPinRecuperarClave()">
+            ✅ Guardar Nueva Contraseña
+          </button>
+          <button type="button" class="btn-outline" style="width:100%; margin-top:8px;" onclick="document.getElementById('recSubStep2').style.display='none'; document.getElementById('recSubStep1').style.display='block';">
+            Reenviar código / Cambiar usuario
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand-header-flex">
+        <img class="brand-mini-logo school-logo-eest2" alt="Escudo">
+        <div>
+          <div class="app-title">E.E.S.T. N° 2 — Gestión Escolar</div>
+          <div class="app-subtitle" id="statusSubtitle">Conectando con Google Sheets...</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <span id="userSessionPill" class="user-session-pill" style="display:none;">
+          <span id="lblActiveUserName">USUARIO</span>
+          <span id="lblActiveUserRole" class="role-badge-pill">ROL</span>
+        </span>
+        <button class="btn-icon" onclick="abrirModalCiclosLectivos()" id="btnAdminCiclos" style="display:none; background:#0f766e;" title="Ciclos Lectivos y Pase de Año">📅 Ciclos</button>
+        <button class="btn-icon" onclick="abrirModalGestionUsuarios()" id="btnAdminUsuarios" style="display:none; background:#4f46e5;" title="Administrar Usuarios y Roles">👥 Usuarios</button>
+        <button class="btn-icon staff-only-ctrl" id="btnMisAsignaciones" onclick="abrirModalMisAsignaciones()" style="display:none; background:#0369a1;" title="Mis cursos, materias y segundo rol">🎯 Mis Cargos</button>
+        <button class="btn-icon" onclick="abrirModalAyuda()" style="background:#0284c7;" title="Guías de uso por rol y Régimen Académico (DGCyE)">❓ Ayuda</button>
+        <button class="btn-icon" onclick="cambiarMiPropiaClavePrompt()" title="Cambiar mi contraseña o PIN">🔑 Clave</button>
+        <button class="btn-icon" onclick="instalarPWA()" id="btnInstalarPWA" style="display:none;" title="Instalar App en el Celular">📲 Instalar App</button>
+        <button class="btn-icon staff-only-ctrl" id="btnHeaderCursosModal" onclick="abrirModalSelectorCurso(false)" title="Seleccionar, Crear o Eliminar Curso">🏫 Cursos</button>
+        <button class="btn-icon staff-only-ctrl" id="btnHeaderHorariosModal" onclick="abrirModalConfigHorario()" title="Configurar Horario, Materias y Profes del Parte">🗓️ Horarios Parte</button>
+        <button class="btn-icon" onclick="recargarCursoActual()" title="Actualizar datos">🔄</button>
+        <button class="btn-icon staff-only-ctrl" id="btnHeaderConfigUrl" onclick="configurarUrlManual()" title="Configurar URL Script">⚙️</button>
+        <button class="btn-icon" onclick="cerrarSesionActual()" style="background:#dc2626;" title="Cerrar sesión">🚪 Salir</button>
+      </div>
+    </div>
+
+    <div class="header-controls" id="headerStaffControlsBar">
+      <select id="cicloSelect" onchange="cambiarCicloLectivo(this.value)" style="max-width:230px;" title="Ciclo Lectivo">
+        <option value="">Ciclo...</option>
+      </select>
+      <select id="cursoSelect" onchange="cambiarCurso(this.value)">
+        <option value="">Cargando cursos...</option>
+      </select>
+      <button class="btn-icon staff-only-ctrl" onclick="abrirModalNuevoAlumno()">+ Alumno</button>
+      <button class="btn-icon staff-only-ctrl" onclick="abrirModalCargaMasivaAlumnos()">+ Lote Alumnos</button>
+      <button class="btn-icon staff-only-ctrl" onclick="abrirModalAsignarGrupos()" title="Asignar o cambiar grupos por letra">🏷️ Grupos</button>
+      <button class="btn-icon staff-only-ctrl" onclick="renumerarOrdenEstudiantesCurso(false)" title="Corregir números de orden (1, 2, 3...) y limpiar duplicados">🔢 Renumerar Orden</button>
+      <button class="btn-icon staff-only-ctrl" id="btnHeaderNuevoCurso" onclick="abrirModalSelectorCurso(true)">+ Nuevo Curso</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs" id="mainNavTabs">
+    <button class="nav-tab active" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
+    <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte Imprimible</button>
+    <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')">📚 Por Materia</button>
+    <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')">👤 Por Alumno</button>
+    <button class="nav-tab" id="tabBtn-actas" onclick="mostrarVista('actas')">📄 Actas</button>
+    <button class="nav-tab" id="tabBtn-planilla" onclick="mostrarVista('planilla')">📊 Planilla</button>
+  </nav>
+
+  <main class="container">
+    <section id="vista-asistencia">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Asistencia Diaria <button type="button" class="info-norm-btn" onclick="mostrarInfoNormativa('asistencia_computo')" title="Ver regla DGCyE de cómputo de asistencia">ℹ️</button></span>
+          <button class="btn-outline" onclick="marcarTodosPresentes()">✔️ Todos Presentes</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Fecha del Parte</label>
+            <input type="date" id="asistFecha" onchange="alCambiarFechaOTurno()">
+          </div>
+
+          <div class="form-group">
+            <label>Mes de Impacto en Planilla</label>
+            <select id="asistMes" onchange="actualizarVistaPreviaWA()">
+              <option value="Marzo">Marzo</option>
+              <option value="Abril">Abril</option>
+              <option value="Mayo">Mayo</option>
+              <option value="Junio">Junio</option>
+              <option value="Julio">Julio</option>
+              <option value="Agosto">Agosto</option>
+              <option value="Septiembre">Septiembre</option>
+              <option value="Octubre">Octubre</option>
+              <option value="Noviembre" selected>Noviembre</option>
+              <option value="Diciembre">Diciembre</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Turno / Grupo a tomar asistencia</label>
+            <select id="asistTurnoGrupo" onchange="alCambiarFechaOTurno()">
+              <option value="TT - Teoría|ALL">TT - Teoría (Curso Completo)</option>
+              <option value="TM - Teoría|ALL">TM - Teoría (Curso Completo)</option>
+              <option value="Educación Física|ALL">Educación Física (Curso Completo)</option>
+              <option value="Taller - Grupo E|Grupo E">Taller - Solo Grupo E</option>
+              <option value="Taller - Grupo F|Grupo F">Taller - Solo Grupo F</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>📌 Estado del Turno / Día</label>
+            <select id="asistEstadoDia" onchange="alCambiarEstadoDia()">
+              <option value="NORMAL" selected>✅ Clases Normales (Computa asistencia)</option>
+              <option value="SIN_DOCENTES">👩‍🏫 Sin Docentes (No computa inasistencia)</option>
+              <option value="SUSPENSION">⚠️ Suspensión de Clases (No computa inasistencia)</option>
+              <option value="FERIADO">🎌 Feriado / Asueto (No computa inasistencia)</option>
+              <option value="PARO">📢 Paro Docente / Transporte (No computa inasistencia)</option>
+              <option value="JORNADA">📚 Jornada Institucional (No computa inasistencia)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Modalidad del Día (Valor de Falta)</label>
+            <select id="asistModalidad" onchange="renderListaAsistencia()">
+              <option value="DOBLE" selected>Doble Turno: Teoría + Taller/Ed.Fís (Aus = 0.50 | Tarde = 0.25)</option>
+              <option value="TRIPLE">Triple Turno: Teo + Tal + Ed.Fís (Aus = 0.33 | Tarde = 0.25)</option>
+              <option value="SIMPLE">Turno Único en el día (Aus = 1.00 | Tarde = 0.25)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>🔒 Privacidad en Grupo WhatsApp</label>
+            <select id="asistPrivacidadWA" disabled title="Fijado en Solo N° de Orden para proteger la privacidad del estudiante">
+              <option value="SOLO_ORDEN" selected>Solo N° de Orden de Lista (Ej: Orden N° 04)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>📲 Aplicación de WhatsApp a usar</label>
+            <select id="asistTipoAppWA" onchange="cambiarPreferenciaAppWA(this.value)">
+              <option value="W4B">WhatsApp Business</option>
+              <option value="PERSONAL">WhatsApp Personal (Común)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Preceptor/a a cargo</label>
+            <input type="text" id="asistPreceptor" placeholder="Ej: Venancio Marcelo" oninput="guardarPreceptorLocal()">
+          </div>
+
+          <div class="form-group">
+            <label>Observaciones del turno (Opcional)</label>
+            <input type="text" id="asistObs" placeholder="Ej: Sin actividad en 5ta hora" oninput="actualizarVistaPreviaWA()">
+          </div>
+        </div>
+        <div id="contenedorAsistenciaDocenteDia" class="prof-asist-box"></div>
+
+        <div id="bannerEstadoParte" class="edit-mode-banner"></div>
+
+        <div class="pat-counter-bar">
+          <div class="pat-stat stat-mat">
+            <span id="countMat">0</span>
+            <small>Activos</small>
+          </div>
+          <div class="pat-stat stat-p">
+            <span id="countP">0</span>
+            <small>Presentes (P)</small>
+          </div>
+          <div class="pat-stat stat-a">
+            <span id="countA">0</span>
+            <small>Ausentes (A)</small>
+          </div>
+          <div class="pat-stat stat-j">
+            <span id="countJ">0</span>
+            <small>Justif. (J)</small>
+          </div>
+          <div class="pat-stat stat-t">
+            <span id="countT">0</span>
+            <small>Tardes (T)</small>
+          </div>
+        </div>
+
+        <div id="listaAsistenciaContainer"></div>
+        <div id="contenedorTachadosAsistencia"></div>
+
+        <div class="action-buttons">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
+            <button class="btn-main btn-print-blue" id="btnSoloGuardarAsistencia" onclick="guardarAsistenciaEnSheets(false)">
+              💾 Guardar Asistencia
+            </button>
+            <button class="btn-main btn-w4b" id="btnEnviarParteImg" onclick="enviarParteImagenWhatsApp()">
+              🖼️ Enviar Imagen por WhatsApp
+            </button>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-outline" id="btnSoloAbrirWA" style="flex:1;" onclick="abrirWhatsAppBusinessDirecto()">
+              💬 Enviar texto por WhatsApp
+            </button>
+            <button class="btn-outline" style="flex:1;" onclick="copiarPartePortapapeles()">
+              📋 Copiar texto del parte
+            </button>
+          </div>
+        </div>
+
+        <div class="wa-preview-box" id="waPreviewBox"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Acumulado de Inasistencias</span>
+        </div>
+        <div class="table-wrap" id="tablaAcumuladoInasistencias"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Historial de Asistencia</span>
+          <select id="filtroHistorialTurno" onchange="renderHistorialAsistencias()" style="padding:4px 8px; font-size:12px; border-radius:4px;">
+            <option value="ALL">Todos los turnos/grupos</option>
+          </select>
+        </div>
+        <div class="table-wrap" id="tablaHistorialPartes"></div>
+      </div>
+    </section>
+    <section id="vista-parte" class="hidden">
+      <div class="pd-toolbar">
+        <div class="pd-toolbar-group">
+          <label for="pdMonthSelect">Mes:</label>
+          <select id="pdMonthSelect" onchange="pdRenderCurrentSelection()">
+            <option value="0">Enero</option>
+            <option value="1">Febrero</option>
+            <option value="2">Marzo</option>
+            <option value="3">Abril</option>
+            <option value="4">Mayo</option>
+            <option value="5">Junio</option>
+            <option value="6">Julio</option>
+            <option value="7">Agosto</option>
+            <option value="8">Septiembre</option>
+            <option value="9">Octubre</option>
+            <option value="10" selected>Noviembre</option>
+            <option value="11">Diciembre</option>
+          </select>
+
+          <label for="pdYearInput">Año:</label>
+          <input type="number" id="pdYearInput" value="2026" min="2024" max="2035" style="width: 68px;" oninput="pdRenderCurrentSelection()">
+
+          <span id="pdModeBadge" class="pd-mode-badge">Mensual (5 semanas en 4 págs. / 2 hojas)</span>
+        </div>
+
+        <div class="pd-toolbar-group">
+          <button type="button" class="pd-btn-action pd-btn-config" onclick="abrirModalConfigHorario()">
+            🗓️ Editar Horarios
+          </button>
+          <button type="button" class="pd-btn-action" style="background:#1e3a8a;" onclick="abrirModalGrillaHorario()">
+            📅 Ver Grilla Semanal
+          </button>
+          <button type="button" class="pd-btn-action pd-btn-month" onclick="pdRenderCurrentSelection()">📅 Ver Mes Actual</button>
+          <button type="button" class="pd-btn-action pd-btn-year" onclick="pdRenderFullYear()">📚 Ciclo Lectivo (Mar-Dic)</button>
+          <button type="button" class="pd-btn-action pd-btn-print" onclick="imprimirParteDiarioA4()">🖨️ Imprimir / Guardar PDF</button>
+        </div>
+
+        <div class="pd-hint">
+          <strong>Parte Diario — <span id="pdCursoLabel">Curso</span>:</strong> Hoja 1 (Lun a Mié) | Hoja 2 (Jue y Vie).
+        </div>
+      </div>
+
+      <div class="pd-scroll-preview">
+        <div id="pdDocumentRoot"></div>
+      </div>
+    </section>
+    <section id="vista-materia" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Calificaciones por Materia <button type="button" class="info-norm-btn" onclick="mostrarInfoNormativa('calificaciones_ra')" title="Ver regla DGCyE de valoraciones y calificaciones">ℹ️</button></span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <label style="font-size:11.5px; color:#475569; display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" id="chkMostrarTachadosMateria" onchange="renderVistaMateria()">
+              Ver tachados
+            </label>
+            <button class="btn-outline" onclick="abrirModalNuevaMateria()">+ Agregar Materia</button>
+            <button class="btn-outline" onclick="renombrarMateriaActual()">✏️ Renombrar</button>
+            <button class="btn-danger-outline" onclick="eliminarMateriaActual()">🗑️ Eliminar Materia</button>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>Materia</label>
+          <select id="materiaSelect" onchange="renderVistaMateria()"></select>
+        </div>
+        <div id="contenedorTarjetasMateria"></div>
+      </div>
+    </section>
+    <section id="vista-alumno" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span id="lblTituloVistaAlumno">Legajo del Estudiante</span>
+        </div>
+        <div class="form-group" id="boxSelectorAlumnoStaff" style="margin-bottom:12px;">
+          <label>Estudiante</label>
+          <select id="alumnoSelect" onchange="renderVistaAlumno()"></select>
+        </div>
+        <div id="contenedorFichaAlumno"></div>
+      </div>
+    </section>
+    <section id="vista-actas" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Generador de Actas (Dec. 2299/11 y Res. 1650/24)</span>
+        </div>
+        <div id="contenedorGeneradorActas"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Registro de Actas</span>
+        </div>
+        <div class="table-wrap" id="tablaHistorialActasCurso"></div>
+      </div>
+    </section>
+    <section id="vista-planilla" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Planilla General</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <label style="font-size:11.5px; color:#475569; display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" id="chkMostrarTachadosPlanilla" checked onchange="renderTablaCompleta()">
+              Mostrar tachados
+            </label>
+            <button class="btn-outline" onclick="abrirModalNuevaMateria()">+ Agregar Materia</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="contenedorTablaCompleta"></div>
+      </div>
+    </section>
+    <div id="printComunicadosRoot"></div>
+    <div id="printActasRoot"></div>
+    <div id="printAyudaRoot"></div>
+
+  </main>
+  <div id="modalGestionUsuarios" class="modal-backdrop">
+    <div class="modal-box" style="max-width:740px;">
+      <div class="modal-header">
+        <h2>Usuarios y Permisos</h2>
+        <button class="btn-outline" onclick="cerrarModalGestionUsuarios()">✖ Cerrar</button>
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+        <h3 style="font-size:13.5px; color:#1e3a8a; margin-bottom:8px;">Crear o editar usuario</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Usuario o DNI (sin espacios)</label>
+            <input type="text" id="usrFormLogin" placeholder="Ej: silvana o DNI">
+          </div>
+          <div class="form-group">
+            <label>Clave / PIN</label>
+            <input type="text" id="usrFormClave" placeholder="Ej: 1234">
+          </div>
+          <div class="form-group">
+            <label>Apellido y Nombre</label>
+            <input type="text" id="usrFormNombre" placeholder="Ej: LAREU SILVANA">
+          </div>
+          <div class="form-group">
+            <label>Rol Principal</label>
+            <select id="usrFormRol" onchange="actualizarVisibilidadCursosPreceptor()">
+              <option value="PRECEPTOR">PRECEPTOR/A (Sus cursos)</option>
+              <option value="DOCENTE">DOCENTE (Sus materias)</option>
+              <option value="EOE">EOE / Trayectorias (Consulta + Actas)</option>
+              <option value="SECRETARIA">SECRETARÍA (Matrícula y legajos)</option>
+              <option value="JEFE_PR">JEFA DE PRECEPTORES (Todos los cursos)</option>
+              <option value="DIRECTIVO">DIRECTIVO (Gestión Total)</option>
+              <option value="ADMIN">ADMINISTRADOR (Gestión Total)</option>
+              <option value="FAMILIA">FAMILIA (Vinculado desde Ficha Alumno)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>2° Rol (Opcional — máx. 2)</label>
+            <select id="usrFormRolSec" onchange="actualizarVisibilidadCursosPreceptor()">
+              <option value="">Ninguno</option>
+              <option value="DOCENTE">DOCENTE</option>
+              <option value="PRECEPTOR">PRECEPTOR/A</option>
+              <option value="EOE">EOE / Trayectorias</option>
+              <option value="SECRETARIA">SECRETARÍA</option>
+              <option value="JEFE_PR">JEFA DE PRECEPTORES</option>
+              <option value="DIRECTIVO">DIRECTIVO</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Email @abc.gob.ar (Opcional)</label>
+            <input type="email" id="usrFormEmailAbc" placeholder="usuario@abc.gob.ar">
+          </div>
+        </div>
+
+        <div id="usrFormCursosBox" class="form-group" style="margin-top:10px;">
+          <label>Cursos habilitados para este Preceptor/a (tildá los que correspondan)</label>
+          <div id="usrFormCheckboxesCursos" style="display:flex; flex-wrap:wrap; gap:10px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+          <button type="button" class="btn-outline" onclick="limpiarFormularioGestionUsuario()">Limpiar</button>
+          <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="guardarUsuarioDesdePanel()">💾 Guardar Usuario</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="font-size:13.5px; color:#0f172a;">Usuarios registrados</h3>
+        <button type="button" class="btn-outline" onclick="migrarClavesPendientesUI()">Encriptar claves pendientes</button>
+      </div>
+      <div class="table-wrap" id="contenedorTablaUsuariosSistema" style="margin-bottom:16px;"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="font-size:13.5px; color:#0f172a;">Registro de Auditoría (Últimos accesos y cambios)</h3>
+        <button type="button" class="btn-outline" onclick="cargarAuditoriaSeguridadUI()">Actualizar</button>
+      </div>
+      <div class="table-wrap" id="contenedorTablaAuditoria" style="max-height:24vh; overflow-y:auto; margin-bottom:16px;"></div>
+
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h3 style="font-size:13.5px; color:#1e3a8a;">🔑 Códigos de Autoregistro por Sector (@abc.gob.ar)</h3>
+          <button type="button" id="btnGuardarCodigosAcceso" class="btn-main btn-print-blue" style="padding:6px 12px; font-size:12px;" onclick="guardarCodigosAccesoUI()">💾 Guardar Códigos</button>
+        </div>
+        <p style="font-size:11.5px; color:#475569; margin-bottom:8px;">
+          Compartí cada código solo con su sector. Si alguno se filtra, cambialo acá y guardá (las cuentas ya creadas siguen funcionando normal).
+        </p>
+        <div id="contenedorCodigosAccesoAdmin"></div>
+      </div>
+    </div>
+  </div>
+  <div id="modalSelectorCurso" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Cursos</h2>
+        <button class="btn-outline" onclick="cerrarModalSelectorCurso()">✖ Cerrar</button>
+      </div>
+
+      <div id="seccionSeleccionarCursoExistente">
+        <div class="course-nav-bar">
+          <div class="course-nav-top">
+            <input type="text" id="cursoNavSearch" class="course-nav-search" placeholder="🔎 Buscar curso (ej: 1ro 5ta, 5 6, naval)..." oninput="alCambiarBusquedaCursos(this.value)">
+            <span id="cursoNavCount" class="course-nav-count">0 cursos</span>
+          </div>
+          <div id="cursoNavModalidadChips" class="course-nav-chips"></div>
+          <div id="cursoNavAnioChips" class="course-nav-chips course-nav-chips-anio"></div>
+        </div>
+
+        <div id="panelClasificarCursoModal" class="course-classify-panel hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:13px; color:#1e3a8a;">🏷️ Clasificar curso: <span id="clsCursoNombreLbl"></span></strong>
+            <button type="button" class="btn-outline" style="padding:3px 8px; font-size:11px;" onclick="cerrarClasificadorCursoModal()">✖</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Modalidad / Ciclo</label>
+              <select id="clsCursoModalidad" onchange="alCambiarModalidadClasificador()">
+                <option value="CICLO_BASICO">📘 Ciclo Básico (1° a 3°)</option>
+                <option value="ELECTROMECANICA">⚡ Electromecánica (4° a 7°)</option>
+                <option value="ALIMENTOS">🧪 Tecnología de los Alimentos (4° a 7°)</option>
+                <option value="NAVAL">⚓ Constructor Naval (4° a 7°)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Año</label>
+              <select id="clsCursoAnio">
+                <option value="1">1° Año</option>
+                <option value="2">2° Año</option>
+                <option value="3">3° Año</option>
+                <option value="4">4° Año</option>
+                <option value="5">5° Año</option>
+                <option value="6">6° Año</option>
+                <option value="7">7° Año</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Grupo Taller 1</label>
+              <select id="clsCursoGrupo1"></select>
+            </div>
+            <div class="form-group">
+              <label>Grupo Taller 2</label>
+              <select id="clsCursoGrupo2"></select>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+            <button type="button" class="btn-outline" onclick="cerrarClasificadorCursoModal()">Cancelar</button>
+            <button type="button" id="btnGuardarClasificacionCurso" class="btn-main btn-print-blue" style="padding:7px 14px; font-size:12px;" onclick="guardarClasificacionCursoModal()">
+              💾 Guardar Clasificación
+            </button>
+          </div>
+        </div>
+
+        <div id="gridCursosDisponibles" class="course-cards-grid"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; border-top:1px solid #e2e8f0; padding-top:12px;">
+          <button type="button" id="btnAbrirFormCrearCurso" class="btn-main btn-w4b" style="padding:10px 14px; font-size:13px;" onclick="mostrarFormularioNuevoCurso(true)">
+            + Nuevo curso
+          </button>
+          <button type="button" class="btn-outline" onclick="abrirModalConfigHorarioDesdeSelector()">
+            Configurar horarios del curso
+          </button>
+        </div>
+      </div>
+
+      <div id="seccionFormularioNuevoCurso" class="hidden" style="margin-top:12px;">
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px;">
+          <h3 style="font-size:14px; color:#1e3a8a; margin-bottom:10px;">Nuevo curso</h3>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Nombre del Curso (Ej: 1ro_8va o 3ro_2da)</label>
+              <input type="text" id="ncNombreCurso" placeholder="Ej: 1ro_8va o 4to_2da" oninput="alEscribirNombreNuevoCurso(this.value)">
+            </div>
+            <div class="form-group">
+              <label>Preceptor/a Turno Mañana (TM)</label>
+              <input type="text" id="ncPrecTM" placeholder="Ej: Lareu Silvana">
+            </div>
+            <div class="form-group">
+              <label>Preceptor/a Turno Tarde (TT)</label>
+              <input type="text" id="ncPrecTT" placeholder="Ej: Venancio Marcelo">
+            </div>
+            <div class="form-group">
+              <label>Preceptor/a Turno Vespertino (TV)</label>
+              <input type="text" id="ncPrecTV" placeholder="Opcional">
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-top:10px; background:#eff6ff; padding:8px; border-radius:6px; border:1px solid #bfdbfe;">
+            <div class="form-group">
+              <label>Especialidad / Plan Curricular (Anexo 3)</label>
+              <select id="ncEspecialidad" onchange="aplicarPlanCurricularANuevoCurso()">
+                <option value="">-- Elegir para autocompletar materias --</option>
+                <option value="CICLO_BASICO">Ciclo Básico (1° a 3°)</option>
+                <option value="ELECTROMECANICA">Técnico en Electromecánica (4° a 7°)</option>
+                <option value="ALIMENTOS">Técnico en Tecnología de los Alimentos (4° a 7°)</option>
+                <option value="NAVAL">Técnico Constructor Naval (4° a 7°)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Año del Plan</label>
+              <select id="ncAnioPlan" onchange="aplicarPlanCurricularANuevoCurso()">
+                <option value="1">1° Año</option>
+                <option value="2">2° Año</option>
+                <option value="3">3° Año</option>
+                <option value="4">4° Año</option>
+                <option value="5">5° Año</option>
+                <option value="6">6° Año</option>
+                <option value="7">7° Año</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Grupo Taller 1</label>
+              <select id="ncGrupoTaller1"></select>
+            </div>
+            <div class="form-group">
+              <label>Grupo Taller 2</label>
+              <select id="ncGrupoTaller2"></select>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:10px;">
+            <label>Materias del Curso (se completan al elegir Especialidad y Año; en 1° a 3° "Taller" genera los 3 módulos + TALLER General)</label>
+            <textarea id="ncListaMaterias" rows="3" placeholder="Elegí especialidad y año arriba o escribí separadas por coma"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-top:10px;">
+            <label>Lista Inicial de Estudiantes (Opcional — 1 por renglón, solo Apellido y Nombre; los grupos se asignan después)</label>
+            <textarea id="ncListaEstudiantes" rows="5" placeholder="BALDAN, AMELIA&#10;BALMACEDA, BENJAMIN"></textarea>
+          </div>
+
+          <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap;">
+            <button type="button" class="btn-outline" onclick="mostrarFormularioNuevoCurso(false)">⬅ Volver a mis cursos</button>
+            <button type="button" class="btn-main btn-print-blue" id="btnConfirmarCrearCurso" style="padding:10px 16px; font-size:13px;" onclick="ejecutarCreacionNuevoCurso()">
+              Crear curso y configurar horario
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modalConfigHorario" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Horarios y Docentes (<span id="lblCursoConfigHorario"></span>)</h2>
+        <button class="btn-outline" onclick="cerrarModalConfigHorario()">✖ Cerrar</button>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:10px; background:#eff6ff; padding:9px 10px; border-radius:8px; border:1px solid #bfdbfe;">
+        <div class="form-group">
+          <label>Especialidad (Catálogo)</label>
+          <select id="cfgEspecialidadHorario" onchange="alCambiarPlanEditorHorario()">
+            <option value="CICLO_BASICO">Ciclo Básico (1° a 3°)</option>
+            <option value="ELECTROMECANICA">Electromecánica (4° a 7°)</option>
+            <option value="ALIMENTOS">Tecnología de los Alimentos (4° a 7°)</option>
+            <option value="NAVAL">Constructor Naval (4° a 7°)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Año del Curso</label>
+          <select id="cfgAnioHorario" onchange="alCambiarPlanEditorHorario()">
+            <option value="">Todos los años</option>
+            <option value="1">1° Año</option>
+            <option value="2">2° Año</option>
+            <option value="3">3° Año</option>
+            <option value="4">4° Año</option>
+            <option value="5">5° Año</option>
+            <option value="6">6° Año</option>
+            <option value="7">7° Año</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Grupo Taller 1</label>
+          <select id="cfgGrupoTaller1" onchange="alCambiarGruposTallerEditor()"></select>
+        </div>
+        <div class="form-group">
+          <label>Grupo Taller 2</label>
+          <select id="cfgGrupoTaller2" onchange="alCambiarGruposTallerEditor()"></select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:12px; background:#f1f5f9; padding:10px; border-radius:8px;">
+        <div class="form-group">
+          <label>Preceptor/a TM (Mañana)</label>
+          <input type="text" id="cfgPrecTM">
+        </div>
+        <div class="form-group">
+          <label>Preceptor/a TT (Tarde)</label>
+          <input type="text" id="cfgPrecTT">
+        </div>
+        <div class="form-group">
+          <label>Preceptor/a TV (Vespertino)</label>
+          <input type="text" id="cfgPrecTV">
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <strong style="font-size:12.5px; color:#0f172a;">Bloques de Clases (Lunes a Viernes):</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline" onclick="abrirModalGrillaHorario()">📅 Ver Grilla Semanal</button>
+          <button type="button" class="btn-outline" onclick="agregarFilaEditorHorario('LUNES', 'TEORIA')">+ Bloque Teoría/Taller</button>
+          <button type="button" class="btn-success-outline" onclick="agregarFilaEditorHorario('LUNES', 'ED_FISICA')">+ Ed. Física</button>
+        </div>
+      </div>
+
+      <div id="contenedorFilasEditorHorario" style="max-height:46vh; overflow-y:auto; padding-right:4px;"></div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-outline" onclick="cerrarModalConfigHorario()">Cancelar</button>
+          <button type="button" class="btn-main btn-w4b" id="btnGuardarHorarioSheet" style="padding:10px 16px; font-size:13px;" onclick="guardarHorarioEnGoogleSheet()">
+            💾 Guardar Horario en Google Sheets
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modalGrillaHorario" class="modal-backdrop">
+    <div class="modal-box" style="max-width:1060px;">
+      <div class="modal-header">
+        <h2>Horario Semanal — <span id="lblCursoGrillaHorario"></span></h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-main btn-w4b" style="padding:7px 12px; font-size:12px;" onclick="exportarGrillaHorarioImagen()">🖼️ Compartir / Descargar Imagen</button>
+          <button type="button" class="btn-outline" onclick="cerrarModalGrillaHorario(); abrirModalConfigHorario();">✏️ Editar</button>
+          <button type="button" class="btn-outline" onclick="cerrarModalGrillaHorario()">✖ Cerrar</button>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; font-size:11.5px; font-weight:700;">
+        <span class="badge" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1;">📘 Teoría</span>
+        <span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd;">🔧 Taller</span>
+        <span class="badge" style="background:#ecfdf5; color:#065f46; border:1px solid #6ee7b7;">🏃 Ed. Física (solo asistencia, no sale en Parte PDF)</span>
+      </div>
+      <div id="contenedorGrillaHorarioVisual" style="overflow-x:auto;"></div>
+    </div>
+  </div>
+  <div id="modalCargaMasivaAlumnos" class="modal-backdrop">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <h2>Carga Masiva de Estudiantes (<span id="lblCursoLoteAlumnos"></span>)</h2>
+        <button class="btn-outline" onclick="cerrarModalCargaMasivaAlumnos()">✖ Cerrar</button>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Grupo por defecto (por letra o Sin Asignar)</label>
+        <select id="loteGrupoDefault">
+          <option value="SIN ASIGNAR" selected>SIN ASIGNAR</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Lista de Estudiantes (1 por renglón — todo se guarda en MAYÚSCULAS)</label>
+        <textarea id="loteTextoEstudiantes" rows="8" placeholder="ÁLVAREZ, LUCAS&#10;BENÍTEZ, SOFÍA&#10;GÓMEZ, MATEO"></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-outline" onclick="cerrarModalCargaMasivaAlumnos()">Cancelar</button>
+        <button type="button" class="btn-main btn-w4b" style="padding:9px 15px; font-size:13px;" onclick="ejecutarCargaMasivaAlumnos()">
+          💾 Guardar Estudiantes
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="modalAsignarGrupos" class="modal-backdrop">
+    <div class="modal-box" style="max-width:620px;">
+      <div class="modal-header">
+        <h2>Asignar Grupos (<span id="lblCursoAsignarGrupos"></span>)</h2>
+        <button class="btn-outline" onclick="cerrarModalAsignarGrupos()">✖ Cerrar</button>
+      </div>
+
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px; margin-bottom:12px;">
+        <div style="font-size:11.5px; font-weight:800; color:#1e3a8a; margin-bottom:6px;">División rápida (mitad y mitad por orden alfabético):</div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="selMitadGrupo1" style="padding:6px; border:1px solid #cbd5e1; border-radius:5px; font-weight:700; font-size:12px;"></select>
+          <span style="font-size:12px; font-weight:700; color:#475569;">y</span>
+          <select id="selMitadGrupo2" style="padding:6px; border:1px solid #cbd5e1; border-radius:5px; font-weight:700; font-size:12px;"></select>
+          <button type="button" class="btn-outline" onclick="aplicarDivisionMitadGrupos()">⚡ Aplicar mitad y mitad</button>
+        </div>
+      </div>
+
+      <div id="contenedorListaAsignarGrupos" style="max-height:48vh; overflow-y:auto; padding-right:4px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+        <button type="button" class="btn-outline" onclick="cerrarModalAsignarGrupos()">Cancelar</button>
+        <button type="button" id="btnGuardarGruposMasivo" class="btn-main btn-w4b" style="padding:9px 16px; font-size:13px;" onclick="guardarGruposMasivoEnSheets()">
+          💾 Guardar Grupos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalCiclosLectivos" class="modal-backdrop">
+    <div class="modal-box" style="max-width:960px;">
+      <div class="modal-header">
+        <h2>Ciclos Lectivos y Pase de Año</h2>
+        <button class="btn-outline" onclick="cerrarModalCiclosLectivos()">Cerrar</button>
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+        <h3 style="font-size:13.5px; color:#1e3a8a; margin-bottom:8px;">Ciclos Lectivos Registrados</h3>
+        <div class="table-wrap" id="contenedorListaCiclos" style="margin-bottom:12px;"></div>
+
+        <h3 style="font-size:13px; color:#0f766e; margin-bottom:8px;">Crear Nuevo Ciclo Lectivo (Marzo a Febrero)</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Año del Ciclo</label>
+            <input type="number" id="inpNuevoCicloAnio" min="2025" max="2050" placeholder="2027">
+          </div>
+          <div class="form-group">
+            <label>Copiar estructura de cursos desde</label>
+            <select id="selCicloBaseNuevo"></select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+          <label style="font-size:12px; font-weight:700; color:#334155; display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="chkActivarNuevoCiclo">
+            Establecer inmediatamente como ciclo activo
+          </label>
+          <button type="button" class="btn-main btn-print-blue" id="btnCrearNuevoCiclo" style="padding:8px 14px; font-size:12.5px;" onclick="crearNuevoCicloLectivoUI()">
+            Crear Ciclo Lectivo
+          </button>
+        </div>
+        <p style="font-size:11px; color:#64748b; margin-top:6px;">
+          Se crea una planilla nueva en la carpeta "Intranet de la Escuela" con los cursos vacíos y los horarios copiados.
+        </p>
+      </div>
+
+      <div style="background:#fffaf5; border:1px solid #fdba74; border-radius:8px; padding:12px;">
+        <h3 style="font-size:13.5px; color:#9a3412; margin-bottom:8px;">Asistente de Cierre de Ciclo y Pase de Año</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Ciclo Origen (que finaliza)</label>
+            <select id="selPaseCicloOrigen"></select>
+          </div>
+          <div class="form-group">
+            <label>Ciclo Destino (nuevo año)</label>
+            <select id="selPaseCicloDestino"></select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px;">
+          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+            <label style="font-size:12px; font-weight:700; color:#334155; display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="chkPaseCerrarOrigen" checked>
+              Marcar ciclo origen como CERRADO
+            </label>
+            <label style="font-size:12px; font-weight:700; color:#334155; display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="chkPaseActivarDestino" checked>
+              Activar ciclo destino
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-outline" onclick="cargarPreviaPaseDeAnioUI()">Analizar Promoción</button>
+            <button type="button" class="btn-main btn-w4b" id="btnConfirmarPaseDeAnio" style="display:none; padding:8px 14px; font-size:12.5px;" onclick="ejecutarPaseDeAnioUI()">
+              Confirmar Pase de Año
+            </button>
+          </div>
+        </div>
+        <div id="contenedorPreviaPaseDeAnio" style="margin-top:12px; max-height:42vh; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="modalCambioClaveObligatorio" class="modal-backdrop" style="z-index:9600;">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <h2>Cambio de contraseña obligatorio</h2>
+      </div>
+      <p style="font-size:12.5px; color:#334155; margin-bottom:12px; line-height:1.4;">
+        Por seguridad de los datos de los estudiantes, debés reemplazar tu contraseña inicial por una personal (mínimo 6 caracteres).
+      </p>
+      <div id="errClaveOblig" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:6px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Nueva contraseña</label>
+        <input type="password" id="inpClaveOblig1" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Repetir nueva contraseña</label>
+        <input type="password" id="inpClaveOblig2" placeholder="Repetí la contraseña" autocomplete="new-password" onkeydown="if(event.key==='Enter') confirmarCambioClaveObligatorio()">
+      </div>
+      <button type="button" id="btnGuardarClaveOblig" class="btn-main btn-print-blue" style="width:100%;" onclick="confirmarCambioClaveObligatorio()">
+        Guardar nueva contraseña
+      </button>
+    </div>
+  </div>
+
+  <div id="modalMisAsignaciones" class="modal-backdrop">
+    <div class="modal-box" style="max-width:700px;">
+      <div class="modal-header">
+        <h2>🎯 Mis Cargos, Cursos y Materias</h2>
+        <button class="btn-outline" onclick="cerrarModalMisAsignaciones()">✖ Cerrar</button>
+      </div>
+
+      <div id="misAsigResumenRoles" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12.5px;"></div>
+
+      <div id="misAsigBoxSegundoRol" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <strong style="font-size:12.5px; color:#1e3a8a; display:block; margin-bottom:6px;">➕ Sumar un 2° cargo (máximo 2 roles por persona)</strong>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="misAsigCodigoRol2" placeholder="Código del 2° sector (ej: DOC-EEST2 o PR-EEST2)" style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">
+        </div>
+      </div>
+
+      <div id="misAsigBoxPreceptor" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong style="font-size:12.5px; color:#15803d;">📋 Cursos asignados como Preceptor/a</strong>
+          <button type="button" class="btn-outline" style="padding:4px 9px; font-size:11.5px; border-color:#16a34a; color:#15803d;" onclick="sincronizarMisAsignacionesDesdeHorariosUI()">
+            🔄 Sincronizar desde Horarios
+          </button>
+        </div>
+        <p style="font-size:11.5px; color:#166534; margin-bottom:8px; line-height:1.35;">
+          Tus cursos se detectan automáticamente según la nómina de preceptores de cada curso (Apellido + inicial o nombre completo). Si falta algún curso, solicitalo a Jefatura de Preceptores o Dirección.
+        </p>
+        <div id="misAsigListaCursosPR" style="display:flex; flex-wrap:wrap; gap:6px; padding:8px; background:#fff; border:1px solid #bbf7d0; border-radius:6px;"></div>
+      </div>
+
+      <div id="misAsigBoxDocente" style="display:none; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong style="font-size:12.5px; color:#92400e;">📚 Mis Materias detectadas en el Parte Diario</strong>
+          <button type="button" class="btn-outline" style="padding:4px 9px; font-size:11.5px; border-color:#d97706; color:#92400e;" onclick="sincronizarMisAsignacionesDesdeHorariosUI()">
+            🔄 Buscar de nuevo en Horarios
+          </button>
+        </div>
+        <p style="font-size:11.5px; color:#92400e; margin-bottom:8px; line-height:1.35;">
+          Solo aparecen los cursos y materias donde figura tu <b>apellido + inicial del nombre</b> en los horarios del Parte Diario. Tildá los que correspondan a tu cargo:
+        </p>
+        <div id="misAsigListaMateriasDoc" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; padding:8px; background:#fff; border:1px solid #fde68a; border-radius:6px;"></div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+        <button type="button" class="btn-outline" onclick="cerrarModalMisAsignaciones()">Cancelar</button>
+        <button type="button" id="btnGuardarMisAsignaciones" class="btn-main btn-w4b" style="padding:9px 16px; font-size:13px;" onclick="guardarMisAsignacionesUI()">
+          💾 Guardar Mis Asignaciones
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalAyudaSistema" class="modal-backdrop">
+    <div class="modal-box" style="max-width:860px;">
+      <div class="modal-header">
+        <h2>❓ Guía de Uso y Régimen Académico (DGCyE)</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline" onclick="imprimirGuiaAyudaActual()">🖨️ Imprimir / PDF</button>
+          <button type="button" class="btn-outline" onclick="cerrarModalAyuda()">✖ Cerrar</button>
+        </div>
+      </div>
+      <div id="ayudaTabsBar" class="ayuda-tabs-bar"></div>
+      <div id="ayudaBodyContent" style="max-height:68vh; overflow-y:auto; padding-right:4px;"></div>
+    </div>
+  </div>
+
+  <div id="modalInfoNormativa" class="modal-backdrop" style="z-index:450;">
+    <div class="modal-box" style="max-width:540px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="infoNormTitulo" style="font-size:15px;">Información Normativa</h2>
+          <div id="infoNormSub" style="font-size:11px; color:#64748b; font-weight:700; margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn-outline" onclick="cerrarInfoNormativa()">✖</button>
+      </div>
+      <div id="infoNormBody" class="info-norm-body"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px;">
+        <button type="button" class="btn-outline" style="color:#1e3a8a; border-color:#93c5fd;" onclick="cerrarInfoNormativa(); abrirModalAyuda('RA');">📖 Ver Guía Completa del RA</button>
+        <button type="button" class="btn-main btn-print-blue" style="padding:7px 14px; font-size:12px;" onclick="cerrarInfoNormativa()">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="catalogo_materias.js"></script>
+  <script src="core.js"></script>
+  <script src="academico.js"></script>
+  <script src="parte.js"></script>
+  <script src="ayuda.js"></script>
+</body>
+</html>
