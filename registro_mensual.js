@@ -1,0 +1,579 @@
+// ============================================================================
+// MÓDULO DE REGISTRO ANUAL / CIERRE MENSUAL DE ASISTENCIAS Y MOVIMIENTOS
+// E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando
+// ============================================================================
+
+let filaMovimientoEnEdicion = 0;
+
+function obtenerFechaHoyISO() {
+  const h = new Date();
+  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
+}
+
+function isoADDMMYYYY(isoStr) {
+  if (!isoStr) return "";
+  const m = String(isoStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return normalizarFechaDDMMYYYY(isoStr);
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function ddmmyyyyAISO(ddmmStr) {
+  const norm = normalizarFechaDDMMYYYY(ddmmStr);
+  const m = norm.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return obtenerFechaHoyISO();
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+function obtenerMesDeFechaDDMMYYYY(fechaStr) {
+  const norm = normalizarFechaDDMMYYYY(fechaStr);
+  const m = norm.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return "";
+  const numMes = parseInt(m[2], 10);
+  const mapa = {
+    3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio", 7: "Julio",
+    8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
+  };
+  return mapa[numMes] || "";
+}
+
+function formatearBadgeMovimientoEstudiante(est) {
+  if (!est) return "";
+  const tipo = String(est.tipoMovimiento || "").toUpperCase();
+  const motivo = String(est.motivoMovimiento || "").trim();
+  const fecha = String(est.fechaMovimiento || "").trim();
+  const estStr = String(est.estado || "Activo").trim();
+  const fechaTxt = fecha ? ` (${fecha})` : "";
+
+  if (!esEstudianteTachado(est)) {
+    if (est.fechaIngreso) {
+      return `<span class="badge badge-ok" style="font-size:10px;">📥 Ingreso${est.fechaIngreso ? " " + escHtml(est.fechaIngreso) : ""}</span>`;
+    }
+    return "";
+  }
+
+  if (tipo === "PASE_INTERNO" || motivo.toLowerCase().startsWith("pase de ")) {
+    const txt = motivo || (est.cursoDestino ? `Pase a ${est.cursoDestino.replace(/_/g, " ")}` : "Pase de curso");
+    return `<span class="badge badge-mov-pase-int">🔄 ${escHtml(txt)}${escHtml(fechaTxt)}</span>`;
+  }
+  if (tipo === "PASE_OTRA_ESCUELA") {
+    const txt = motivo ? `Pase a otra escuela: ${motivo}` : "Pase a otra escuela";
+    return `<span class="badge badge-mov-pase-ext">🏫 ${escHtml(txt)}${escHtml(fechaTxt)}</span>`;
+  }
+  if (motivo) {
+    return `<span class="badge badge-mov-baja">📋 ${escHtml(motivo)}${escHtml(fechaTxt)}</span>`;
+  }
+  if (estStr.toLowerCase() !== "tachado en lista") {
+    return `<span class="badge badge-mov-baja">📋 ${escHtml(estStr)}${escHtml(fechaTxt)}</span>`;
+  }
+  return `<span class="badge badge-mov-sinmotivo">⚠️ Baja sin motivo especificado${escHtml(fechaTxt)}</span>`;
+}
+
+// ============================================================================
+// 1. MODAL DE MOVIMIENTO DE MATRÍCULA (REEMPLAZA EL TACHADO SIMPLE)
+// ============================================================================
+
+function abrirModalMovimientoEstudiante(filaHoja) {
+  const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
+  if (!est) return;
+  filaMovimientoEnEdicion = est.filaHoja;
+
+  const modal = document.getElementById("modalMovimientoEstudiante");
+  if (!modal) return;
+
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  document.getElementById("movEstTitulo").textContent = `${est.orden}. ${est.nombre} (${cursoLimpio})`;
+
+  const selTipo = document.getElementById("movSelectTipo");
+  const inpFecha = document.getElementById("movInputFecha");
+  const selDest = document.getElementById("movSelectCursoDestino");
+  const inpMotivo = document.getElementById("movInputMotivo");
+  const chkCopiar = document.getElementById("movChkCopiarDestino");
+  const inpFechaIng = document.getElementById("movInputFechaIngreso");
+
+  // Poblar selector de cursos destino (todos los demás cursos del ciclo)
+  const todosCursos = (estado.cursosTotales && estado.cursosTotales.length > 0) ? estado.cursosTotales : (estado.cursos || []);
+  const otrosCursos = [...todosCursos]
+    .filter(c => c !== estado.cursoActual)
+    .sort((a, b) => typeof compararCursosOrdenNatural === "function" ? compararCursosOrdenNatural(a, b) : a.localeCompare(b));
+
+  selDest.innerHTML = otrosCursos.map(c =>
+    `<option value="${escHtml(c)}" ${c === est.cursoDestino ? "selected" : ""}>${escHtml(c.replace(/_/g, " "))}</option>`
+  ).join("") || `<option value="">(Sin otros cursos creados)</option>`;
+
+  let tipoDef = String(est.tipoMovimiento || "").toUpperCase();
+  if (!tipoDef) {
+    tipoDef = esEstudianteTachado(est) ? "BAJA" : "PASE_INTERNO";
+  } else if (tipoDef === "ACTIVO" && !esEstudianteTachado(est)) {
+    // Si viene activo y toca el botón de baja/pase, preseleccionar Pase Interno para agilizar
+    tipoDef = "PASE_INTERNO";
+  }
+  selTipo.value = tipoDef;
+
+  inpFecha.value = est.fechaMovimiento ? ddmmyyyyAISO(est.fechaMovimiento) : obtenerFechaHoyISO();
+  inpFechaIng.value = est.fechaIngreso ? ddmmyyyyAISO(est.fechaIngreso) : "";
+  inpMotivo.value = est.motivoMovimiento || "";
+  if (chkCopiar) chkCopiar.checked = true;
+
+  alCambiarTipoMovimientoUI();
+  modal.classList.add("open");
+}
+
+function cerrarModalMovimientoEstudiante() {
+  const modal = document.getElementById("modalMovimientoEstudiante");
+  if (modal) modal.classList.remove("open");
+  filaMovimientoEnEdicion = 0;
+}
+
+function alCambiarTipoMovimientoUI() {
+  const tipo = document.getElementById("movSelectTipo")?.value || "ACTIVO";
+  const boxDest = document.getElementById("movBoxCursoDestino");
+  const boxMot = document.getElementById("movBoxMotivoTexto");
+  const boxFecMov = document.getElementById("movBoxFechaEvento");
+  const boxFecIng = document.getElementById("movBoxFechaIngreso");
+  const lblMot = document.getElementById("movLblMotivoTexto");
+  const inpMot = document.getElementById("movInputMotivo");
+
+  if (boxDest) boxDest.style.display = (tipo === "PASE_INTERNO") ? "block" : "none";
+  if (boxFecMov) boxFecMov.style.display = (tipo !== "ACTIVO") ? "block" : "none";
+  if (boxFecIng) boxFecIng.style.display = (tipo === "ACTIVO") ? "block" : "none";
+  if (boxMot) boxMot.style.display = (tipo === "PASE_OTRA_ESCUELA" || tipo === "BAJA") ? "block" : "none";
+
+  if (tipo === "PASE_OTRA_ESCUELA") {
+    if (lblMot) lblMot.textContent = "Escuela destino / Detalle del pase";
+    if (inpMot) inpMot.placeholder = "Ej: E.E.S.T. N° 1 San Fernando / E.E.S. N° 4";
+  } else if (tipo === "BAJA") {
+    if (lblMot) lblMot.textContent = "Motivo de la baja / salida";
+    if (inpMot) inpMot.placeholder = "Ej: Cambio de domicilio, Abandono, Egreso...";
+  }
+}
+
+async function guardarMovimientoEstudianteUI() {
+  const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaMovimientoEnEdicion));
+  if (!est) return;
+
+  const tipo = document.getElementById("movSelectTipo")?.value || "ACTIVO";
+  const fechaIso = document.getElementById("movInputFecha")?.value || "";
+  const fechaMov = fechaIso ? isoADDMMYYYY(fechaIso) : "";
+  const fechaIngIso = document.getElementById("movInputFechaIngreso")?.value || "";
+  const fechaIng = fechaIngIso ? isoADDMMYYYY(fechaIngIso) : "";
+  const cursoDest = document.getElementById("movSelectCursoDestino")?.value || "";
+  const motivoRaw = (document.getElementById("movInputMotivo")?.value || "").trim();
+  const copiarADestino = document.getElementById("movChkCopiarDestino")?.checked || false;
+
+  const cursoOrigLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  let estadoTexto = "Activo";
+  let motivoFinal = "";
+
+  if (tipo === "ACTIVO") {
+    estadoTexto = "Activo";
+    motivoFinal = "";
+  } else if (tipo === "PASE_INTERNO") {
+    if (!cursoDest) return mostrarToast("⚠️ Seleccioná el curso de destino.");
+    const destLimpio = cursoDest.replace(/_/g, " ");
+    motivoFinal = `Pase de ${cursoOrigLimpio} a ${destLimpio}`;
+    estadoTexto = motivoFinal;
+  } else if (tipo === "PASE_OTRA_ESCUELA") {
+    motivoFinal = motivoRaw || "Otra institución";
+    estadoTexto = `Pase a otra escuela: ${motivoFinal}`;
+  } else {
+    if (!motivoRaw) return mostrarToast("⚠️ Escribí el motivo de la baja o salida.");
+    motivoFinal = motivoRaw;
+    estadoTexto = `Baja: ${motivoFinal}`;
+  }
+
+  const btn = document.getElementById("btnGuardarMovimientoEst");
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando..."; }
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "registrarMovimientoEstudiante",
+        curso: estado.cursoActual,
+        filaHoja: est.filaHoja,
+        movimiento: {
+          estado: estadoTexto,
+          tipoMovimiento: tipo,
+          motivoMovimiento: motivoFinal,
+          fechaMovimiento: tipo === "ACTIVO" ? "" : fechaMov,
+          cursoDestino: tipo === "PASE_INTERNO" ? cursoDest : "",
+          fechaIngreso: tipo === "ACTIVO" ? fechaIng : (est.fechaIngreso || ""),
+          copiarADestino: (tipo === "PASE_INTERNO" && copiarADestino)
+        }
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    aplicarDatosRecibidos(json.data, true);
+    cerrarModalMovimientoEstudiante();
+    mostrarToast(`✅ Movimiento guardado: ${estadoTexto}`, 4000);
+  } catch (err) {
+    mostrarToast("⚠️ Error: " + err.message, 4500);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "💾 Guardar Movimiento"; }
+  }
+}
+
+// Sobrescribir alternarEstadoTachado para abrir siempre el modal de movimiento con motivo y fecha
+window.alternarEstadoTachado = function(filaHoja) {
+  abrirModalMovimientoEstudiante(filaHoja);
+};
+
+// ============================================================================
+// 2. REGISTRO ANUAL / PLANILLA DE CIERRE MENSUAL DE ASISTENCIAS
+// ============================================================================
+
+let mesRegistroSeleccionado = "";
+let diasClaseManualRegistro = null;
+
+function inicializarMesRegistroDefault() {
+  if (mesRegistroSeleccionado && MESES_LISTA.includes(mesRegistroSeleccionado)) return mesRegistroSeleccionado;
+  const selAsistMes = document.getElementById("asistMes")?.value;
+  if (selAsistMes && MESES_LISTA.includes(selAsistMes)) {
+    mesRegistroSeleccionado = selAsistMes;
+    return mesRegistroSeleccionado;
+  }
+  const numMes = new Date().getMonth() + 1;
+  const mapa = { 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre" };
+  mesRegistroSeleccionado = mapa[numMes] || "Noviembre";
+  return mesRegistroSeleccionado;
+}
+
+function cambiarMesRegistroMensual(nuevoMes) {
+  mesRegistroSeleccionado = nuevoMes;
+  diasClaseManualRegistro = null;
+  renderVistaRegistroMensual();
+}
+
+function actualizarDiasClaseManualRegistro(val) {
+  const n = parseInt(val, 10);
+  diasClaseManualRegistro = (!isNaN(n) && n > 0) ? n : null;
+  renderVistaRegistroMensual();
+}
+
+function clasificarAreaTurnoParte(turnoStr) {
+  const t = String(turnoStr || "").toUpperCase();
+  if (t.includes("FÍSICA") || t.includes("FISICA")) return "ED_FISICA";
+  if (t.includes("TALLER") || t.includes("GRUPO ") || t.includes("GR.")) return "TALLER";
+  return "TEORIA";
+}
+
+function calcularDatosCierreMensual(mesElegido) {
+  const idxMes = MESES_LISTA.indexOf(mesElegido);
+  const hist = estado.historialAsistencias || [];
+  const ests = estado.estudiantes || [];
+
+  // Partes del mes seleccionado con estado NORMAL
+  const partesMes = hist.filter(p => {
+    const esNormal = (!p.estadoDia || p.estadoDia === "NORMAL") && String(p.nominaAusentes || "").indexOf("[SIN ACTIVIDAD") === -1;
+    if (!esNormal) return false;
+    const mesParte = String(p.mes || "").trim() || obtenerMesDeFechaDDMMYYYY(p.fecha);
+    return mesParte.toLowerCase() === mesElegido.toLowerCase();
+  });
+
+  // Días de clase únicos en el mes
+  const fechasUnicasMes = new Set(partesMes.map(p => normalizarFechaDDMMYYYY(p.fecha)).filter(Boolean));
+  const diasClaseAuto = fechasUnicasMes.size;
+  const diasClase = diasClaseManualRegistro !== null ? diasClaseManualRegistro : diasClaseAuto;
+
+  // Matrícula: Entrados en el mes, Salidos en el mes, Activos al cierre
+  const entradosMes = [];
+  const salidosMes = [];
+  let activosCierre = 0;
+
+  ests.forEach(e => {
+    const mesIng = obtenerMesDeFechaDDMMYYYY(e.fechaIngreso);
+    const mesMov = obtenerMesDeFechaDDMMYYYY(e.fechaMovimiento);
+    const esSalido = esEstudianteTachado(e);
+
+    if (mesIng && mesIng.toLowerCase() === mesElegido.toLowerCase()) {
+      entradosMes.push(e);
+    }
+    if (esSalido && mesMov && mesMov.toLowerCase() === mesElegido.toLowerCase()) {
+      salidosMes.push(e);
+    }
+    if (!esSalido) {
+      activosCierre++;
+    } else if (mesMov) {
+      const idxMov = MESES_LISTA.findIndex(m => m.toLowerCase() === mesMov.toLowerCase());
+      // Si salió en un mes POSTERIOR al que estamos consultando, al cierre de este mes seguía activo
+      if (idxMov > idxMes && idxMes >= 0) {
+        activosCierre++;
+      }
+    }
+  });
+
+  const matriculaInicio = Math.max(0, activosCierre - entradosMes.length + salidosMes.length);
+
+  // Detalle por estudiante
+  let sumaAsistenciasCurso = 0;
+  let sumaInasistenciasCurso = 0;
+
+  const filasAlumnos = ests.map(est => {
+    const esSalido = esEstudianteTachado(est);
+    const mesMov = obtenerMesDeFechaDDMMYYYY(est.fechaMovimiento);
+    const idxMov = mesMov ? MESES_LISTA.findIndex(m => m.toLowerCase() === mesMov.toLowerCase()) : -1;
+    const estuvoActivoEnMes = !esSalido || (idxMov >= idxMes && idxMes >= 0);
+
+    let inasJustif = 0;
+    let inasInjustif = 0;
+    let inasTeoria = 0;
+    let inasTaller = 0;
+    let inasEdFis = 0;
+    let tardanzas = 0;
+    let asistenciasMes = 0;
+
+    partesMes.forEach(p => {
+      const area = clasificarAreaTurnoParte(p.turnoGrupo);
+      const valAus = Number(p.valorAusencia || 0.5);
+
+      // Si el parte es de un grupo de taller específico que no es el del alumno, no aplica
+      if (area === "TALLER") {
+        const mGrp = String(p.turnoGrupo || "").match(/\(([^)]+)\)/);
+        const grpParte = mGrp ? normalizarLetraGrupo(mGrp[1]) : normalizarLetraGrupo(p.turnoGrupo);
+        const grpAlu = normalizarLetraGrupo(est.grupo);
+        if (grpParte !== "ALL" && grpAlu !== "ALL" && grpParte !== grpAlu) return;
+      }
+
+      const infoAus = buscarEstudianteEnNominaConDetalle(p.nominaAusentes, est);
+      const infoTar = buscarEstudianteEnNominaConDetalle(p.nominaTardes, est);
+
+      if (infoAus.presenteEnNomina) {
+        if (infoAus.esJustificada) {
+          inasJustif += valAus;
+        } else {
+          inasInjustif += valAus;
+        }
+        if (area === "TALLER") inasTaller += valAus;
+        else if (area === "ED_FISICA") inasEdFis += valAus;
+        else inasTeoria += valAus;
+      } else if (infoTar.presenteEnNomina) {
+        tardanzas += 0.25;
+        inasInjustif += 0.25;
+        if (area === "TALLER") inasTaller += 0.25;
+        else if (area === "ED_FISICA") inasEdFis += 0.25;
+        else inasTeoria += 0.25;
+      }
+    });
+
+    const round2 = (v) => Math.round(v * 100) / 100;
+    inasJustif = round2(inasJustif);
+    inasInjustif = round2(inasInjustif);
+    inasTeoria = round2(inasTeoria);
+    inasTaller = round2(inasTaller);
+    inasEdFis = round2(inasEdFis);
+
+    // Total computable del mes (tomamos el mayor entre lo registrado en asistencias_mensual y el desglose de partes)
+    const inasMesPlanilla = Number((est.inasistencias && est.inasistencias.meses && est.inasistencias.meses[mesElegido]) || 0);
+    const totalMes = round2(Math.max(inasMesPlanilla, inasInjustif));
+
+    // Acumulado hasta mes anterior
+    let acumAnterior = 0;
+    for (let i = 0; i < idxMes; i++) {
+      acumAnterior += Number((est.inasistencias && est.inasistencias.meses && est.inasistencias.meses[MESES_LISTA[i]]) || 0);
+    }
+    acumAnterior = round2(acumAnterior);
+    const totalAcumulado = round2(acumAnterior + totalMes);
+
+    // Asistencias del mes: días de clase dictados - total inasistencias del mes (si estuvo activo)
+    if (estuvoActivoEnMes && diasClase > 0) {
+      asistenciasMes = round2(Math.max(0, diasClase - totalMes - inasJustif));
+      sumaAsistenciasCurso += asistenciasMes;
+      sumaInasistenciasCurso += (totalMes + inasJustif);
+    }
+
+    return {
+      est,
+      estuvoActivoEnMes,
+      asistenciasMes,
+      inasJustif,
+      inasInjustif,
+      inasTeoria,
+      inasTaller,
+      inasEdFis,
+      acumAnterior,
+      totalMes,
+      totalAcumulado
+    };
+  });
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+  sumaAsistenciasCurso = round2(sumaAsistenciasCurso);
+  sumaInasistenciasCurso = round2(sumaInasistenciasCurso);
+
+  const mediaAsistencia = diasClase > 0 ? round2(sumaAsistenciasCurso / diasClase) : 0;
+  const denomPct = sumaAsistenciasCurso + sumaInasistenciasCurso;
+  const pctAsistencia = denomPct > 0 ? round2((sumaAsistenciasCurso / denomPct) * 100) : 100;
+
+  return {
+    mes: mesElegido,
+    diasClaseAuto,
+    diasClase,
+    matriculaInicio,
+    entradosMes,
+    salidosMes,
+    matriculaFinal: activosCierre,
+    asistenciaTotal: sumaAsistenciasCurso,
+    inasistenciaTotal: sumaInasistenciasCurso,
+    mediaAsistencia,
+    pctAsistencia,
+    filasAlumnos
+  };
+}
+
+function construirHTMLContenidoRegistroMensual(datos, paraImpresion = false) {
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  const prec = document.getElementById("asistPreceptor")?.value.trim() || "Preceptoría";
+  const fmt = (v) => (v && Number(v) > 0) ? String(v) : "-";
+
+  let html = "";
+  if (paraImpresion) {
+    html += `
+      <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+          <div style="font-size:12px; font-weight:800; color:#1e3a8a;">PLANILLA DE CIERRE MENSUAL — REGISTRO ANUAL DE ASISTENCIAS</div>
+        </div>
+        <div style="text-align:right; font-size:11px; font-weight:700;">
+          Curso: ${escHtml(cursoLimpio)} | Ciclo ${escHtml(estado.cicloActual || "2026")}<br>
+          Mes: <b>${escHtml(datos.mes.toUpperCase())}</b> | Preceptor/a: ${escHtml(prec)}
+        </div>
+      </div>
+    `;
+  }
+
+  // CUADRO RESUMEN DE CIERRE MENSUAL (OFICIAL REGISTRO DE ASISTENCIA)
+  html += `
+    <div class="reg-summary-grid">
+      <div class="reg-sum-card">
+        <h4>📊 Movimiento de Matrícula (${escHtml(datos.mes)})</h4>
+        <div class="reg-kv-row"><span>Inscriptos al inicio del mes:</span><strong>${datos.matriculaInicio}</strong></div>
+        <div class="reg-kv-row"><span>Entrados en el mes:</span><strong style="color:#15803d;">+${datos.entradosMes.length}</strong></div>
+        <div class="reg-kv-row"><span>Salidos en el mes:</span><strong style="color:#b91c1c;">-${datos.salidosMes.length}</strong></div>
+        <div class="reg-kv-row reg-kv-total"><span>Total Final de Matrícula:</span><strong>${datos.matriculaFinal}</strong></div>
+      </div>
+
+      <div class="reg-sum-card reg-sum-card-blue">
+        <h4>📈 Cierre Estadístico del Mes</h4>
+        <div class="reg-kv-row"><span>Días de clase dictados:</span><strong>${datos.diasClase}</strong></div>
+        <div class="reg-kv-row"><span>Asistencia Total del Curso:</span><strong style="color:#15803d;">${datos.asistenciaTotal}</strong></div>
+        <div class="reg-kv-row"><span>Inasistencia Total del Curso:</span><strong style="color:#b91c1c;">${datos.inasistenciaTotal}</strong></div>
+        <div class="reg-kv-row"><span>Media de Asistencia (Asist. / Días):</span><strong style="color:#1e3a8a;">${datos.mediaAsistencia}</strong></div>
+        <div class="reg-kv-row reg-kv-total"><span>% de Asistencia Mensual:</span><strong style="color:${datos.pctAsistencia >= 85 ? '#15803d' : '#b45309'};">${datos.pctAsistencia}%</strong></div>
+      </div>
+    </div>
+  `;
+
+  if (datos.entradosMes.length > 0 || datos.salidosMes.length > 0) {
+    html += `<div class="reg-movs-box">`;
+    if (datos.entradosMes.length > 0) {
+      html += `<div><strong style="color:#15803d;">📥 Entrados (${datos.entradosMes.length}):</strong> ${datos.entradosMes.map(e => `${escHtml(e.nombre)} (${escHtml(e.fechaIngreso)})`).join(" • ")}</div>`;
+    }
+    if (datos.salidosMes.length > 0) {
+      html += `<div style="margin-top:4px;"><strong style="color:#b91c1c;">📤 Salidos (${datos.salidosMes.length}):</strong> ${datos.salidosMes.map(e => `${escHtml(e.nombre)} — ${escHtml(e.motivoMovimiento || e.estado)} (${escHtml(e.fechaMovimiento)})`).join(" • ")}</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // TABLA PRINCIPAL POR ESTUDIANTE
+  html += `
+    <div class="table-wrap">
+      <table class="app-table reg-mensual-table">
+        <thead>
+          <tr>
+            <th rowspan="2">Ord</th>
+            <th rowspan="2" style="min-width:170px;">Estudiante</th>
+            <th rowspan="2">Grp</th>
+            <th rowspan="2" style="background:#dcfce7; color:#15803d;">Asist.<br>${escHtml(datos.mes.slice(0,3))}</th>
+            <th colspan="2" style="background:#fee2e2; color:#991b1b;">Inasistencias del Mes</th>
+            <th colspan="3" style="background:#e8f0fe; color:#0d47a1;">Desglose por Área (${escHtml(datos.mes.slice(0,3))})</th>
+            <th colspan="3" style="background:#ffedd5; color:#9a3412;">Totales Acumulados</th>
+            ${!paraImpresion ? '<th rowspan="2">Mov.</th>' : ''}
+          </tr>
+          <tr>
+            <th style="background:#f5f3ff; color:#6d28d9;">Justif.</th>
+            <th style="background:#fef2f2; color:#b91c1c;">Injust.</th>
+            <th style="background:#f1f5f9;">Teoría</th>
+            <th style="background:#e8f0fe; color:#0d47a1;">Taller</th>
+            <th style="background:#ecfdf5; color:#065f46;">Ed. Fís.</th>
+            <th>Mes Ant.</th>
+            <th>Total Mes</th>
+            <th>Acum.</th>
+          </tr>
+        </thead>
+        <tbody>
+  `;
+
+  datos.filasAlumnos.forEach(f => {
+    const e = f.est;
+    const tachado = esEstudianteTachado(e);
+    const clAcum = f.totalAcumulado >= 28 ? "cal-rojo" : (f.totalAcumulado >= 20 ? "cal-rojo" : (f.totalAcumulado >= 10 ? "val-CI" : ""));
+    const badgeMov = formatearBadgeMovimientoEstudiante(e);
+
+    html += `
+      <tr class="${tachado ? 'fila-tachada' : ''}">
+        <td><strong>${e.orden}</strong></td>
+        <td class="td-left">
+          <div>${escHtml(e.nombre)}</div>
+          ${badgeMov ? `<div style="margin-top:2px;">${badgeMov}</div>` : ''}
+        </td>
+        <td>${escHtml(e.grupo)}</td>
+        <td style="background:#f0fdf4; font-weight:800; color:#15803d;">${f.estuvoActivoEnMes ? f.asistenciasMes : "-"}</td>
+        <td style="color:#6d28d9; font-weight:700;">${fmt(f.inasJustif)}</td>
+        <td style="color:#b91c1c; font-weight:700;">${fmt(f.inasInjustif)}</td>
+        <td>${fmt(f.inasTeoria)}</td>
+        <td style="color:#0d47a1; font-weight:700;">${fmt(f.inasTaller)}</td>
+        <td style="color:#065f46; font-weight:700;">${fmt(f.inasEdFis)}</td>
+        <td>${fmt(f.acumAnterior)}</td>
+        <td><strong>${fmt(f.totalMes)}</strong></td>
+        <td class="${clAcum}"><strong>${f.totalAcumulado}</strong></td>
+        ${!paraImpresion ? `<td><button type="button" class="btn-outline" style="padding:3px 6px; font-size:10.5px;" title="Registrar pase, baja o ingreso" onclick="abrirModalMovimientoEstudiante(${e.filaHoja})">🔄</button></td>` : ''}
+      </tr>
+    `;
+  });
+
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+function renderVistaRegistroMensual() {
+  const cont = document.getElementById("contenedorVistaRegistroMensual");
+  if (!cont) return;
+
+  const mes = inicializarMesRegistroDefault();
+  const datos = calcularDatosCierreMensual(mes);
+
+  const toolbarHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label style="font-size:12px; font-weight:800; color:#1e3a8a;">Mes de Cierre:</label>
+        <select id="regSelectMes" onchange="cambiarMesRegistroMensual(this.value)" style="padding:6px 10px; border:1.5px solid #93c5fd; border-radius:6px; font-weight:800; font-size:13px;">
+          ${MESES_LISTA.map(m => `<option value="${m}" ${m === mes ? "selected" : ""}>${m}</option>`).join("")}
+        </select>
+
+        <label style="font-size:12px; font-weight:800; color:#475569; margin-left:6px;">Días de clase del mes:</label>
+        <input type="number" min="1" max="31" value="${datos.diasClase}" onchange="actualizarDiasClaseManualRegistro(this.value)" style="width:62px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; text-align:center;" title="Detectado automáticamente por partes cargados (${datos.diasClaseAuto}). Podés ajustarlo si faltó cargar algún día.">
+        <small style="color:#64748b; font-size:11px;">(Auto: ${datos.diasClaseAuto} días con parte)</small>
+      </div>
+
+      <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="imprimirRegistroMensualA4()">
+        🖨️ Imprimir / PDF Cierre de ${escHtml(mes)}
+      </button>
+    </div>
+  `;
+
+  cont.innerHTML = toolbarHTML + construirHTMLContenidoRegistroMensual(datos, false);
+}
+
+function imprimirRegistroMensualA4() {
+  const root = document.getElementById("printRegistroRoot");
+  if (!root) return;
+  const mes = inicializarMesRegistroDefault();
+  const datos = calcularDatosCierreMensual(mes);
+  root.innerHTML = construirHTMLContenidoRegistroMensual(datos, true);
+  document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda");
+  document.body.classList.add("print-mode-registro");
+  window.print();
+  setTimeout(() => document.body.classList.remove("print-mode-registro"), 600);
+}

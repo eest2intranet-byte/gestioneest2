@@ -207,6 +207,7 @@
   <nav class="nav-tabs nav-tabs-flex" id="mainNavTabs">
     <button class="nav-tab active" id="tabBtn-inicio" onclick="mostrarVista('inicio')">🏠 Inicio</button>
     <button class="nav-tab" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
+    <button class="nav-tab" id="tabBtn-registro" onclick="mostrarVista('registro')">📆 Registro Mensual</button>
     <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte</button>
     <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')">📚 Materias</button>
     <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')">👤 Alumno</button>
@@ -384,6 +385,14 @@
         <div class="table-wrap" id="tablaHistorialPartes"></div>
       </div>
     </section>
+    <section id="vista-registro" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>📆 Registro Anual — Planilla de Cierre Mensual de Asistencias</span>
+        </div>
+        <div id="contenedorVistaRegistroMensual"></div>
+      </div>
+    </section>
     <section id="vista-parte" class="hidden">
       <div class="pd-toolbar">
         <div class="pd-toolbar-group">
@@ -496,6 +505,7 @@
     <div id="printComunicadosRoot"></div>
     <div id="printActasRoot"></div>
     <div id="printAyudaRoot"></div>
+    <div id="printRegistroRoot"></div>
 
   </main>
   <div id="modalGestionUsuarios" class="modal-backdrop">
@@ -1082,6 +1092,67 @@
     </div>
   </div>
 
+  <div id="modalMovimientoEstudiante" class="modal-backdrop" style="z-index:420;">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size:15.5px;">🔄 Movimiento de Matrícula / Estado</h2>
+          <div id="movEstTitulo" style="font-size:12px; color:#475569; font-weight:800; margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn-outline" onclick="cerrarModalMovimientoEstudiante()">✖</button>
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Situación / Tipo de Movimiento</label>
+        <select id="movSelectTipo" onchange="alCambiarTipoMovimientoUI()">
+          <option value="PASE_INTERNO">🔄 Pase interno a otro curso de esta escuela</option>
+          <option value="PASE_OTRA_ESCUELA">🏫 Pase a otra escuela</option>
+          <option value="BAJA">📋 Baja / Salida (otro motivo)</option>
+          <option value="ACTIVO">✅ Activo / Reincorporar (o cargar fecha de ingreso)</option>
+        </select>
+      </div>
+
+      <div id="movBoxCursoDestino" style="margin-bottom:10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Curso de Destino (dentro de E.E.S.T. N° 2)</label>
+          <select id="movSelectCursoDestino"></select>
+        </div>
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; color:#1e3a8a; cursor:pointer;">
+          <input type="checkbox" id="movChkCopiarDestino" checked style="width:16px; height:16px;">
+          Agregar automáticamente al estudiante en el curso destino (como Entrado en esta fecha)
+        </label>
+      </div>
+
+      <div id="movBoxMotivoTexto" style="display:none; margin-bottom:10px;">
+        <div class="form-group">
+          <label id="movLblMotivoTexto">Motivo / Escuela destino</label>
+          <input type="text" id="movInputMotivo" placeholder="Ej: E.E.S.T. N° 1 San Fernando">
+        </div>
+      </div>
+
+      <div id="movBoxFechaEvento" style="margin-bottom:12px;">
+        <div class="form-group">
+          <label>Fecha del Pase / Baja (impacta en Salidos del mes)</label>
+          <input type="date" id="movInputFecha">
+        </div>
+      </div>
+
+      <div id="movBoxFechaIngreso" style="display:none; margin-bottom:12px;">
+        <div class="form-group">
+          <label>Fecha de Ingreso / Pase Entrante (Opcional — impacta en Entrados del mes)</label>
+          <input type="date" id="movInputFechaIngreso">
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px;">
+        <button type="button" class="btn-outline" onclick="cerrarModalMovimientoEstudiante()">Cancelar</button>
+        <button type="button" id="btnGuardarMovimientoEst" class="btn-main btn-print-blue" style="padding:8px 16px; font-size:12.5px;" onclick="guardarMovimientoEstudianteUI()">
+          💾 Guardar Movimiento
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="catalogo_materias.js"></script>
@@ -1091,5 +1162,6 @@
   <script src="parte.js"></script>
   <script src="ayuda.js"></script>
   <script src="personal_home.js"></script>
+  <script src="registro_mensual.js"></script>
 </body>
 </html>

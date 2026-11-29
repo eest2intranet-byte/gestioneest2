@@ -44,6 +44,10 @@ function renderVistaHome() {
         icon: "🖨️", title: "Parte Diario Imprimible", desc: "Generar el Parte Diario mensual o anual en formato A4 listo para imprimir",
         cls: "home-card-teal", action: "mostrarVista('parte')"
       });
+      tarjetas.push({
+        icon: "📆", title: "Registro Mensual (Cierre)", desc: "Planilla de cierre mensual: asistencias, justificadas, taller/ed. física, media y %",
+        cls: "home-card-cyan", action: "mostrarVista('registro')"
+      });
     }
 
     if ((esPRCurso || roles.includes("DOCENTE") || roles.includes("SECRETARIA")) && tieneCurso) {
@@ -603,7 +607,7 @@ async function ejecutarBusquedaGlobalEstudiantes(queryStr) {
       const nomEsc = escHtml(e.nombre).replace(/'/g, "\\'");
       html += `
         <tr>
-          <td class="td-left"><strong>${escHtml(e.nombre)}</strong>${e.estado && e.estado !== "Activo" ? ` <span class="badge badge-danger">${escHtml(e.estado)}</span>` : ""}</td>
+          <td class="td-left"><strong>${escHtml(e.nombre)}</strong>${(typeof formatearBadgeMovimientoEstudiante === "function" && formatearBadgeMovimientoEstudiante(e)) ? `<div style="margin-top:3px;">${formatearBadgeMovimientoEstudiante(e)}</div>` : ""}</td>
           <td>${escHtml(e.dni || "-")}</td>
           <td><span class="badge badge-grp">${escHtml(e.curso.replace(/_/g, " "))}</span></td>
           <td>${escHtml(e.grupo || "-")}</td>

@@ -1532,7 +1532,8 @@ table.app-table th {
 
 #printComunicadosRoot,
 #printActasRoot,
-#printAyudaRoot {
+#printAyudaRoot,
+#printRegistroRoot {
   display: none;
 }
 
@@ -2120,12 +2121,13 @@ table.app-table th {
     padding: 0 !important;
   }
 
-  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda) #vista-parte {
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) #vista-parte {
     display: block !important;
   }
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda) #printComunicadosRoot,
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda) #printActasRoot,
-  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda) #printAyudaRoot {
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) #printAyudaRoot,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) #printRegistroRoot {
     display: none !important;
   }
   .pd-scroll-preview {
@@ -2884,5 +2886,111 @@ table.app-table th {
 @media print {
   .admin-sim-bar {
     display: none !important;
+  }
+}
+
+.badge-mov-pase-int {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #93c5fd;
+  font-size: 10px;
+}
+
+.badge-mov-pase-ext {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+  font-size: 10px;
+}
+
+.badge-mov-baja {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  font-size: 10px;
+}
+
+.badge-mov-sinmotivo {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  font-size: 10px;
+}
+
+.reg-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.reg-sum-card {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.reg-sum-card-blue {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.reg-sum-card h4 {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #1e3a8a;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 5px;
+}
+
+.reg-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  padding: 3px 0;
+  color: #1e293b;
+}
+
+.reg-kv-total {
+  border-top: 1.5px solid #94a3b8;
+  margin-top: 4px;
+  padding-top: 6px;
+  font-size: 13.5px;
+}
+
+.reg-movs-box {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #1e293b;
+}
+
+@media print {
+  #vista-registro {
+    display: none !important;
+  }
+  body.print-mode-registro #vista-parte,
+  body.print-mode-registro #printComunicadosRoot,
+  body.print-mode-registro #printActasRoot,
+  body.print-mode-registro #printAyudaRoot {
+    display: none !important;
+  }
+  body.print-mode-registro #printRegistroRoot {
+    display: block !important;
+    width: 100% !important;
+    padding: 4mm 6mm !important;
+  }
+  body.print-mode-registro table.reg-mensual-table {
+    font-size: 9.5px !important;
+  }
+  body.print-mode-registro table.reg-mensual-table th,
+  body.print-mode-registro table.reg-mensual-table td {
+    padding: 3px 4px !important;
   }
 }

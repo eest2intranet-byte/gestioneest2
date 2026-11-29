@@ -717,16 +717,17 @@ function obtenerPestanasPermitidasActual() {
   }
   if (tieneCurso) {
     if (esPreceptorEnCursoActual()) {
-      ["asistencia", "parte", "materia", "alumno", "actas", "planilla"].forEach(t => tabs.add(t));
+      ["asistencia", "registro", "parte", "materia", "alumno", "actas", "planilla"].forEach(t => tabs.add(t));
     } else {
       // Todo el personal tiene consulta sobre cualquier curso (Alumno + Planilla)
       tabs.add("alumno");
       tabs.add("planilla");
       if (tieneRolActual("EOE")) { tabs.add("actas"); }
-      if (tieneRolActual("SECRETARIA") || tieneRolActual("DOCENTE")) { tabs.add("materia"); }
+      if (tieneRolActual("SECRETARIA")) { tabs.add("registro"); tabs.add("materia"); }
+      if (tieneRolActual("DOCENTE")) { tabs.add("materia"); }
     }
   }
-  return ["inicio", "asistencia", "parte", "materia", "alumno", "actas", "planilla", "personal"].filter(t => tabs.has(t));
+  return ["inicio", "asistencia", "registro", "parte", "materia", "alumno", "actas", "planilla", "personal"].filter(t => tabs.has(t));
 }
 
 function abrirModalGestionUsuarios() {
@@ -2466,7 +2467,7 @@ function mostrarToast(msg, duracion = 2800) {
 }
 
 let vistaActualApp = "inicio";
-const vistasSucias = { inicio: true, asistencia: true, parte: true, materia: true, alumno: true, actas: true, planilla: true, personal: true };
+const vistasSucias = { inicio: true, asistencia: true, registro: true, parte: true, materia: true, alumno: true, actas: true, planilla: true, personal: true };
 
 function marcarVistasSucias(excluirVista = "") {
   Object.keys(vistasSucias).forEach(k => {
@@ -2479,6 +2480,8 @@ function renderizarVistaSiCorresponde(nombre) {
     if (typeof renderVistaHome === "function") renderVistaHome();
   } else if (nombre === "personal") {
     if (typeof renderVistaPersonal === "function") renderVistaPersonal();
+  } else if (nombre === "registro") {
+    if (typeof renderVistaRegistroMensual === "function") renderVistaRegistroMensual();
   } else if (nombre === "asistencia") {
     if (typeof renderListaAsistencia === "function") renderListaAsistencia();
     if (typeof renderTablaAcumuladoInasistencias === "function") renderTablaAcumuladoInasistencias();
@@ -2510,7 +2513,7 @@ function mostrarVista(nombre) {
     nombre = permitidas[0] || "materia";
   }
   vistaActualApp = nombre;
-  ["inicio", "asistencia", "parte", "materia", "alumno", "actas", "planilla", "personal"].forEach(v => {
+  ["inicio", "asistencia", "registro", "parte", "materia", "alumno", "actas", "planilla", "personal"].forEach(v => {
     const sec = document.getElementById(`vista-${v}`);
     const btn = document.getElementById(`tabBtn-${v}`);
     const permitido = permitidas.includes(v);
@@ -2520,7 +2523,7 @@ function mostrarVista(nombre) {
       btn.classList.toggle("active", v === nombre);
     }
   });
-  if (vistasSucias[nombre] || nombre === "parte" || nombre === "actas" || nombre === "inicio" || nombre === "personal") {
+  if (vistasSucias[nombre] || nombre === "parte" || nombre === "actas" || nombre === "inicio" || nombre === "personal" || nombre === "registro") {
     renderizarVistaSiCorresponde(nombre);
   }
 }

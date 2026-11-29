@@ -1398,7 +1398,7 @@ function renderListaAsistencia() {
     listaTachados.forEach(est => {
       htmlTach += `
         <div class="tachado-item">
-          <div><span class="stu-name tachado-text">${est.orden}. ${est.nombre}</span></div>
+          <div><span class="stu-name tachado-text">${est.orden}. ${est.nombre}</span>${(typeof formatearBadgeMovimientoEstudiante === "function" && formatearBadgeMovimientoEstudiante(est)) ? `<div style="margin-top:3px;">${formatearBadgeMovimientoEstudiante(est)}</div>` : ""}</div>
           <div style="display:flex; gap:6px;">
             <button type="button" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="editarDatosEstudiante(${est.filaHoja})">✏️ Editar</button>
             <button type="button" class="btn-success-outline" onclick="alternarEstadoTachado(${est.filaHoja})">✅ Activar</button>
@@ -4355,7 +4355,7 @@ function renderTablaCompleta() {
 
     html += `<tr class="${tachado ? 'fila-tachada' : ''}">
       <td style="cursor:pointer; font-weight:800; color:#1e3a8a; text-decoration:underline;" title="Tocá para cambiar el N° de Orden" onclick="editarDatosEstudiante(${est.filaHoja})">${est.orden}</td>
-      <td class="td-left">${est.nombre}</td>
+      <td class="td-left"><div>${est.nombre}</div>${(typeof formatearBadgeMovimientoEstudiante === "function" && formatearBadgeMovimientoEstudiante(est)) ? `<div style="margin-top:2px;">${formatearBadgeMovimientoEstudiante(est)}</div>` : ""}</td>
       <td>${est.grupo}</td>
       <td>
         <div style="display:flex; gap:3px; justify-content:center;">

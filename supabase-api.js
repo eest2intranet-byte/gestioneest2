@@ -692,6 +692,11 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
       nombre: e.nombre,
       grupo: e.grupo || "SIN ASIGNAR",
       estado: e.estado || "Activo",
+      tipoMovimiento: e.tipo_movimiento || "ACTIVO",
+      motivoMovimiento: e.motivo_movimiento || "",
+      fechaMovimiento: e.fecha_movimiento || "",
+      cursoDestino: e.curso_destino || "",
+      fechaIngreso: e.fecha_ingreso || "",
       dni: e.dni || "",
       adultoResponsable: e.adulto_responsable || "",
       emailFamilia: e.email_familia || "",
@@ -1592,7 +1597,7 @@ async function manejarAccionSupabase(payload) {
 
     const { data: estsAll, error: errE } = await sb
       .from("estudiantes")
-      .select("id, curso_id, orden, nombre, grupo, estado, dni, adulto_responsable, email_familia, telefono_familia")
+      .select("id, curso_id, orden, nombre, grupo, estado, tipo_movimiento, motivo_movimiento, fecha_movimiento, curso_destino, fecha_ingreso, dni, adulto_responsable, email_familia, telefono_familia")
       .in("curso_id", cursoIds)
       .order("nombre", { ascending: true });
     if (errE) throw errE;
@@ -1618,12 +1623,69 @@ async function manejarAccionSupabase(payload) {
         dni: e.dni || "",
         grupo: e.grupo || "",
         estado: e.estado || "Activo",
+        tipoMovimiento: e.tipo_movimiento || "ACTIVO",
+        motivoMovimiento: e.motivo_movimiento || "",
+        fechaMovimiento: e.fecha_movimiento || "",
+        cursoDestino: e.curso_destino || "",
+        fechaIngreso: e.fecha_ingreso || "",
         curso: cursosMap[e.curso_id]?.nombre || "",
         adultoResponsable: e.adulto_responsable || "",
         emailFamilia: e.email_familia || "",
         telefonoFamilia: e.telefono_familia || ""
       }))
     };
+  }
+
+  if (accion === "registrarMovimientoEstudiante") {
+    const estId = sbContexto.filaAEstId[Number(payload.filaHoja)];
+    const estRow = estId ? sbContexto.estIdObj[estId] : null;
+    if (!estId || !estRow) throw new Error("Estudiante no encontrado.");
+
+    const mv = payload.movimiento || {};
+    const { error: errUpd } = await sb.from("estudiantes").update({
+      estado: mv.estado || "Activo",
+      tipo_movimiento: mv.tipoMovimiento || "ACTIVO",
+      motivo_movimiento: mv.motivoMovimiento || "",
+      fecha_movimiento: mv.fechaMovimiento || "",
+      curso_destino: mv.cursoDestino || "",
+      fecha_ingreso: mv.fechaIngreso || ""
+    }).eq("id", estId);
+    if (errUpd) throw errUpd;
+
+    // Si es Pase Interno y se tildó copiar al curso destino, agregarlo automáticamente como Entrado
+    if (mv.tipoMovimiento === "PASE_INTERNO" && mv.copiarADestino && mv.cursoDestino) {
+      const { data: cursoDestRow } = await sb
+        .from("cursos")
+        .select("id, nombre")
+        .eq("ciclo", sbContexto.cicloActual)
+        .eq("nombre", mv.cursoDestino)
+        .maybeSingle();
+
+      if (cursoDestRow) {
+        const { data: estsDest } = await sb.from("estudiantes").select("orden, nombre").eq("curso_id", cursoDestRow.id);
+        const yaEsta = (estsDest || []).some(x => sbNorm(x.nombre) === sbNorm(estRow.nombre));
+        if (!yaEsta) {
+          const maxOrd = (estsDest || []).reduce((m, x) => Math.max(m, Number(x.orden || 0)), 0);
+          await sb.from("estudiantes").insert({
+            curso_id: cursoDestRow.id,
+            orden: maxOrd + 1,
+            nombre: estRow.nombre,
+            grupo: "SIN ASIGNAR",
+            estado: "Activo",
+            tipo_movimiento: "ACTIVO",
+            motivo_movimiento: `Pase desde ${cursoNom.replace(/_/g, " ")}`,
+            fecha_ingreso: mv.fechaMovimiento || "",
+            dni: estRow.dni || "",
+            adulto_responsable: estRow.adulto_responsable || "",
+            email_familia: estRow.email_familia || "",
+            telefono_familia: estRow.telefono_familia || ""
+          });
+        }
+      }
+    }
+
+    await sbRegistrarAuditoria("MOVIMIENTO_MATRICULA", cursoNom, `${estRow.nombre}: ${mv.estado} (${mv.fechaMovimiento || "s/f"})`);
+    return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
   }
 
   throw new Error("Acción no implementada en Supabase: " + accion);
