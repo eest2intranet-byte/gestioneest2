@@ -150,17 +150,17 @@ function sbCoincidePersonaCelda(nombreUsuario, celdaHorario) {
 // GOOGLE OAUTH + ONBOARDING (PERSONAL @abc.gob.ar Y FAMILIAS CON DOBLE CANDADO)
 // ============================================================================
 
-async function iniciarLoginConGoogle(modo, permitirAdminSeed = false) {
+async function iniciarLoginConGoogle(modo) {
   localStorage.setItem("eest2_login_intent", modo);
-  const queryParams = { prompt: "select_account" };
-  if (modo === "PERSONAL" && !permitirAdminSeed) {
-    queryParams.hd = "abc.gob.ar";
-  }
+  // Siempre mostramos el selector de cuentas de Google (sin hd: 'abc.gob.ar')
+  // para evitar redirecciones automáticas al portal ABC y permitir elegir cuenta o escribir clave.
   const { error } = await sb.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo: APP_REDIRECT_URL,
-      queryParams
+      queryParams: {
+        prompt: "select_account"
+      }
     }
   });
   if (error) {
@@ -168,65 +168,107 @@ async function iniciarLoginConGoogle(modo, permitirAdminSeed = false) {
   }
 }
 
+let sbVerificandoSesion = false;
+
 async function sbVerificarSesionInicial() {
-  const { data: { session }, error } = await sb.auth.getSession();
-  if (error || !session) {
-    ocultarPantallaCargaInicial();
-    mostrarPantallaLogin("");
-    return;
-  }
-
-  const user = session.user;
-  const email = String(user.email || "").toLowerCase().trim();
-  const intent = localStorage.getItem("eest2_login_intent") || "";
-  const esAbc = /^[a-z0-9._%+-]+@abc\.gob\.ar$/i.test(email);
-  const esAdminSeed = (email === ADMIN_SEED_EMAIL);
-
-  // Buscar perfil existente
-  const { data: perfil } = await sb
-    .from("perfiles_usuarios")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (perfil) {
-    if (!perfil.activo) {
-      await sb.auth.signOut();
+  if (sbVerificandoSesion) return;
+  sbVerificandoSesion = true;
+  try {
+    const { data: { session }, error } = await sb.auth.getSession();
+    if (error || !session) {
       ocultarPantallaCargaInicial();
-      mostrarPantallaLogin("Tu cuenta se encuentra deshabilitada. Consultá con el Equipo Directivo.");
+      mostrarPantallaLogin("");
       return;
     }
-    sbContexto.perfil = perfil;
-    sesionAuth.usuario = perfil.email;
-    sesionAuth.token = session.access_token;
-    document.getElementById("loginOverlayScreen").classList.remove("open");
-    const ultimoCurso = localStorage.getItem("eest2_ultimo_curso") || "";
-    await cargarDatosDesdeSheet(ultimoCurso, perfil.rol !== "FAMILIA");
-    return;
-  }
 
-  // Usuario autenticado con Google pero SIN perfil todavía -> Onboarding según dominio
-  ocultarPantallaCargaInicial();
-  if (intent === "PERSONAL" && !esAbc && !esAdminSeed) {
-    await sb.auth.signOut();
-    mostrarPantallaLogin(`El correo "${email}" no pertenece a @abc.gob.ar. Para ingresar como Personal Escolar debés usar tu cuenta institucional @abc.gob.ar.`);
-    return;
-  }
-  if (intent === "FAMILIA" && esAbc) {
-    await sb.auth.signOut();
-    mostrarPantallaLogin("El Portal de Familias admite cuentas personales (no @abc.gob.ar). Ingresá con tu correo Gmail personal.");
-    return;
-  }
+    // Limpiar hash/parámetros de OAuth en la URL para evitar re-disparos
+    if (window.location.hash.includes("access_token") || window.location.search.includes("code=")) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
-  document.getElementById("loginOverlayScreen").classList.add("open");
-  document.getElementById("loginStepWelcome").style.display = "none";
-  const sf = document.getElementById("loginStepForm");
-  if (sf) sf.style.display = "none";
+    const user = session.user;
+    const email = String(user.email || "").toLowerCase().trim();
+    const intent = localStorage.getItem("eest2_login_intent") || "";
+    const esAbc = /^[a-z0-9._%+-]+@abc\.gob\.ar$/i.test(email);
+    const esAdminSeed = (email === ADMIN_SEED_EMAIL);
 
-  if (esAbc || esAdminSeed) {
-    mostrarOnboardingPersonalGoogle(email, user.user_metadata?.full_name || "", esAdminSeed);
-  } else {
-    mostrarOnboardingFamiliaGoogle(email, user.user_metadata?.full_name || "");
+    // Buscar perfil existente
+    const { data: perfil, error: errPerfil } = await sb
+      .from("perfiles_usuarios")
+      .select("*")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (errPerfil) {
+      ocultarPantallaCargaInicial();
+      mostrarPantallaLogin("Error al leer tu perfil de usuario: " + errPerfil.message);
+      return;
+    }
+
+    if (perfil) {
+      if (!perfil.activo) {
+        await sb.auth.signOut();
+        ocultarPantallaCargaInicial();
+        mostrarPantallaLogin("Tu cuenta se encuentra deshabilitada. Consultá con el Equipo Directivo.");
+        return;
+      }
+
+      // Si una cuenta personal @abc.gob.ar intenta entrar por la puerta de Familias (sin ser familia), avisar
+      if (intent === "FAMILIA" && esAbc && perfil.rol !== "FAMILIA") {
+        await sb.auth.signOut();
+        localStorage.removeItem("eest2_login_intent");
+        ocultarPantallaCargaInicial();
+        mostrarPantallaLogin("Las cuentas @abc.gob.ar son exclusivas de Personal Escolar. Para el Portal de Familias ingresá con un correo personal.");
+        return;
+      }
+
+      sbContexto.perfil = perfil;
+      sesionAuth.usuario = perfil.email;
+      sesionAuth.token = session.access_token;
+
+      // Cerrar todas las pantallas de login/onboarding y entrar a la interfaz
+      const onbP = document.getElementById("loginStepOnboardPersonal");
+      const onbF = document.getElementById("loginStepOnboardFamilia");
+      if (onbP) onbP.style.display = "none";
+      if (onbF) onbF.style.display = "none";
+      document.getElementById("loginOverlayScreen").classList.remove("open");
+      ocultarPantallaCargaInicial();
+
+      const ultimoCurso = localStorage.getItem("eest2_ultimo_curso") || "";
+      const cargoOk = await cargarDatosDesdeSheet(ultimoCurso, perfil.rol !== "FAMILIA");
+      if (cargoOk && perfil.rol !== "FAMILIA" && (estado.cursos || []).length === 0) {
+        cerrarModalSelectorCurso();
+        mostrarToast("Cuenta activa. Todavía no tenés cursos asignados en Horarios Parte.", 4500);
+        abrirModalMisAsignaciones();
+      }
+      return;
+    }
+
+    // Usuario autenticado con Google pero SIN perfil todavía -> Onboarding según dominio
+    ocultarPantallaCargaInicial();
+    if (intent === "PERSONAL" && !esAbc && !esAdminSeed) {
+      await sb.auth.signOut();
+      mostrarPantallaLogin(`El correo "${email}" no pertenece a @abc.gob.ar. Para ingresar como Personal Escolar debés usar tu cuenta institucional @abc.gob.ar.`);
+      return;
+    }
+    if (intent === "FAMILIA" && esAbc) {
+      await sb.auth.signOut();
+      mostrarPantallaLogin("El Portal de Familias no admite cuentas @abc.gob.ar. Ingresá con tu correo personal (ej. Gmail).");
+      return;
+    }
+
+    document.getElementById("loginOverlayScreen").classList.add("open");
+    document.getElementById("loginStepWelcome").style.display = "none";
+    const sf = document.getElementById("loginStepForm");
+    if (sf) sf.style.display = "none";
+
+    if (esAbc || esAdminSeed) {
+      mostrarOnboardingPersonalGoogle(email, user.user_metadata?.full_name || "", esAdminSeed);
+    } else {
+      mostrarOnboardingFamiliaGoogle(email, user.user_metadata?.full_name || "");
+    }
+  } finally {
+    sbVerificandoSesion = false;
   }
 }
 
@@ -275,8 +317,9 @@ async function confirmarOnboardingPersonalGoogle() {
       p_codigo_2: cod2
     });
     if (error) throw error;
-    document.getElementById("loginStepOnboardPersonal").style.display = "none";
-    mostrarToast("✅ Cuenta institucional activada");
+    localStorage.setItem("eest2_login_intent", "PERSONAL");
+    mostrarToast("✅ Cuenta institucional activada. Ingresando...");
+    sbVerificandoSesion = false;
     await sbVerificarSesionInicial();
   } catch (err) {
     errEl.textContent = err.message || "Error al activar cuenta.";
@@ -306,8 +349,9 @@ async function confirmarOnboardingFamiliaGoogle() {
       p_telefono: tel
     });
     if (error) throw error;
-    document.getElementById("loginStepOnboardFamilia").style.display = "none";
-    mostrarToast(`✅ Vinculado a ${data.nombre} (${data.curso})`, 4000);
+    localStorage.setItem("eest2_login_intent", "FAMILIA");
+    mostrarToast(`✅ Vinculado a ${data.nombre} (${data.curso}). Ingresando...`, 4000);
+    sbVerificandoSesion = false;
     await sbVerificarSesionInicial();
   } catch (err) {
     errEl.textContent = err.message || "No se pudo vincular el estudiante.";
@@ -1629,5 +1673,10 @@ window.addEventListener("DOMContentLoaded", () => {
   const btnCfgUrl = document.getElementById("btnHeaderConfigUrl");
   if (btnCfgUrl) btnCfgUrl.style.display = "none";
 
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" && session && !sbContexto.perfil) {
+      sbVerificarSesionInicial();
+    }
+  });
   sbVerificarSesionInicial();
 });
