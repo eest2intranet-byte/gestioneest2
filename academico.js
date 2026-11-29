@@ -2969,7 +2969,7 @@ function aplicarPlantillaNotificacionAlumno(tipoPlantilla, filaHoja) {
   }
 }
 
-async function enviarNotificacionFamiliaUI(filaHoja, usarCorreoPropio = false) {
+async function enviarNotificacionFamiliaUI(filaHoja, abrirWhatsAppDespues = false) {
   const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
   if (!est) return;
 
@@ -2978,7 +2978,7 @@ async function enviarNotificacionFamiliaUI(filaHoja, usarCorreoPropio = false) {
   const mensaje = document.getElementById("notifInputMensaje")?.value.trim() || "";
   const fechaCitRaw = document.getElementById("notifInputFechaCit")?.value || "";
   const horaCit = document.getElementById("notifInputHoraCit")?.value.trim() || "";
-  const emailDest = document.getElementById("notifInputEmailDest")?.value.trim() || est.emailFamilia || "";
+  const telDest = document.getElementById("notifInputTelDest")?.value.trim() || est.telefonoFamilia || est.telefonoFamilia2 || "";
 
   if (!asunto || !mensaje) {
     mostrarToast("⚠️ Completá el asunto y el mensaje de la notificación");
@@ -2992,7 +2992,7 @@ async function enviarNotificacionFamiliaUI(filaHoja, usarCorreoPropio = false) {
   }
 
   try {
-    mostrarToast("⏳ Enviando notificación y correo electrónico...");
+    mostrarToast("⏳ Publicando en el Portal de Familias...");
     const resp = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -3008,8 +3008,8 @@ async function enviarNotificacionFamiliaUI(filaHoja, usarCorreoPropio = false) {
           mensaje: mensaje,
           fechaCitacion: fechaCitFormateada,
           horaCitacion: horaCit,
-          emailDestino: emailDest,
-          omitirEmailAutomatico: Boolean(usarCorreoPropio)
+          emailDestino: est.emailFamilia || "",
+          omitirEmailAutomatico: true
         }
       })
     });
@@ -3017,14 +3017,24 @@ async function enviarNotificacionFamiliaUI(filaHoja, usarCorreoPropio = false) {
     if (!json.ok) throw new Error(json.error);
 
     aplicarDatosRecibidos(json.data, true);
-    if (usarCorreoPropio) {
-      mostrarToast("📌 Publicada en el Portal. Abriendo tu correo...", 3500);
+    if (abrirWhatsAppDespues) {
+      mostrarToast("✅ Publicada en el Portal. Abriendo WhatsApp...", 3500);
       const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
-      const subj = `[E.E.S.T. N° 2] ${asunto} - ${est.nombre} (${cursoLimpio})`;
-      const cuerpo = mensaje + (fechaCitFormateada ? `\n\nCitación presencial: ${fechaCitFormateada} ${horaCit ? horaCit + " hs" : ""}` : "") + `\n\nEmitido por: ${estado.usuarioActual?.nombre || "Preceptoría"}`;
-      window.location.href = `mailto:${encodeURIComponent(emailDest || "")}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(cuerpo)}`;
+      const emisor = estado.usuarioActual?.nombre || document.getElementById("asistPreceptor")?.value.trim() || "Preceptoría";
+      const lineasWA = [
+        `🏫 *E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés"*`,
+        `📌 *${asunto}*`,
+        `👤 *Estudiante:* ${est.nombre} (${cursoLimpio})`,
+        ``,
+        mensaje
+      ];
+      if (fechaCitFormateada) {
+        lineasWA.push(``, `📅 *Citación presencial:* ${fechaCitFormateada}${horaCit ? ` a las ${horaCit} hs` : ""}`);
+      }
+      lineasWA.push(``, `✍️ *Emitido por:* ${emisor}`);
+      abrirWhatsAppBusinessDirecto(lineasWA.join("\n"), telDest);
     } else {
-      mostrarToast(json.emailEnviado ? `📧 Notificación enviada por Email y App` : `📌 Guardada en App (${json.detalleEmail})`, 4500);
+      mostrarToast("✅ Notificación publicada en el Portal de Familias", 4000);
     }
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4000);
@@ -3660,20 +3670,16 @@ function renderVistaAlumno() {
             <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${est.telefonoFamilia2 || ''}">
           </div>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
-          <label style="font-size:12px; color:#334155; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
-            <input type="checkbox" id="famChkResetClave">
-            Restablecer contraseña de la familia igual al N° de DNI
-          </label>
+        <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
           <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="guardarDatosFamiliaUI(${est.filaHoja})">
-            💾 Guardar DNI / Email y Habilitar Acceso Familiar
+            💾 Guardar Datos de Familia
           </button>
         </div>
       </div>
 
       <div class="panel" style="background:#eff6ff; border:1px solid #bfdbfe; margin-bottom:14px;">
         <div class="panel-title">
-          <span>Notificaciones y Citaciones</span>
+          <span>Notificaciones y Citaciones (Portal + WhatsApp)</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
           <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('10_FALTAS', ${est.filaHoja})">🔔 Plantilla 10 Faltas</button>
@@ -3693,8 +3699,8 @@ function renderVistaAlumno() {
             </select>
           </div>
           <div class="form-group">
-            <label>Email Destino Familiar</label>
-            <input type="email" id="notifInputEmailDest" value="${est.emailFamilia || ''}" placeholder="Cargá el email arriba o acá">
+            <label>WhatsApp Destino ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia)}';">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia2)}';">Tel 2</a>)</span>` : ""}</label>
+            <input type="tel" id="notifInputTelDest" value="${escHtml(est.telefonoFamilia || est.telefonoFamilia2 || '')}" placeholder="Ej: 1154829301">
           </div>
           <div class="form-group">
             <label>Fecha de Citación (Si aplica)</label>
@@ -3714,11 +3720,11 @@ function renderVistaAlumno() {
           <textarea id="notifInputMensaje" rows="4" placeholder="Escribí el mensaje o tocá una de las plantillas rápidas de arriba..."></textarea>
         </div>
         <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:10px;">
-          <button type="button" class="btn-outline" style="padding:9px 14px; font-size:12.5px; border-color:#1e3a8a; color:#1e3a8a;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, true)">
-            ✉️ Publicar en Portal + Abrir mi Correo
+          <button type="button" class="btn-main btn-print-blue" style="padding:9px 15px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, false)">
+            📢 Publicar en el Portal
           </button>
-          <button type="button" class="btn-main btn-print-blue" style="padding:9px 16px; font-size:13px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, false)">
-            📧 Enviar Automático y Publicar en Portal
+          <button type="button" class="btn-main btn-w4b" style="padding:9px 16px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, true)">
+            💬 Publicar + Enviar por WhatsApp
           </button>
         </div>
       </div>
@@ -3780,7 +3786,7 @@ function renderVistaAlumno() {
               <span class="badge ${leido ? 'badge-ok' : 'badge-warn'}">${leido ? '✅ NOTIFICADO: ' + n.fechaLectura : '⏳ PENDIENTE DE LECTURA'}</span>
               <strong style="font-size:13px; margin-left:6px;">${n.asunto}</strong>
             </div>
-            <small style="color:#64748b; font-weight:700;">${n.fechaHora} | Email: ${n.emailEnviado}</small>
+            <small style="color:#64748b; font-weight:700;">${n.fechaHora}</small>
           </div>
           <p style="font-size:12px; color:#1e293b; white-space:pre-wrap; margin:6px 0;">${n.mensaje}</p>
           ${n.fechaCitacion ? `<div style="font-size:11.5px; font-weight:800; color:#b45309;">📅 Citación: ${n.fechaCitacion} ${n.horaCitacion || ''}</div>` : ''}

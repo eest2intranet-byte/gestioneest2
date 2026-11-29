@@ -301,7 +301,7 @@ function obtenerHTMLGuiaPorTab(tabId) {
         <ul>
           <li><b>🖨️ Parte Imprimible:</b> genera automáticamente el Parte Diario mensual o anual en A4 (Hoja 1: Lun a Mié / Hoja 2: Jue y Vie) a partir de los bloques cargados en <b>🗓️ Horarios Parte</b>.</li>
           <li><b>👤 Por Alumno (Legajo Familiar):</b> cargá el <b>DNI</b> del estudiante, adulto responsable, email y teléfono para habilitar el ingreso al Portal de Familias.</li>
-          <li><b>Notificaciones y Citaciones:</b> podés publicar en el Portal y elegir entre <b>✉️ Abrir mi Correo</b> (para mandar desde tu propio @abc.gob.ar) o <b>📧 Envío Automático</b>. Recordá las alertas obligatorias a las <b>3 faltas consecutivas</b> y citaciones a las <b>10, 20 y 28 inasistencias</b>.</li>
+          <li><b>Notificaciones y Citaciones:</b> podés tocar <b>📢 Publicar en el Portal</b> (para que la familia lo vea al entrar) o <b>💬 Publicar + Enviar por WhatsApp</b> (elige entre Tel 1 y Tel 2). Recordá las alertas obligatorias a las <b>3 faltas consecutivas</b> y citaciones a las <b>10, 20 y 28 inasistencias</b>.</li>
           <li><b>📄 Actas:</b> genera en 1 clic Actas de Notificación (10/20/28) y Actas de Incomparecencia (cuando la familia citada no concurre), listas para imprimir en A4 y archivar en el legajo (Dec. 2299/11 Arts. 219-220).</li>
         </ul>
       </div>
