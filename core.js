@@ -3233,6 +3233,8 @@ async function abrirModalMisAsignaciones() {
     : "";
   document.getElementById("misAsigResumenRoles").innerHTML =
     `<strong>👤 ${escHtml(estado.usuarioActual.nombre)}</strong> — Roles activos: ${badgesRolesHTML}${emailTxt}${ayudaQuitar}`;
+  const inpNomVis = document.getElementById("misAsigNombreVisible");
+  if (inpNomVis) inpNomVis.value = estado.usuarioActual.nombre || "";
 
   const boxRol2 = document.getElementById("misAsigBoxSegundoRol");
   if (boxRol2) {
@@ -3345,10 +3347,15 @@ async function guardarMisAsignacionesUI() {
   const codigoSegundoRol = document.getElementById("misAsigCodigoRol2")?.value.trim() || "";
   const esDoc = roles.includes("DOCENTE");
 
+  const inpNomVis = document.getElementById("misAsigNombreVisible");
+  const nomNuevo = inpNomVis ? inpNomVis.value.trim() : "";
   const payload = {
     accion: "actualizarMisAsignaciones",
     curso: estado.cursoActual || ""
   };
+  if (nomNuevo && nomNuevo !== (estado.usuarioActual?.nombre || "")) {
+    payload.nuevoNombreVisible = nomNuevo;
+  }
   if (codigoSegundoRol) payload.codigoSegundoRol = codigoSegundoRol;
   if (esDoc) {
     payload.materiasDocente = Array.from(document.querySelectorAll(".chk-mis-mats-doc:checked")).map(cb => ({
@@ -3512,5 +3519,61 @@ async function confirmarPinRecuperarClave() {
     mostrarErrorRecuperar(err.message);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✅ Guardar Nueva Contraseña"; }
+  }
+}
+
+
+async function editarMiNombreVisiblePrompt() {
+  if (!estado.usuarioActual) return;
+  const actual = estado.usuarioActual.nombre || "";
+  const nuevo = prompt(
+    "Editá cómo querés que figure tu nombre en la plataforma y en los partes (ej: Venancio M., solo apellido o solo nombre):",
+    actual
+  );
+  if (nuevo === null) return;
+  const limpio = nuevo.trim();
+  if (limpio.length < 2) return mostrarToast("⚠️ El nombre debe tener al menos 2 caracteres.");
+  if (limpio === actual) return;
+  await ejecutarCambioNombreVisibleUI(limpio);
+}
+
+async function guardarSoloNombreVisibleDesdeModal() {
+  const inp = document.getElementById("misAsigNombreVisible");
+  const limpio = (inp?.value || "").trim();
+  if (limpio.length < 2) return mostrarToast("⚠️ El nombre debe tener al menos 2 caracteres.");
+  const ok = await ejecutarCambioNombreVisibleUI(limpio);
+  if (ok) {
+    await abrirModalMisAsignaciones();
+  }
+}
+
+async function ejecutarCambioNombreVisibleUI(nuevoNombre) {
+  try {
+    mostrarToast("⏳ Actualizando nombre...");
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "actualizarMiNombreVisible",
+        nuevoNombre: nuevoNombre
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    if (estado.usuarioActual) estado.usuarioActual.nombre = json.nombre || nuevoNombre;
+    localStorage.setItem("eest2_preceptor", json.nombre || nuevoNombre);
+    const lblNav = document.getElementById("lblActiveUserName");
+    if (lblNav) lblNav.textContent = json.nombre || nuevoNombre;
+    const inpPrec = document.getElementById("asistPreceptor");
+    if (inpPrec) inpPrec.value = json.nombre || nuevoNombre;
+    if (typeof actualizarVistaPreviaWA === "function") actualizarVistaPreviaWA();
+    if (typeof renderVistaHome === "function" && vistaActualApp === "inicio") renderVistaHome();
+
+    mostrarToast(`✅ Nombre actualizado a: ${json.nombre || nuevoNombre}`);
+    return true;
+  } catch (err) {
+    mostrarToast("⚠️ Error: " + err.message, 4500);
+    return false;
   }
 }

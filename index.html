@@ -169,22 +169,21 @@
         </div>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <span id="userSessionPill" class="user-session-pill" style="display:none;">
+        <span id="userSessionPill" class="user-session-pill" style="display:none; cursor:pointer;" title="Tocá para editar cómo figura tu nombre" onclick="editarMiNombreVisiblePrompt()">
           <span id="lblActiveUserName">USUARIO</span>
           <span id="lblActiveUserRole" class="role-badge-pill">ROL</span>
+          <span style="font-size:11px; opacity:0.85; margin-left:2px;">✏️</span>
         </span>
         <button class="btn-icon" onclick="abrirModalCiclosLectivos()" id="btnAdminCiclos" style="display:none; background:#0f766e;" title="Ciclos Lectivos y Pase de Año">📅 Ciclos</button>
         <button class="btn-icon" onclick="abrirModalGestionUsuarios()" id="btnAdminUsuarios" style="display:none; background:#4f46e5;" title="Administrar Usuarios y Roles">👥 Usuarios</button>
         <button class="btn-icon staff-only-ctrl" id="btnMisAsignaciones" onclick="abrirModalMisAsignaciones()" style="display:none; background:#0369a1;" title="Mis cursos, materias y segundo rol">🎯 Mis Cargos</button>
         <button class="btn-icon" id="btnFamiliaVincularOtro" onclick="vincularOtroHijoFamiliaPrompt()" style="display:none; background:#16a34a;" title="Vincular otro hijo/a a esta cuenta">➕ Otro Hijo/a</button>
         <button class="btn-icon" onclick="abrirModalAyuda()" style="background:#0284c7;" title="Guías de uso por rol y Régimen Académico (DGCyE)">❓ Ayuda</button>
-        <button class="btn-icon" onclick="cambiarMiPropiaClavePrompt()" title="Cambiar mi contraseña o PIN">🔑 Clave</button>
         <button class="btn-icon" onclick="instalarPWA()" id="btnInstalarPWA" style="display:none;" title="Instalar App en el Celular">📲 Instalar App</button>
         <button class="btn-icon staff-only-ctrl" id="btnHeaderBuscarAlu" onclick="abrirModalBuscadorEstudiantes()" style="background:#0f766e;" title="Buscar estudiante en toda la escuela">🔎 Buscar Alumno</button>
         <button class="btn-icon staff-only-ctrl" id="btnHeaderCursosModal" onclick="abrirModalSelectorCurso(false)" title="Seleccionar, Crear o Eliminar Curso">🏫 Cursos</button>
         <button class="btn-icon staff-only-ctrl" id="btnHeaderHorariosModal" onclick="abrirModalConfigHorario()" title="Configurar Horario, Materias y Profes del Parte">🗓️ Horarios Parte</button>
         <button class="btn-icon" onclick="recargarCursoActual()" title="Actualizar datos">🔄</button>
-        <button class="btn-icon staff-only-ctrl" id="btnHeaderConfigUrl" onclick="configurarUrlManual()" title="Configurar URL Script">⚙️</button>
         <button class="btn-icon" onclick="cerrarSesionActual()" style="background:#dc2626;" title="Cerrar sesión">🚪 Salir</button>
       </div>
     </div>
@@ -1005,6 +1004,15 @@
       </div>
 
       <div id="misAsigResumenRoles" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12.5px;"></div>
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <strong style="font-size:12.5px; color:#0f172a; display:block; margin-bottom:5px;">✏️ Nombre visible en la plataforma y en los partes</strong>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="misAsigNombreVisible" placeholder="Ej: Venancio M. / VENANCIO / Marcelo" maxlength="60" style="flex:1; min-width:200px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">
+          <button type="button" class="btn-outline" style="border-color:#1e3a8a; color:#1e3a8a;" onclick="guardarSoloNombreVisibleDesdeModal()">💾 Cambiar Nombre</button>
+        </div>
+        <small style="display:block; color:#64748b; font-size:11px; margin-top:4px;">Podés escribirlo como prefieras (ej: <b>Venancio M.</b>, solo apellido o solo nombre). No cambia tu correo @abc.gob.ar.</small>
+      </div>
 
       <div id="misAsigBoxSegundoRol" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
         <strong style="font-size:12.5px; color:#1e3a8a; display:block; margin-bottom:6px;">➕ Sumar un 2° cargo (máximo 2 roles por persona)</strong>

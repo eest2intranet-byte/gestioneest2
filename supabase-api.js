@@ -1367,7 +1367,27 @@ async function manejarAccionSupabase(payload) {
     return { ok: true, coincidencias };
   }
 
+  if (accion === "actualizarMiNombreVisible") {
+    const { data, error } = await sb.rpc("actualizar_mi_nombre_visible", {
+      p_nuevo_nombre: String(payload.nuevoNombre || "").trim()
+    });
+    if (error) throw error;
+    if (sbContexto.perfil && data && data.nombre) {
+      sbContexto.perfil.nombre = data.nombre;
+    }
+    return { ok: true, nombre: data?.nombre || payload.nuevoNombre };
+  }
+
   if (accion === "actualizarMisAsignaciones") {
+    if (payload.nuevoNombreVisible) {
+      const { data: resNom, error: errNom } = await sb.rpc("actualizar_mi_nombre_visible", {
+        p_nuevo_nombre: String(payload.nuevoNombreVisible).trim()
+      });
+      if (errNom) throw errNom;
+      if (sbContexto.perfil && resNom && resNom.nombre) {
+        sbContexto.perfil.nombre = resNom.nombre;
+      }
+    }
     const p = sbContexto.perfil;
     let rol1 = p.rol, rol2 = p.rol_secundario || "";
     let detalle = [];
