@@ -3212,3 +3212,64 @@ table.app-table th {
   margin-top: 1px;
   letter-spacing: 0.2px;
 }
+
+.dual-role-bar {
+  background: linear-gradient(90deg, #eff6ff, #e0f2fe);
+  border-bottom: 2px solid #38bdf8;
+  color: #0f172a;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  position: relative;
+  z-index: 118;
+}
+
+.dual-role-btns {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 3px;
+  border-radius: 22px;
+  border: 1px solid #93c5fd;
+}
+
+.dual-role-btn {
+  padding: 4px 12px;
+  border-radius: 18px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dual-role-btn:hover {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.dual-role-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.28);
+}
+
+.dual-role-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+@media print {
+  .dual-role-bar {
+    display: none !important;
+  }
+}

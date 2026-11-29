@@ -625,12 +625,95 @@ function cambiarPerspectivaAdmin(nuevoRol) {
   mostrarToast(rolSimuladoAdmin ? `🧪 Viendo la app como: ${rolSimuladoAdmin}` : "🛡️ Volviste a tu vista completa de Administrador");
 }
 
+const ETIQUETAS_ROLES_UI = {
+  ADMIN: "🛡️ Administrador",
+  DIRECTIVO: "🏛️ Directivo",
+  SECRETARIA: "🗂️ Secretaría",
+  JEFE_PR: "⭐ Jefatura PR",
+  EOE: "🤝 EOE",
+  PRECEPTOR: "📋 Preceptor/a",
+  DOCENTE: "📚 Docente",
+  FAMILIA: "👨‍👩‍👧 Familia"
+};
+
+let rolActivoDual = localStorage.getItem("eest2_rol_activo_dual") || "";
+
 function obtenerRolesActuales() {
   if (!estado.usuarioActual) return [];
   if (esAdminRealActual() && rolSimuladoAdmin) {
     return [rolSimuladoAdmin];
   }
-  return obtenerRolesRealesUsuario();
+  const reales = obtenerRolesRealesUsuario();
+  if (reales.length >= 2 && !esAdminRealActual()) {
+    const elegido = reales.includes(rolActivoDual) ? rolActivoDual : reales[0];
+    return [elegido];
+  }
+  return reales;
+}
+
+function renderBarraSelectorRolDual() {
+  const bar = document.getElementById("dualRoleSwitcherBar");
+  const wrap = document.getElementById("dualRoleButtonsWrap");
+  const hint = document.getElementById("dualRoleHintTxt");
+  if (!bar || !wrap) return;
+
+  const reales = obtenerRolesRealesUsuario();
+  if (esAdminRealActual() || esRolFamiliaActual() || reales.length < 2) {
+    bar.style.display = "none";
+    return;
+  }
+
+  const activo = obtenerRolesActuales()[0] || reales[0];
+  bar.style.display = "flex";
+  wrap.innerHTML = reales.map(r => {
+    const lbl = ETIQUETAS_ROLES_UI[r] || r;
+    const isAct = r === activo;
+    return `<button type="button" class="dual-role-btn ${isAct ? "active" : ""}" onclick="cambiarRolActivoDual('${r}')">${lbl}</button>`;
+  }).join("");
+
+  if (hint) {
+    if (activo === "PRECEPTOR") {
+      const nCur = (estado.usuarioActual?.cursosPermitidos || []).filter(Boolean).length;
+      hint.textContent = nCur > 0 ? `(${nCur} curso${nCur === 1 ? "" : "s"} a cargo)` : "(Sin cursos PR asignados)";
+    } else if (activo === "DOCENTE") {
+      const nMat = (estado.usuarioActual?.materiasDocente || []).length;
+      hint.textContent = nMat > 0 ? `(${nMat} materia${nMat === 1 ? "" : "s"} asignada${nMat === 1 ? "" : "s"})` : "(Sin materias asignadas)";
+    } else {
+      hint.textContent = "(Vista institucional completa)";
+    }
+  }
+}
+
+async function cambiarRolActivoDual(nuevoRol) {
+  const reales = obtenerRolesRealesUsuario();
+  const rolNorm = String(nuevoRol || "").trim().toUpperCase();
+  if (!reales.includes(rolNorm)) return;
+  if (obtenerRolesActuales()[0] === rolNorm) return;
+
+  rolActivoDual = rolNorm;
+  localStorage.setItem("eest2_rol_activo_dual", rolNorm);
+
+  const lbl = ETIQUETAS_ROLES_UI[rolNorm] || rolNorm;
+
+  // Si el curso actual no pertenece al nuevo rol (ej. pasar de Preceptor de 5to 6ta a Docente de 3ro 2da),
+  // saltar automáticamente al primer curso asignado del nuevo rol
+  if (
+    (rolNorm === "PRECEPTOR" || rolNorm === "DOCENTE") &&
+    estado.cursoActual &&
+    !esCursoAsignadoAlUsuario(estado.cursoActual)
+  ) {
+    const cursoDelRol = (estado.cursos || []).find(c => esCursoAsignadoAlUsuario(c));
+    if (cursoDelRol) {
+      localStorage.setItem("eest2_ultimo_curso", cursoDelRol);
+      mostrarToast(`🔄 Cambiando a ${lbl} (${cursoDelRol.replace(/_/g, " ")})...`);
+      await cargarDatosDesdeSheet(cursoDelRol, false);
+      return;
+    }
+  }
+
+  aplicarDatosRecibidos(estado, true);
+  actualizarSubtituloHeader();
+  mostrarToast(`🔄 Modo activo: ${lbl}`);
 }
 
 function tieneRolActual(rol) {
@@ -1306,8 +1389,11 @@ function renderTarjetasCursosEnModal() {
     const txtGrupos = (meta.grupoTaller1 || meta.grupoTaller2)
       ? ` • ${[meta.grupoTaller1, meta.grupoTaller2].filter(Boolean).map(g => g.replace("GRUPO ", "Gr.")).join("/")}`
       : "";
+    const rolTagPropio = tieneRolActual("PRECEPTOR") && !tieneRolActual("DOCENTE")
+      ? "⭐ Mi curso (PR)"
+      : (tieneRolActual("DOCENTE") && !tieneRolActual("PRECEPTOR") ? "⭐ Mi curso (Doc)" : "⭐ Mi curso");
     const tagAcceso = !esAccesoTotal
-      ? (esPropio ? ` <span class="badge badge-ok" style="font-size:9.5px;">⭐ Mi curso</span>` : ` <span class="badge" style="background:#f1f5f9;color:#475569;font-size:9.5px;">👁️ Consulta</span>`)
+      ? (esPropio ? ` <span class="badge badge-ok" style="font-size:9.5px;">${rolTagPropio}</span>` : ` <span class="badge" style="background:#f1f5f9;color:#475569;font-size:9.5px;">👁️ Consulta</span>`)
       : "";
 
     html += `
@@ -2630,6 +2716,7 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
       const btnVolver = document.getElementById("btnVolverAdminReal");
       if (btnVolver) btnVolver.style.display = rolSimuladoAdmin ? "inline-flex" : "none";
     }
+    renderBarraSelectorRolDual();
   }
 
   const esJefe = esAdminODirectivoActual();
@@ -3233,7 +3320,7 @@ async function abrirModalMisAsignaciones() {
   const modal = document.getElementById("modalMisAsignaciones");
   if (!modal) return;
 
-  const roles = obtenerRolesActuales();
+  const roles = obtenerRolesRealesUsuario();
   const emailTxt = estado.usuarioActual.emailAbc ? ` • 📧 ${escHtml(estado.usuarioActual.emailAbc)}` : "";
   const badgesRolesHTML = roles.map(r => {
     const btnQuitar = roles.length > 1
@@ -3356,7 +3443,7 @@ async function sincronizarMisAsignacionesDesdeHorariosUI() {
 }
 
 async function guardarMisAsignacionesUI() {
-  const roles = obtenerRolesActuales();
+  const roles = obtenerRolesRealesUsuario();
   const codigoSegundoRol = document.getElementById("misAsigCodigoRol2")?.value.trim() || "";
   const esDoc = roles.includes("DOCENTE");
 
@@ -3401,7 +3488,7 @@ async function guardarMisAsignacionesUI() {
 
 
 async function quitarRolPropioUI(rolAQuitar) {
-  const roles = obtenerRolesActuales();
+  const roles = obtenerRolesRealesUsuario();
   if (roles.length <= 1) return mostrarToast("No podés quitar tu único rol activo.");
   if (!confirm(`¿Seguro que querés remover el rol "${rolAQuitar}" de tu cuenta?`)) return;
 
