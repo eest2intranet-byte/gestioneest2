@@ -2803,6 +2803,7 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (esFam) {
     mostrarVista("alumno");
     if (typeof renderVistaAlumno === "function") renderVistaAlumno();
+    if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
     return;
   }
 
@@ -2835,6 +2836,7 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   mostrarVista(vistaActualApp);
   renderTarjetasCursosEnModal();
   sincronizarSelectoresAppWA();
+  if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
 }
 
 function cambiarCurso(nuevoCurso) {

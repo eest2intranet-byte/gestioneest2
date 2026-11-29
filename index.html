@@ -141,6 +141,12 @@
           ✅ Vincular e Ingresar al Portal
         </button>
       </div>
+
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">
+        <button type="button" class="btn-outline" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
+          ❓ ¿Cómo ingresar?
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1071,21 +1077,30 @@
     </div>
   </div>
 
-  <div id="modalAyudaSistema" class="modal-backdrop">
+  <div id="modalAyudaSistema" class="modal-backdrop" style="z-index:9700;">
     <div class="modal-box" style="max-width:860px;">
       <div class="modal-header">
-        <h2>❓ Guía de Uso y Régimen Académico (DGCyE)</h2>
+        <h2 id="ayudaModalTitulo">❓ Guía de Uso y Régimen Académico (DGCyE)</h2>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-outline" onclick="imprimirGuiaAyudaActual()">🖨️ Imprimir / PDF</button>
+          <button type="button" id="btnImprimirGuiaAyuda" class="btn-outline" onclick="imprimirGuiaAyudaActual()">🖨️ Imprimir / PDF</button>
           <button type="button" class="btn-outline" onclick="cerrarModalAyuda()">✖ Cerrar</button>
         </div>
       </div>
       <div id="ayudaTabsBar" class="ayuda-tabs-bar"></div>
-      <div id="ayudaBodyContent" style="max-height:68vh; overflow-y:auto; padding-right:4px;"></div>
+      <div id="ayudaBodyContent" style="max-height:64vh; overflow-y:auto; padding-right:4px;"></div>
+      <div id="ayudaWelcomeFooter" style="display:none; margin-top:12px; padding-top:10px; border-top:1.5px solid #e2e8f0; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; color:#334155; cursor:pointer;">
+          <input type="checkbox" id="chkNoMostrarGuiaInicio" checked style="width:16px; height:16px;">
+          No volver a mostrar automáticamente al ingresar (siempre disponible en ❓ Ayuda)
+        </label>
+        <button type="button" class="btn-main btn-print-blue" style="padding:8px 16px; font-size:12.5px;" onclick="cerrarModalAyuda()">
+          ✅ Entendido, comenzar
+        </button>
+      </div>
     </div>
   </div>
 
-  <div id="modalInfoNormativa" class="modal-backdrop" style="z-index:450;">
+  <div id="modalInfoNormativa" class="modal-backdrop" style="z-index:9750;">
     <div class="modal-box" style="max-width:540px;">
       <div class="modal-header">
         <div>

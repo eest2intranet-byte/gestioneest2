@@ -77,8 +77,37 @@ function cerrarInfoNormativa() {
 }
 
 let tabAyudaActual = "RA";
+let modoBienvenidaAyuda = false;
+let guiaBienvenidaMostradaEnSesion = false;
+
+function obtenerClaveGuiaUsuarioActual() {
+  const u = (typeof estado !== "undefined" && estado && estado.usuarioActual) ? estado.usuarioActual : null;
+  if (!u) return "";
+  const id = String(u.id || u.emailAbc || u.usuario || "").trim().toLowerCase();
+  return id ? `eest2_guia_ocultar_${id}` : "";
+}
+
+function resetearEstadoGuiaSesion() {
+  guiaBienvenidaMostradaEnSesion = false;
+}
+
+function mostrarGuiaBienvenidaSiCorresponde() {
+  if (guiaBienvenidaMostradaEnSesion) return;
+  const clave = obtenerClaveGuiaUsuarioActual();
+  if (!clave) return;
+  guiaBienvenidaMostradaEnSesion = true;
+  if (localStorage.getItem(clave) === "1") return;
+  setTimeout(() => {
+    abrirModalAyuda(undefined, true);
+  }, 250);
+}
 
 function obtenerTabsAyudaPermitidas() {
+  const sinSesion = !(typeof estado !== "undefined" && estado && estado.usuarioActual);
+  if (sinSesion) {
+    return [{ id: "LOGIN", label: "🔑 Cómo Ingresar" }];
+  }
+
   const esFam = typeof esRolFamiliaActual === "function" && esRolFamiliaActual();
   if (esFam) {
     return [
@@ -106,6 +135,8 @@ function obtenerTabsAyudaPermitidas() {
 }
 
 function elegirTabAyudaPorDefecto() {
+  const sinSesion = !(typeof estado !== "undefined" && estado && estado.usuarioActual);
+  if (sinSesion) return "LOGIN";
   const esFam = typeof esRolFamiliaActual === "function" && esRolFamiliaActual();
   if (esFam) return "FAMILIA";
   const roles = typeof obtenerRolesActuales === "function" ? obtenerRolesActuales() : [];
@@ -115,18 +146,60 @@ function elegirTabAyudaPorDefecto() {
   return "RA";
 }
 
-function abrirModalAyuda(tabOpcional) {
+function abrirModalAyuda(tabOpcional, esBienvenida = false) {
   const modal = document.getElementById("modalAyudaSistema");
   if (!modal) return;
+  const sinSesion = !(typeof estado !== "undefined" && estado && estado.usuarioActual);
+  modoBienvenidaAyuda = Boolean(esBienvenida && !sinSesion);
+
   const tabs = obtenerTabsAyudaPermitidas();
   const buscada = tabOpcional && tabs.some(t => t.id === tabOpcional) ? tabOpcional : elegirTabAyudaPorDefecto();
   tabAyudaActual = buscada;
+
+  const tituloEl = document.getElementById("ayudaModalTitulo");
+  if (tituloEl) {
+    if (sinSesion) {
+      tituloEl.textContent = "🔑 ¿Cómo ingresar a la plataforma?";
+    } else if (modoBienvenidaAyuda) {
+      tituloEl.textContent = "👋 ¡Bienvenido/a! Guía rápida de uso";
+    } else {
+      tituloEl.textContent = "❓ Guía de Uso y Régimen Académico (DGCyE)";
+    }
+  }
+
+  const btnPrint = document.getElementById("btnImprimirGuiaAyuda");
+  if (btnPrint) btnPrint.style.display = sinSesion ? "none" : "";
+
+  const footer = document.getElementById("ayudaWelcomeFooter");
+  const chk = document.getElementById("chkNoMostrarGuiaInicio");
+  if (footer) {
+    if (!sinSesion) {
+      footer.style.display = "flex";
+      const clave = obtenerClaveGuiaUsuarioActual();
+      if (chk) {
+        chk.checked = modoBienvenidaAyuda ? true : (clave ? localStorage.getItem(clave) === "1" : true);
+      }
+    } else {
+      footer.style.display = "none";
+    }
+  }
+
   renderContenidoModalAyuda();
   modal.classList.add("open");
 }
 
 function cerrarModalAyuda() {
   const modal = document.getElementById("modalAyudaSistema");
+  const sinSesion = !(typeof estado !== "undefined" && estado && estado.usuarioActual);
+  if (!sinSesion) {
+    const clave = obtenerClaveGuiaUsuarioActual();
+    const chk = document.getElementById("chkNoMostrarGuiaInicio");
+    if (clave && chk) {
+      if (chk.checked) localStorage.setItem(clave, "1");
+      else localStorage.removeItem(clave);
+    }
+  }
+  modoBienvenidaAyuda = false;
   if (modal) modal.classList.remove("open");
 }
 
@@ -141,9 +214,15 @@ function renderContenidoModalAyuda() {
   if (!bar || !cont) return;
 
   const tabs = obtenerTabsAyudaPermitidas();
-  bar.innerHTML = tabs.map(t =>
-    `<button type="button" class="ayuda-tab-btn ${t.id === tabAyudaActual ? 'active' : ''}" onclick="cambiarTabAyuda('${t.id}')">${t.label}</button>`
-  ).join("");
+  if (tabs.length <= 1) {
+    bar.style.display = "none";
+    bar.innerHTML = "";
+  } else {
+    bar.style.display = "flex";
+    bar.innerHTML = tabs.map(t =>
+      `<button type="button" class="ayuda-tab-btn ${t.id === tabAyudaActual ? 'active' : ''}" onclick="cambiarTabAyuda('${t.id}')">${t.label}</button>`
+    ).join("");
+  }
 
   cont.innerHTML = obtenerHTMLGuiaPorTab(tabAyudaActual);
 }
@@ -172,12 +251,34 @@ function imprimirGuiaAyudaActual() {
 }
 
 function obtenerHTMLGuiaPorTab(tabId) {
+  if (tabId === "LOGIN") {
+    return `
+      <div class="ayuda-card" style="background:#f0fdf4; border-color:#86efac;">
+        <h3 style="color:#15803d;">👨‍👩‍👧 Si sos Familia</h3>
+        <ol>
+          <li>Tocá el botón verde <b>Portal de Familias</b> y elegí tu cuenta personal de Google (ej. Gmail).</li>
+          <li><b>Solo la primera vez:</b> ingresá el <b>DNI</b> (sin puntos) y el <b>Apellido</b> de tu hijo/a para vincular tu correo a su legajo.</li>
+          <li>Las próximas veces ingresás directo con un clic. <i>(Si tenés más de un hijo/a en la escuela, adentro tocá <b>➕ Otro Hijo/a</b>).</i></li>
+        </ol>
+      </div>
+
+      <div class="ayuda-card ayuda-ra-highlight">
+        <h3>🏫 Si sos Personal de la Escuela</h3>
+        <ol>
+          <li>Tocá el botón azul <b>Personal de la Escuela</b> y elegí tu cuenta institucional <b>@abc.gob.ar</b>.</li>
+          <li><b>Solo la primera vez:</b> si Dirección/Secretaría ya te cargó en la nómina, entrás directo. Si no, completás tu DNI, Apellido, Nombre y el <b>Código de Sector</b> que entrega la escuela.</li>
+          <li>Las próximas veces ingresás directo. Al entrar verás la guía rápida de uso según tu rol.</li>
+        </ol>
+      </div>
+    `;
+  }
+
   if (tabId === "PR") {
     return `
       <div class="ayuda-card">
         <h3>1. Acceso, Cursos y Horarios del Parte</h3>
         <ol>
-          <li>Ingresá desde <b>Personal de la Escuela</b> con tu DNI y contraseña (si es tu primera vez, tocá <i>Crear mi cuenta (@abc.gob.ar)</i> con el código de sector).</li>
+          <li>Ingresá desde <b>Personal de la Escuela</b> con tu cuenta de Google institucional <b>@abc.gob.ar</b> (en tu primer ingreso se activa automáticamente desde la nómina o con el Código de Sector).</li>
           <li>Tus cursos se asignan automáticamente según la nómina de preceptores cargada en <b>🗓️ Horarios Parte</b>. Podés revisarlos o sincronizarlos desde <b>🎯 Mis Cargos</b>.</li>
           <li>Usá <b>🏫 Cursos</b> para buscar rápidamente por ciclo, modalidad, año o nombre. En <b>🏷️ Grupos</b> podés dividir los estudiantes por letra de Taller (Grupo A, B, E, F, etc.).</li>
         </ol>
@@ -212,10 +313,10 @@ function obtenerHTMLGuiaPorTab(tabId) {
       <div class="ayuda-card">
         <h3>1. Activación de Cuenta (@abc.gob.ar) y Mis Materias</h3>
         <ol>
-          <li>En la pantalla de inicio elegí <b>Personal de la Escuela ➔ Crear mi cuenta (@abc.gob.ar)</b>.</li>
-          <li>Completá tu DNI (será tu usuario), Apellido y Nombre, tu casilla oficial <b>@abc.gob.ar</b>, una contraseña personal y el <b>Código de Sector Docente</b>.</li>
-          <li>Ingresá el código de 6 dígitos que llega a tu casilla @abc.gob.ar para activar la cuenta.</li>
-          <li>El sistema cruza automáticamente tu <b>apellido + inicial del nombre</b> con los horarios del Parte Diario. Desde <b>🎯 Mis Cargos</b> podés verificar y tildar tus cursos y materias detectadas (y si tenés doble cargo en la escuela, podés sumar un 2° rol con su código).</li>
+          <li>En la pantalla de inicio elegí <b>🏫 Personal de la Escuela</b> e iniciá sesión con tu cuenta de Google <b>@abc.gob.ar</b>.</li>
+          <li>Solo la primera vez, completá tu DNI, Apellido, Primer Nombre y el <b>Código de Sector Docente</b> (si Dirección ya te cargó en la nómina, ingresás directo).</li>
+          <li>El sistema cruza automáticamente tu <b>apellido + inicial del nombre</b> con los horarios del Parte Diario y te asigna tus cursos y materias al instante.</li>
+          <li>Desde <b>🎯 Mis Cargos</b> podés sincronizar cambios de horario durante el año o sumar un <b>2° cargo</b> (con selector rápido arriba para alternar roles).</li>
         </ol>
       </div>
 
@@ -246,10 +347,10 @@ function obtenerHTMLGuiaPorTab(tabId) {
       <div class="ayuda-card">
         <h3>1. Cómo ingresar al Portal de Familias</h3>
         <ol>
-          <li>En la pantalla de inicio, tocá el botón verde <b>👨‍👩‍👧 Portal de Familias</b>.</li>
-          <li>Ingresá el <b>DNI del estudiante</b> (sin puntos). En tu primer ingreso, la contraseña inicial es ese mismo DNI.</li>
-          <li>Por seguridad de los datos de tu hijo/a, la plataforma te pedirá crear una <b>contraseña personal</b> (mínimo 6 caracteres).</li>
-          <li>Por privacidad, cada cuenta familiar accede <b>únicamente</b> al legajo, asistencia y calificaciones de su propio estudiante.</li>
+          <li>En la pantalla de inicio, tocá el botón verde <b>👨‍👩‍👧 Portal de Familias</b> e ingresá con tu cuenta personal de Google (ej. Gmail).</li>
+          <li><b>Solo la primera vez</b>, ingresá el <b>DNI</b> (sin puntos) y el <b>Apellido</b> de tu hijo/a para vincular tu correo a su legajo.</li>
+          <li>Si tenés más de un hijo/a en la escuela, una vez adentro tocá <b>➕ Otro Hijo/a</b> arriba para vincularlos a la misma cuenta.</li>
+          <li>Por privacidad, cada cuenta familiar accede <b>únicamente</b> al legajo, asistencia y calificaciones de su/s propio/s estudiante/s.</li>
         </ol>
       </div>
 

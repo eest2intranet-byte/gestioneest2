@@ -431,6 +431,7 @@ async function cancelarOnboardingGoogle() {
 // Sobrescribir cierre de sesión para usar Supabase Auth
 window.cerrarSesionActual = async function() {
   if (!confirm("¿Querés cerrar tu sesión actual?")) return;
+  if (typeof resetearEstadoGuiaSesion === "function") resetearEstadoGuiaSesion();
   await sb.auth.signOut();
   sbContexto.perfil = null;
   sesionAuth = { usuario: "", token: "" };
