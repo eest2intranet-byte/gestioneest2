@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eest2-supabase-v2';
+const CACHE_NAME = 'eest2-supabase-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './academico.js',
   './parte.js',
   './ayuda.js',
+  './personal_home.js',
   './manifest.json'
 ];
 

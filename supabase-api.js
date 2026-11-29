@@ -103,9 +103,15 @@ function sbExtraerIdentidad(nombreCompleto) {
   const apCore = apToks.length ? apToks[apToks.length - 1] : "";
   const apFull = apToks.join(" ");
   const nomIniciales = nomToks.filter(t => t.length >= 1).map(t => t.charAt(0));
-  const sinComaAlt = (!raw.includes(",") && apToks.length === 1 && nomToks.length === 1 && nomToks[0].length >= 3)
-    ? { ap: nomToks[0], nom: [apToks[0]], ini: [apToks[0].charAt(0)] }
-    : null;
+  // Si viene sin coma en formato Google "NOMBRE1 [NOMBRE2] APELLIDO" (ej. MARCELO MARIANO VENANCIO),
+  // también probar el último token como apellido y el primero como nombre principal.
+  let sinComaAlt = null;
+  if (!raw.includes(",") && nomToks.length >= 1) {
+    const ultimo = nomToks[nomToks.length - 1];
+    if (ultimo && ultimo.length >= 3) {
+      sinComaAlt = { ap: ultimo, nom: [apToks[0], ...nomToks.slice(0, -1)], ini: [apToks[0].charAt(0)] };
+    }
+  }
   return { apCore, apFull, nomToks, nomIniciales, sinComaAlt };
 }
 
@@ -235,16 +241,23 @@ async function sbVerificarSesionInicial() {
       ocultarPantallaCargaInicial();
 
       const ultimoCurso = localStorage.getItem("eest2_ultimo_curso") || "";
-      const cargoOk = await cargarDatosDesdeSheet(ultimoCurso, perfil.rol !== "FAMILIA");
-      if (cargoOk && perfil.rol !== "FAMILIA" && (estado.cursos || []).length === 0) {
-        cerrarModalSelectorCurso();
-        mostrarToast("Cuenta activa. Todavía no tenés cursos asignados en Horarios Parte.", 4500);
-        abrirModalMisAsignaciones();
-      }
+      await cargarDatosDesdeSheet(ultimoCurso, false);
       return;
     }
 
-    // Usuario autenticado con Google pero SIN perfil todavía -> Onboarding según dominio
+    // Usuario autenticado con Google pero SIN perfil todavía
+    // Si es @abc.gob.ar, verificar primero si Dirección/Secretaría ya lo cargó en nomina_personal
+    if (esAbc) {
+      try {
+        const { data: resNom } = await sb.rpc("activar_desde_nomina_si_existe");
+        if (resNom && resNom.encontrado) {
+          mostrarToast(`✅ Bienvenido/a ${resNom.nombre}. Cuenta activada desde la nómina escolar.`, 4000);
+          sbVerificandoSesion = false;
+          return await sbVerificarSesionInicial();
+        }
+      } catch (e) {}
+    }
+
     ocultarPantallaCargaInicial();
     if (intent === "PERSONAL" && !esAbc && !esAdminSeed) {
       await sb.auth.signOut();
@@ -263,7 +276,7 @@ async function sbVerificarSesionInicial() {
     if (sf) sf.style.display = "none";
 
     if (esAbc || esAdminSeed) {
-      mostrarOnboardingPersonalGoogle(email, user.user_metadata?.full_name || "", esAdminSeed);
+      mostrarOnboardingPersonalGoogle(email, user.user_metadata || {}, esAdminSeed);
     } else {
       mostrarOnboardingFamiliaGoogle(email, user.user_metadata?.full_name || "");
     }
@@ -272,14 +285,36 @@ async function sbVerificarSesionInicial() {
   }
 }
 
-function mostrarOnboardingPersonalGoogle(email, nombreSugerido, esAdminSeed) {
+function sbExtraerApellidoYPrimerNombreGoogle(meta) {
+  if (!meta) return { apellido: "", nombre: "" };
+  const fam = String(meta.family_name || "").trim().toUpperCase();
+  const giv = String(meta.given_name || "").trim().toUpperCase();
+  if (fam && giv) {
+    return { apellido: fam, nombre: giv.split(/\s+/)[0] || "" };
+  }
+  const full = String(meta.full_name || meta.name || "").trim().toUpperCase();
+  if (!full) return { apellido: "", nombre: "" };
+  if (full.includes(",")) {
+    const p = full.split(",");
+    return { apellido: p[0].trim(), nombre: (p[1] || "").trim().split(/\s+/)[0] || "" };
+  }
+  const toks = full.split(/\s+/).filter(Boolean);
+  if (toks.length === 1) return { apellido: toks[0], nombre: "" };
+  return { apellido: toks[toks.length - 1], nombre: toks[0] };
+}
+
+function mostrarOnboardingPersonalGoogle(email, userMeta, esAdminSeed) {
   const box = document.getElementById("loginStepOnboardPersonal");
   const boxFam = document.getElementById("loginStepOnboardFamilia");
   if (boxFam) boxFam.style.display = "none";
   if (!box) return;
   box.style.display = "block";
   document.getElementById("onbPerEmail").textContent = email;
-  document.getElementById("onbPerNombre").value = String(nombreSugerido || "").toUpperCase();
+  const parsed = sbExtraerApellidoYPrimerNombreGoogle(userMeta);
+  const inpAp = document.getElementById("onbPerApellido");
+  const inpNom = document.getElementById("onbPerNombre");
+  if (inpAp) inpAp.value = parsed.apellido;
+  if (inpNom) inpNom.value = parsed.nombre;
   const grpCod1 = document.getElementById("onbPerCod1");
   if (grpCod1) {
     grpCod1.placeholder = esAdminSeed ? "(Opcional para Admin inicial)" : "Ej: DOC-EEST2 o PR-EEST2";
@@ -302,7 +337,9 @@ async function confirmarOnboardingPersonalGoogle() {
   const errEl = document.getElementById("onbPerError");
   errEl.style.display = "none";
   const dni = document.getElementById("onbPerDni").value.trim();
-  const nombre = document.getElementById("onbPerNombre").value.trim();
+  const apVal = (document.getElementById("onbPerApellido")?.value || "").trim().toUpperCase();
+  const nomVal = (document.getElementById("onbPerNombre")?.value || "").trim().toUpperCase().split(/\s+/)[0] || "";
+  const nombre = apVal ? (nomVal ? `${apVal}, ${nomVal}` : apVal) : nomVal;
   const cod1 = document.getElementById("onbPerCod1").value.trim();
   const cod2 = document.getElementById("onbPerCod2").value.trim();
 
@@ -1450,6 +1487,92 @@ async function manejarAccionSupabase(payload) {
     }
     await sb.from("ciclos_lectivos").update({ estado: payload.nuevoEstado }).eq("ciclo", payload.cicloObjetivo);
     return { ok: true, data: await sbObtenerDatosCurso("", payload.cicloObjetivo) };
+  }
+
+  if (accion === "listarNominaPersonal") {
+    const [resNom, resPerf, resCursos, resMats] = await Promise.all([
+      sb.from("nomina_personal").select("*").order("apellido", { ascending: true }),
+      sb.from("perfiles_usuarios").select("id, email, dni, nombre, rol"),
+      sb.from("cursos").select("id, nombre").eq("ciclo", sbContexto.cicloActual).order("nombre", { ascending: true }),
+      sb.from("materias").select("curso_id, nombre, es_resumen_taller_cb")
+    ]);
+    if (resNom.error) throw resNom.error;
+
+    const perfEmails = new Set((resPerf.data || []).map(x => String(x.email || "").toLowerCase()));
+    const perfDnis = new Set((resPerf.data || []).map(x => sbLimpiarDni(x.dni)).filter(Boolean));
+
+    const personal = (resNom.data || []).map(p => ({
+      ...p,
+      cuenta_vinculada: (p.email_abc && perfEmails.has(p.email_abc.toLowerCase())) || (p.dni && perfDnis.has(sbLimpiarDni(p.dni)))
+    }));
+
+    const matsPorCurso = {};
+    (resMats.data || []).forEach(m => {
+      if (m.es_resumen_taller_cb) return;
+      if (!matsPorCurso[m.curso_id]) matsPorCurso[m.curso_id] = [];
+      matsPorCurso[m.curso_id].push(m.nombre);
+    });
+    const catalogoCursos = (resCursos.data || []).map(c => ({
+      curso: c.nombre,
+      materias: matsPorCurso[c.id] || []
+    }));
+
+    return { ok: true, personal, catalogoCursos };
+  }
+
+  if (accion === "guardarPersonalNomina") {
+    const dp = payload.datosPersonal || {};
+    const ap = String(dp.apellido || "").trim().toUpperCase();
+    const nom = String(dp.nombre || "").trim().toUpperCase().split(/\s+/)[0] || "";
+    const dni = sbLimpiarDni(dp.dni || "");
+    const email = String(dp.email_abc || "").trim().toLowerCase();
+    const row = {
+      apellido: ap,
+      nombre: nom,
+      dni: dni,
+      email_abc: email,
+      rol: dp.rol || "DOCENTE",
+      rol_secundario: dp.rol_secundario || "",
+      cursos_asignados: Array.isArray(dp.cursos_asignados) ? dp.cursos_asignados : [],
+      materias_asignadas: Array.isArray(dp.materias_asignadas) ? dp.materias_asignadas : [],
+      activo: true,
+      updated_at: new Date().toISOString()
+    };
+
+    if (dp.id) {
+      const { error } = await sb.from("nomina_personal").update(row).eq("id", dp.id);
+      if (error) throw error;
+    } else {
+      const { error } = await sb.from("nomina_personal").insert(row);
+      if (error) throw error;
+    }
+
+    // Sincronizar automáticamente con perfiles_usuarios si ya inició sesión alguna vez
+    if (email || dni) {
+      const conds = [];
+      if (email) conds.push(`email.eq.${email}`);
+      if (dni) conds.push(`dni.eq.${dni}`);
+      const { data: perfHit } = await sb.from("perfiles_usuarios").select("id").or(conds.join(",")).maybeSingle();
+      if (perfHit) {
+        await sb.from("perfiles_usuarios").update({
+          nombre: `${ap}, ${nom}`,
+          dni: dni || undefined,
+          rol: row.rol,
+          rol_secundario: row.rol_secundario,
+          cursos_permitidos: row.cursos_asignados,
+          materias_docente: row.materias_asignadas
+        }).eq("id", perfHit.id);
+      }
+    }
+
+    await sbRegistrarAuditoria("GUARDAR_NOMINA_PERSONAL", "", `${ap}, ${nom} (${row.rol})`);
+    return { ok: true };
+  }
+
+  if (accion === "eliminarPersonalNomina") {
+    const { error } = await sb.from("nomina_personal").delete().eq("id", payload.idPersonal);
+    if (error) throw error;
+    return { ok: true };
   }
 
   throw new Error("Acción no implementada en Supabase: " + accion);

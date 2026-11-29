@@ -670,24 +670,21 @@ function puedeEditarNotasMateriaActual(matObj) {
 
 function obtenerPestanasPermitidasActual() {
   if (esRolFamiliaActual()) return ["alumno"];
-  if (esPreceptorEnCursoActual()) return ["asistencia", "parte", "materia", "alumno", "actas", "planilla"];
-
-  const tabs = new Set();
-  if (tieneRolActual("EOE")) {
-    tabs.add("alumno");
-    tabs.add("actas");
-    tabs.add("planilla");
+  const tieneCurso = Boolean(estado.cursoActual && (estado.cursos || []).length > 0);
+  const tabs = new Set(["inicio"]);
+  if (tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "SECRETARIA"])) {
+    tabs.add("personal");
   }
-  if (tieneRolActual("SECRETARIA")) {
-    tabs.add("alumno");
-    tabs.add("planilla");
-    tabs.add("materia");
+  if (tieneCurso) {
+    if (esPreceptorEnCursoActual()) {
+      ["asistencia", "parte", "materia", "alumno", "actas", "planilla"].forEach(t => tabs.add(t));
+    } else {
+      if (tieneRolActual("EOE")) { tabs.add("alumno"); tabs.add("actas"); tabs.add("planilla"); }
+      if (tieneRolActual("SECRETARIA")) { tabs.add("alumno"); tabs.add("planilla"); tabs.add("materia"); }
+      if (tieneRolActual("DOCENTE")) { tabs.add("materia"); }
+    }
   }
-  if (tieneRolActual("DOCENTE")) {
-    tabs.add("materia");
-  }
-  if (tabs.size === 0) tabs.add("materia");
-  return ["asistencia", "parte", "materia", "alumno", "actas", "planilla"].filter(t => tabs.has(t));
+  return ["inicio", "asistencia", "parte", "materia", "alumno", "actas", "planilla", "personal"].filter(t => tabs.has(t));
 }
 
 function abrirModalGestionUsuarios() {
@@ -1742,6 +1739,10 @@ function alCambiarGruposTallerEditor() {
 }
 
 function abrirModalConfigHorario() {
+  if (!estado.cursoActual || (estado.cursos || []).length === 0) {
+    mostrarToast("⚠️ No tenés ningún curso seleccionado para configurar horarios.");
+    return;
+  }
   const cursoLimpio = (estado.cursoActual || "Curso").replace(/_/g, " ");
   document.getElementById("lblCursoConfigHorario").textContent = cursoLimpio;
 
@@ -2409,8 +2410,8 @@ function mostrarToast(msg, duracion = 2800) {
   t._timer = setTimeout(() => { t.style.display = "none"; }, duracion);
 }
 
-let vistaActualApp = "asistencia";
-const vistasSucias = { asistencia: true, parte: true, materia: true, alumno: true, actas: true, planilla: true };
+let vistaActualApp = "inicio";
+const vistasSucias = { inicio: true, asistencia: true, parte: true, materia: true, alumno: true, actas: true, planilla: true, personal: true };
 
 function marcarVistasSucias(excluirVista = "") {
   Object.keys(vistasSucias).forEach(k => {
@@ -2419,7 +2420,11 @@ function marcarVistasSucias(excluirVista = "") {
 }
 
 function renderizarVistaSiCorresponde(nombre) {
-  if (nombre === "asistencia") {
+  if (nombre === "inicio") {
+    if (typeof renderVistaHome === "function") renderVistaHome();
+  } else if (nombre === "personal") {
+    if (typeof renderVistaPersonal === "function") renderVistaPersonal();
+  } else if (nombre === "asistencia") {
     if (typeof renderListaAsistencia === "function") renderListaAsistencia();
     if (typeof renderTablaAcumuladoInasistencias === "function") renderTablaAcumuladoInasistencias();
     if (typeof renderHistorialAsistencias === "function") renderHistorialAsistencias();
@@ -2450,7 +2455,7 @@ function mostrarVista(nombre) {
     nombre = permitidas[0] || "materia";
   }
   vistaActualApp = nombre;
-  ["asistencia", "parte", "materia", "alumno", "actas", "planilla"].forEach(v => {
+  ["inicio", "asistencia", "parte", "materia", "alumno", "actas", "planilla", "personal"].forEach(v => {
     const sec = document.getElementById(`vista-${v}`);
     const btn = document.getElementById(`tabBtn-${v}`);
     const permitido = permitidas.includes(v);
@@ -2460,7 +2465,7 @@ function mostrarVista(nombre) {
       btn.classList.toggle("active", v === nombre);
     }
   });
-  if (vistasSucias[nombre] || nombre === "parte" || nombre === "actas") {
+  if (vistasSucias[nombre] || nombre === "parte" || nombre === "actas" || nombre === "inicio" || nombre === "personal") {
     renderizarVistaSiCorresponde(nombre);
   }
 }
@@ -2640,9 +2645,12 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (btnMisAsig) btnMisAsig.style.display = (!esFam) ? "inline-flex" : "none";
 
   const puedeEditarMatricula = esPreceptorEnCursoActual() || tieneRolActual("SECRETARIA");
-  const puedeConfigHor = esPreceptorEnCursoActual();
+  const tieneCursoAct = Boolean(data.cursoActual && (data.cursos || []).length > 0);
+  const puedeConfigHor = esPreceptorEnCursoActual() && tieneCursoAct;
   const btnHor = document.getElementById("btnHeaderHorariosModal");
   if (btnHor) btnHor.style.display = (!esFam && puedeConfigHor) ? "inline-flex" : "none";
+  const btnHorSel = document.getElementById("btnSelectorConfigHorario");
+  if (btnHorSel) btnHorSel.style.display = puedeConfigHor ? "inline-flex" : "none";
 
   document.querySelectorAll("#headerStaffControlsBar button").forEach(b => {
     if (b.id === "btnHeaderNuevoCurso") {

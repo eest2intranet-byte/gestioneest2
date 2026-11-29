@@ -83,9 +83,15 @@
           <label>DNI (sin puntos)</label>
           <input type="text" id="onbPerDni" inputmode="numeric" placeholder="Ej: 35123456">
         </div>
-        <div class="form-group" style="margin-bottom:8px;">
-          <label>Apellido y Nombre</label>
-          <input type="text" id="onbPerNombre" placeholder="Ej: GÓMEZ, LAURA">
+        <div class="form-grid" style="margin-bottom:8px;">
+          <div class="form-group">
+            <label>Apellido (solo principal)</label>
+            <input type="text" id="onbPerApellido" placeholder="Ej: VENANCIO">
+          </div>
+          <div class="form-group">
+            <label>Primer Nombre</label>
+            <input type="text" id="onbPerNombre" placeholder="Ej: MARCELO">
+          </div>
         </div>
         <div class="form-grid" style="margin-bottom:12px;">
           <div class="form-group">
@@ -182,17 +188,31 @@
     </div>
   </header>
 
-  <nav class="nav-tabs" id="mainNavTabs">
-    <button class="nav-tab active" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
-    <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte Imprimible</button>
-    <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')">📚 Por Materia</button>
-    <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')">👤 Por Alumno</button>
+  <nav class="nav-tabs nav-tabs-flex" id="mainNavTabs">
+    <button class="nav-tab active" id="tabBtn-inicio" onclick="mostrarVista('inicio')">🏠 Inicio</button>
+    <button class="nav-tab" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
+    <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte</button>
+    <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')">📚 Materias</button>
+    <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')">👤 Alumno</button>
     <button class="nav-tab" id="tabBtn-actas" onclick="mostrarVista('actas')">📄 Actas</button>
     <button class="nav-tab" id="tabBtn-planilla" onclick="mostrarVista('planilla')">📊 Planilla</button>
+    <button class="nav-tab" id="tabBtn-personal" onclick="mostrarVista('personal')" style="display:none;">👔 Personal</button>
   </nav>
 
   <main class="container">
-    <section id="vista-asistencia">
+    <section id="vista-inicio">
+      <div id="contenedorVistaHome"></div>
+    </section>
+    <section id="vista-personal" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>👔 Personal de la Escuela (Nómina y Asignaciones)</span>
+          <button type="button" class="btn-outline" onclick="renderVistaPersonal()">🔄 Actualizar</button>
+        </div>
+        <div id="contenedorVistaPersonal"></div>
+      </div>
+    </section>
+    <section id="vista-asistencia" class="hidden">
       <div class="panel">
         <div class="panel-title">
           <span>Asistencia Diaria <button type="button" class="info-norm-btn" onclick="mostrarInfoNormativa('asistencia_computo')" title="Ver regla DGCyE de cómputo de asistencia">ℹ️</button></span>
@@ -626,7 +646,7 @@
           <button type="button" id="btnAbrirFormCrearCurso" class="btn-main btn-w4b" style="padding:10px 14px; font-size:13px;" onclick="mostrarFormularioNuevoCurso(true)">
             + Nuevo curso
           </button>
-          <button type="button" class="btn-outline" onclick="abrirModalConfigHorarioDesdeSelector()">
+          <button type="button" id="btnSelectorConfigHorario" class="btn-outline" onclick="abrirModalConfigHorarioDesdeSelector()">
             Configurar horarios del curso
           </button>
         </div>
@@ -1041,5 +1061,6 @@
   <script src="academico.js"></script>
   <script src="parte.js"></script>
   <script src="ayuda.js"></script>
+  <script src="personal_home.js"></script>
 </body>
 </html>
