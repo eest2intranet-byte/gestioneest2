@@ -506,13 +506,9 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
     .order("nombre", { ascending: true });
 
   const todosCursos = todosCursosRows || [];
-  let cursosVisiblesRows = todosCursos;
-
-  if (!esFam && !tieneTotal) {
-    const permitidosSet = new Set((perfil.cursos_permitidos || []).map(c => c.toLowerCase()));
-    (perfil.materias_docente || []).forEach(m => { if (m?.curso) permitidosSet.add(String(m.curso).toLowerCase()); });
-    cursosVisiblesRows = todosCursos.filter(c => permitidosSet.has(c.nombre.toLowerCase()));
-  }
+  // Todo el personal puede consultar todos los cursos de la escuela (editando solo en sus cursos/materias asignadas).
+  // Las familias solo ven los cursos de sus hijos vinculados (filtrado por RLS).
+  const cursosVisiblesRows = todosCursos;
 
   const cursosNombres = cursosVisiblesRows.map(c => c.nombre);
   const cursosTotalesNombres = todosCursos.map(c => c.nombre);
@@ -1379,36 +1375,47 @@ async function manejarAccionSupabase(payload) {
       detalle.push("Rol removido: " + q);
     }
 
-    if (payload.codigoSegundoRol) {
-      if (rol2) throw new Error("Ya tenés 2 roles asignados.");
-      const { data: codRow } = await sb.from("codigos_acceso").select("rol").eq("codigo", String(payload.codigoSegundoRol).toUpperCase().trim()).maybeSingle();
-      if (!codRow) throw new Error("Código de sector inválido.");
-      if (codRow.rol === rol1) throw new Error("Ya tenés asignado ese rol.");
-      rol2 = codRow.rol;
-      detalle.push("2° rol: " + rol2);
+    // Pre-detectar cursos/materias desde horarios para roles actuales (y si suma 2do cargo, luego re-detectamos)
+    const rolesPrev = rol2 ? [rol1, rol2] : [rol1];
+    const detPrev = await sbAutoDetectarCoincidencias(p.nombre, ["PRECEPTOR", "DOCENTE"]);
+    const tieneTotPrev = rolesPrev.some(r => SB_ROLES_ACCESO_TOTAL.includes(r));
+
+    let cursosGuardar = tieneTotPrev ? ["TODOS"] : (rolesPrev.includes("PRECEPTOR") ? detPrev.cursosPreceptor : []);
+    let matsGuardar = p.materias_docente || [];
+
+    if (Array.isArray(payload.materiasDocente)) {
+      const permSet = new Set(detPrev.materiasDocente.map(d => d.curso.toLowerCase() + "::" + sbClaveMat(d.materia)));
+      matsGuardar = payload.materiasDocente.filter(m => permSet.has(String(m.curso).toLowerCase() + "::" + sbClaveMat(m.materia)));
+    } else if (payload.sincronizarDesdeHorarios || payload.codigoSegundoRol) {
+      matsGuardar = detPrev.materiasDocente.map(d => ({ curso: d.curso, materia: d.materia }));
     }
 
-    const rolesAct = rol2 ? [rol1, rol2] : [rol1];
-    const det = await sbAutoDetectarCoincidencias(p.nombre, rolesAct);
-    const tieneTot = rolesAct.some(r => SB_ROLES_ACCESO_TOTAL.includes(r));
+    const { data: resRpc, error: errRpc } = await sb.rpc("actualizar_mis_asignaciones_seguro", {
+      p_rol: rol1,
+      p_rol_secundario: rol2,
+      p_cursos_permitidos: cursosGuardar,
+      p_materias_docente: matsGuardar,
+      p_codigo_segundo_rol: String(payload.codigoSegundoRol || "").trim()
+    });
+    if (errRpc) throw errRpc;
 
-    const upd = { rol: rol1, rol_secundario: rol2 };
-    if (tieneTot) upd.cursos_permitidos = ["TODOS"];
-    else if (rolesAct.includes("PRECEPTOR")) upd.cursos_permitidos = det.cursosPreceptor;
-    else upd.cursos_permitidos = [];
-
-    if (rolesAct.includes("DOCENTE")) {
-      if (Array.isArray(payload.materiasDocente)) {
-        const permSet = new Set(det.materiasDocente.map(d => d.curso.toLowerCase() + "::" + sbClaveMat(d.materia)));
-        upd.materias_docente = payload.materiasDocente.filter(m => permSet.has(String(m.curso).toLowerCase() + "::" + sbClaveMat(m.materia)));
-      } else if (payload.sincronizarDesdeHorarios || payload.codigoSegundoRol) {
-        upd.materias_docente = det.materiasDocente.map(d => ({ curso: d.curso, materia: d.materia }));
+    if (resRpc) {
+      const rolesNuevos = [resRpc.rol, resRpc.rol_secundario].filter(Boolean);
+      const tieneTotNuevo = rolesNuevos.some(r => SB_ROLES_ACCESO_TOTAL.includes(r));
+      const cursosFinal = tieneTotNuevo ? ["TODOS"] : (rolesNuevos.includes("PRECEPTOR") ? detPrev.cursosPreceptor : []);
+      const matsFinal = rolesNuevos.includes("DOCENTE") ? matsGuardar : [];
+      if (payload.codigoSegundoRol) {
+        await sb.rpc("actualizar_mis_asignaciones_seguro", {
+          p_rol: resRpc.rol,
+          p_rol_secundario: resRpc.rol_secundario || "",
+          p_cursos_permitidos: cursosFinal,
+          p_materias_docente: matsFinal,
+          p_codigo_segundo_rol: ""
+        });
       }
-    } else {
-      upd.materias_docente = [];
+      detalle.push(`Cursos PR: ${cursosFinal.length}, Materias Doc: ${matsFinal.length}`);
     }
 
-    await sb.from("perfiles_usuarios").update(upd).eq("id", p.id);
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual), detalle: detalle.join(" | ") || "Sincronizado" };
   }
 
@@ -1573,6 +1580,50 @@ async function manejarAccionSupabase(payload) {
     const { error } = await sb.from("nomina_personal").delete().eq("id", payload.idPersonal);
     if (error) throw error;
     return { ok: true };
+  }
+
+  if (accion === "buscarEstudiantesGlobal") {
+    const q = sbNorm(payload.query || "");
+    const qDni = sbLimpiarDni(payload.query || "");
+    const { data: cursosCiclo } = await sb.from("cursos").select("id, nombre, modalidad, anio").eq("ciclo", sbContexto.cicloActual);
+    const cursosMap = {};
+    const cursoIds = (cursosCiclo || []).map(c => { cursosMap[c.id] = c; return c.id; });
+    if (cursoIds.length === 0) return { ok: true, resultados: [] };
+
+    const { data: estsAll, error: errE } = await sb
+      .from("estudiantes")
+      .select("id, curso_id, orden, nombre, grupo, estado, dni, adulto_responsable, email_familia, telefono_familia")
+      .in("curso_id", cursoIds)
+      .order("nombre", { ascending: true });
+    if (errE) throw errE;
+
+    const filtrados = (estsAll || []).filter(e => {
+      if (!q && !qDni) return true;
+      const nomN = sbNorm(e.nombre);
+      const dniN = sbLimpiarDni(e.dni);
+      const cNom = sbNorm(cursosMap[e.curso_id]?.nombre || "");
+      const adN = sbNorm(e.adulto_responsable);
+      if (qDni && qDni.length >= 3 && dniN.includes(qDni)) return true;
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const bag = `${nomN} ${dniN} ${cNom} ${adN}`;
+      return tokens.every(tk => bag.includes(tk));
+    }).slice(0, 60);
+
+    return {
+      ok: true,
+      resultados: filtrados.map(e => ({
+        id: e.id,
+        orden: e.orden,
+        nombre: e.nombre,
+        dni: e.dni || "",
+        grupo: e.grupo || "",
+        estado: e.estado || "Activo",
+        curso: cursosMap[e.curso_id]?.nombre || "",
+        adultoResponsable: e.adulto_responsable || "",
+        emailFamilia: e.email_familia || "",
+        telefonoFamilia: e.telefono_familia || ""
+      }))
+    };
   }
 
   throw new Error("Acción no implementada en Supabase: " + accion);

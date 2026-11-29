@@ -597,10 +597,12 @@ async function confirmarCambioClaveObligatorio() {
   }
 }
 
-function obtenerRolesActuales() {
+let rolSimuladoAdmin = ""; // "" = Rol real | "DIRECTIVO" | "SECRETARIA" | "JEFE_PR" | "EOE" | "PRECEPTOR" | "DOCENTE" | "FAMILIA"
+
+function obtenerRolesRealesUsuario() {
   if (!estado.usuarioActual) return [];
   if (Array.isArray(estado.usuarioActual.roles) && estado.usuarioActual.roles.length > 0) {
-    return estado.usuarioActual.roles;
+    return estado.usuarioActual.roles.map(r => String(r).toUpperCase());
   }
   const arr = [];
   const r1 = String(estado.usuarioActual.rol || "").toUpperCase();
@@ -608,6 +610,27 @@ function obtenerRolesActuales() {
   if (r1) arr.push(r1);
   if (r2 && r2 !== r1) arr.push(r2);
   return arr;
+}
+
+function esAdminRealActual() {
+  return obtenerRolesRealesUsuario().includes("ADMIN");
+}
+
+function cambiarPerspectivaAdmin(nuevoRol) {
+  if (!esAdminRealActual()) return;
+  rolSimuladoAdmin = String(nuevoRol || "").trim().toUpperCase();
+  if (rolSimuladoAdmin === "ADMIN") rolSimuladoAdmin = "";
+  aplicarDatosRecibidos(estado, true);
+  actualizarSubtituloHeader();
+  mostrarToast(rolSimuladoAdmin ? `🧪 Viendo la app como: ${rolSimuladoAdmin}` : "🛡️ Volviste a tu vista completa de Administrador");
+}
+
+function obtenerRolesActuales() {
+  if (!estado.usuarioActual) return [];
+  if (esAdminRealActual() && rolSimuladoAdmin) {
+    return [rolSimuladoAdmin];
+  }
+  return obtenerRolesRealesUsuario();
 }
 
 function tieneRolActual(rol) {
@@ -625,7 +648,24 @@ function esAdminODirectivoActual() {
 
 function esRolFamiliaActual() {
   if (!estado.usuarioActual) return false;
+  if (esAdminRealActual() && rolSimuladoAdmin) {
+    return rolSimuladoAdmin === "FAMILIA";
+  }
   return String(estado.usuarioActual.rol || "").toUpperCase() === "FAMILIA";
+}
+
+function esCursoAsignadoAlUsuario(nombreCurso) {
+  if (tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR"])) return true;
+  const cur = String(nombreCurso || "").toLowerCase();
+  if (!cur) return false;
+  if (tieneRolActual("PRECEPTOR")) {
+    const perm = (estado.usuarioActual?.cursosPermitidos || []).map(c => String(c).toLowerCase());
+    if (perm.includes("todos") || perm.includes(cur)) return true;
+  }
+  if (tieneRolActual("DOCENTE")) {
+    if ((estado.usuarioActual?.materiasDocente || []).some(m => String(m.curso || "").toLowerCase() === cur)) return true;
+  }
+  return false;
 }
 
 function esPreceptorEnCursoActual() {
@@ -679,9 +719,11 @@ function obtenerPestanasPermitidasActual() {
     if (esPreceptorEnCursoActual()) {
       ["asistencia", "parte", "materia", "alumno", "actas", "planilla"].forEach(t => tabs.add(t));
     } else {
-      if (tieneRolActual("EOE")) { tabs.add("alumno"); tabs.add("actas"); tabs.add("planilla"); }
-      if (tieneRolActual("SECRETARIA")) { tabs.add("alumno"); tabs.add("planilla"); tabs.add("materia"); }
-      if (tieneRolActual("DOCENTE")) { tabs.add("materia"); }
+      // Todo el personal tiene consulta sobre cualquier curso (Alumno + Planilla)
+      tabs.add("alumno");
+      tabs.add("planilla");
+      if (tieneRolActual("EOE")) { tabs.add("actas"); }
+      if (tieneRolActual("SECRETARIA") || tieneRolActual("DOCENTE")) { tabs.add("materia"); }
     }
   }
   return ["inicio", "asistencia", "parte", "materia", "alumno", "actas", "planilla", "personal"].filter(t => tabs.has(t));
@@ -1232,21 +1274,34 @@ function renderTarjetasCursosEnModal() {
   }
 
   const puedeBorrar = esAdminODirectivoActual();
-  const puedeClasificar = !esRolFamiliaActual();
+  const puedeClasificar = esPreceptorEnCursoActual() || esAdminODirectivoActual();
+  const esAccesoTotal = tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR"]);
+  // Ordenar poniendo primero los cursos asignados al usuario
+  filtrados.sort((a, b) => {
+    const pa = esCursoAsignadoAlUsuario(a) ? 0 : 1;
+    const pb = esCursoAsignadoAlUsuario(b) ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    return compararCursosOrdenNatural(a, b);
+  });
+
   let html = "";
   filtrados.forEach(c => {
     const esActual = c === estado.cursoActual;
+    const esPropio = esCursoAsignadoAlUsuario(c);
     const limpio = c.replace(/_/g, " ");
     const meta = obtenerMetaCurso(c);
     const info = MODALIDADES_CURSO_INFO[meta.modalidad] || MODALIDADES_CURSO_INFO.SIN_CLASIFICAR;
     const txtGrupos = (meta.grupoTaller1 || meta.grupoTaller2)
       ? ` • ${[meta.grupoTaller1, meta.grupoTaller2].filter(Boolean).map(g => g.replace("GRUPO ", "Gr.")).join("/")}`
       : "";
+    const tagAcceso = !esAccesoTotal
+      ? (esPropio ? ` <span class="badge badge-ok" style="font-size:9.5px;">⭐ Mi curso</span>` : ` <span class="badge" style="background:#f1f5f9;color:#475569;font-size:9.5px;">👁️ Consulta</span>`)
+      : "";
 
     html += `
       <div class="course-card-item ${esActual ? 'active-course' : ''}">
         <button type="button" class="course-card-btn" onclick="seleccionarCursoDesdeModal('${c}')">
-          <strong>🏫 ${limpio}</strong>
+          <strong>🏫 ${limpio}${tagAcceso}</strong>
           <span class="course-mod-badge ${info.cls}">${info.short}${meta.anio ? ` • ${meta.anio}°` : ""}</span>
           <small style="display:block; margin-top:3px;">${esActual ? 'Curso activo' : 'Tocar para abrir'}${txtGrupos}</small>
         </button>
@@ -2546,10 +2601,18 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
     if (pill) {
       pill.style.display = "inline-flex";
       document.getElementById("lblActiveUserName").textContent = estado.usuarioActual.nombre;
-      document.getElementById("lblActiveUserRole").textContent = obtenerRolesActuales().join(" + ");
+      document.getElementById("lblActiveUserRole").textContent = obtenerRolesActuales().join(" + ") + (rolSimuladoAdmin ? " (SIM)" : "");
     }
     if (estado.usuarioActual.nombre && !esRolFamiliaActual()) {
       document.getElementById("asistPreceptor").value = estado.usuarioActual.nombre;
+    }
+    const barSim = document.getElementById("adminRoleSimulatorBar");
+    if (barSim) {
+      barSim.style.display = esAdminRealActual() ? "flex" : "none";
+      const selSim = document.getElementById("selSimularRolAdmin");
+      if (selSim) selSim.value = rolSimuladoAdmin || "ADMIN";
+      const btnVolver = document.getElementById("btnVolverAdminReal");
+      if (btnVolver) btnVolver.style.display = rolSimuladoAdmin ? "inline-flex" : "none";
     }
   }
 

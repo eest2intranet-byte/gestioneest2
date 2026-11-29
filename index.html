@@ -144,6 +144,21 @@
     </div>
   </div>
 
+  <div id="adminRoleSimulatorBar" class="admin-sim-bar" style="display:none;">
+    <span>🧪 <strong>Modo Prueba (Admin)</strong> — Ver plataforma como:</span>
+    <select id="selSimularRolAdmin" onchange="cambiarPerspectivaAdmin(this.value)">
+      <option value="ADMIN">🛡️ Administrador (Real)</option>
+      <option value="DIRECTIVO">🏛️ Directivo</option>
+      <option value="SECRETARIA">🗂️ Secretaría</option>
+      <option value="JEFE_PR">⭐ Jefatura de Preceptores</option>
+      <option value="EOE">🤝 EOE / Trayectorias</option>
+      <option value="PRECEPTOR">📋 Preceptor/a</option>
+      <option value="DOCENTE">📚 Docente</option>
+      <option value="FAMILIA">👨‍👩‍👧 Familia (Portal)</option>
+    </select>
+    <button type="button" id="btnVolverAdminReal" style="display:none;" onclick="cambiarPerspectivaAdmin('ADMIN')">↩️ Volver a Admin</button>
+  </div>
+
   <header class="app-header">
     <div class="header-top">
       <div class="brand-header-flex">
@@ -165,6 +180,7 @@
         <button class="btn-icon" onclick="abrirModalAyuda()" style="background:#0284c7;" title="Guías de uso por rol y Régimen Académico (DGCyE)">❓ Ayuda</button>
         <button class="btn-icon" onclick="cambiarMiPropiaClavePrompt()" title="Cambiar mi contraseña o PIN">🔑 Clave</button>
         <button class="btn-icon" onclick="instalarPWA()" id="btnInstalarPWA" style="display:none;" title="Instalar App en el Celular">📲 Instalar App</button>
+        <button class="btn-icon staff-only-ctrl" id="btnHeaderBuscarAlu" onclick="abrirModalBuscadorEstudiantes()" style="background:#0f766e;" title="Buscar estudiante en toda la escuela">🔎 Buscar Alumno</button>
         <button class="btn-icon staff-only-ctrl" id="btnHeaderCursosModal" onclick="abrirModalSelectorCurso(false)" title="Seleccionar, Crear o Eliminar Curso">🏫 Cursos</button>
         <button class="btn-icon staff-only-ctrl" id="btnHeaderHorariosModal" onclick="abrirModalConfigHorario()" title="Configurar Horario, Materias y Profes del Parte">🗓️ Horarios Parte</button>
         <button class="btn-icon" onclick="recargarCursoActual()" title="Actualizar datos">🔄</button>
@@ -1050,6 +1066,19 @@
         <button type="button" class="btn-outline" style="color:#1e3a8a; border-color:#93c5fd;" onclick="cerrarInfoNormativa(); abrirModalAyuda('RA');">📖 Ver Guía Completa del RA</button>
         <button type="button" class="btn-main btn-print-blue" style="padding:7px 14px; font-size:12px;" onclick="cerrarInfoNormativa()">Entendido</button>
       </div>
+    </div>
+  </div>
+
+  <div id="modalBuscadorEstudiantes" class="modal-backdrop">
+    <div class="modal-box" style="max-width:860px;">
+      <div class="modal-header">
+        <h2>🔎 Buscador Global de Estudiantes (Toda la Escuela)</h2>
+        <button type="button" class="btn-outline" onclick="cerrarModalBuscadorEstudiantes()">✖ Cerrar</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <input type="text" id="inpBuscadorGlobalAlu" class="course-nav-search" style="width:100%;" placeholder="Escribí Apellido, Nombre, DNI o Curso (ej: 48123456 o Gómez)..." oninput="alEscribirBuscadorGlobalAlu(this.value)">
+      </div>
+      <div id="contenedorResultadosBuscadorAlu" style="max-height:62vh; overflow-y:auto;"></div>
     </div>
   </div>
 

@@ -2842,3 +2842,47 @@ table.app-table th {
     display: none !important;
   }
 }
+
+.admin-sim-bar {
+  background: #fef3c7;
+  border-bottom: 2px solid #f59e0b;
+  color: #78350f;
+  padding: 7px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  position: relative;
+  z-index: 120;
+}
+
+.admin-sim-bar select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1.5px solid #d97706;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-sim-bar button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #b45309;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media print {
+  .admin-sim-bar {
+    display: none !important;
+  }
+}

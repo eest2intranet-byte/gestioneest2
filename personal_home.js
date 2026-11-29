@@ -86,6 +86,11 @@ function renderVistaHome() {
       cls: "home-card-sky", action: "abrirModalSelectorCurso(false)"
     });
 
+    tarjetas.push({
+      icon: "🔎", title: "Buscar Estudiante", desc: "Buscador en toda la escuela por Apellido, Nombre o DNI para consultar su legajo",
+      cls: "home-card-green", action: "abrirModalBuscadorEstudiantes()"
+    });
+
     if (esPRCurso && tieneCurso) {
       tarjetas.push({
         icon: "🗓️", title: "Horarios del Parte", desc: "Editar bloques horarios, profesores del parte y preceptores por turno",
@@ -531,4 +536,113 @@ async function eliminarPersonalNominaUI(id, etiqueta) {
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4000);
   }
+}
+
+
+// ============================================================================
+// 3. BUSCADOR GLOBAL DE ESTUDIANTES (TODA LA ESCUELA — PARA TODO EL PERSONAL)
+// ============================================================================
+
+let timerBusquedaEstudiantes = null;
+
+function abrirModalBuscadorEstudiantes() {
+  if (typeof esRolFamiliaActual === "function" && esRolFamiliaActual()) return;
+  const modal = document.getElementById("modalBuscadorEstudiantes");
+  if (!modal) return;
+  const inp = document.getElementById("inpBuscadorGlobalAlu");
+  if (inp) {
+    inp.value = "";
+    setTimeout(() => inp.focus(), 60);
+  }
+  modal.classList.add("open");
+  ejecutarBusquedaGlobalEstudiantes("");
+}
+
+function cerrarModalBuscadorEstudiantes() {
+  const modal = document.getElementById("modalBuscadorEstudiantes");
+  if (modal) modal.classList.remove("open");
+}
+
+function alEscribirBuscadorGlobalAlu(val) {
+  clearTimeout(timerBusquedaEstudiantes);
+  timerBusquedaEstudiantes = setTimeout(() => {
+    ejecutarBusquedaGlobalEstudiantes(val);
+  }, 220);
+}
+
+async function ejecutarBusquedaGlobalEstudiantes(queryStr) {
+  const cont = document.getElementById("contenedorResultadosBuscadorAlu");
+  if (!cont) return;
+  cont.innerHTML = `<p style="padding:12px; color:#64748b; font-size:12.5px;">⏳ Buscando en todos los cursos...</p>`;
+
+  try {
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "buscarEstudiantesGlobal",
+        query: String(queryStr || "").trim()
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    const lista = json.resultados || [];
+    if (lista.length === 0) {
+      cont.innerHTML = `<p style="padding:14px; color:#64748b; text-align:center;">No se encontraron estudiantes con "${escHtml(queryStr)}".</p>`;
+      return;
+    }
+
+    let html = `<div class="table-wrap"><table class="app-table"><thead><tr>
+      <th>Estudiante</th><th>DNI</th><th>Curso</th><th>Grupo</th><th>Adulto Resp. / Contacto</th><th>Acción</th>
+    </tr></thead><tbody>`;
+
+    lista.forEach(e => {
+      const contacto = [e.adultoResponsable, e.telefonoFamilia ? `📞 ${e.telefonoFamilia}` : "", e.emailFamilia ? `📧 ${e.emailFamilia}` : ""].filter(Boolean).join("<br>") || "<span style='color:#94a3b8;'>Sin cargar</span>";
+      const cursoEsc = escHtml(e.curso).replace(/'/g, "\\'");
+      const nomEsc = escHtml(e.nombre).replace(/'/g, "\\'");
+      html += `
+        <tr>
+          <td class="td-left"><strong>${escHtml(e.nombre)}</strong>${e.estado && e.estado !== "Activo" ? ` <span class="badge badge-danger">${escHtml(e.estado)}</span>` : ""}</td>
+          <td>${escHtml(e.dni || "-")}</td>
+          <td><span class="badge badge-grp">${escHtml(e.curso.replace(/_/g, " "))}</span></td>
+          <td>${escHtml(e.grupo || "-")}</td>
+          <td class="td-left" style="font-size:11px;">${contacto}</td>
+          <td>
+            <button type="button" class="btn-main btn-print-blue" style="padding:5px 10px; font-size:11.5px;" onclick="abrirEstudianteDesdeBuscadorGlobal('${cursoEsc}', '${nomEsc}')">
+              👤 Ver Legajo
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+    html += `</tbody></table></div>`;
+    cont.innerHTML = html;
+  } catch (err) {
+    cont.innerHTML = `<p style="padding:12px; color:#b91c1c;">⚠️ Error: ${escHtml(err.message)}</p>`;
+  }
+}
+
+async function abrirEstudianteDesdeBuscadorGlobal(nombreCurso, nombreAlumno) {
+  cerrarModalBuscadorEstudiantes();
+  mostrarToast(`⏳ Abriendo legajo de ${nombreAlumno}...`);
+  if (nombreCurso && nombreCurso !== estado.cursoActual) {
+    localStorage.setItem("eest2_ultimo_curso", nombreCurso);
+    await cargarDatosDesdeSheet(nombreCurso, false);
+  }
+  const claveBusc = typeof normalizarClaveNombreAlumno === "function"
+    ? normalizarClaveNombreAlumno(nombreAlumno)
+    : String(nombreAlumno || "").trim().toUpperCase();
+
+  const estHit = (estado.estudiantes || []).find(e => {
+    const c = typeof normalizarClaveNombreAlumno === "function" ? normalizarClaveNombreAlumno(e.nombre) : String(e.nombre || "").trim().toUpperCase();
+    return c === claveBusc;
+  });
+
+  if (estHit) {
+    const selAlu = document.getElementById("alumnoSelect");
+    if (selAlu) selAlu.value = estHit.filaHoja;
+  }
+  mostrarVista("alumno");
+  if (typeof renderVistaAlumno === "function") renderVistaAlumno();
 }
