@@ -3642,11 +3642,37 @@ function renderVistaAlumno() {
     `;
   }
 
+  if (esFam) {
+    html += `
+      <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
+        <div class="panel-title" style="margin-bottom:6px;">
+          <span>📞 Datos de Contacto Registrados</span>
+          ${est.datosFamiliaVerificados
+            ? `<span class="badge badge-ok">🔒 Verificados${est.datosFamiliaVerificadosEn ? ' el ' + escHtml(est.datosFamiliaVerificadosEn) : ''}</span>`
+            : `<button type="button" class="btn-outline" style="padding:3px 9px; font-size:11.5px; border-color:#16a34a; color:#15803d;" onclick="abrirModalVerificacionDatosFamilia(estado.estudiantes[0])">✏️ Verificar por única vez</button>`}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
+          <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
+          <div><strong>Domicilio:</strong> ${escHtml(est.domicilio || "Sin cargar")}</div>
+          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
+          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
+          <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
+        </div>
+        <small style="display:block; margin-top:6px; color:#64748b; font-size:11px;">
+          Si necesitás actualizar alguno de estos datos más adelante, solicitalo en Preceptoría o Secretaría.
+        </small>
+      </div>
+    `;
+  }
+
   if (puedeEditarAlumnoCurso) {
     html += `
       <div class="panel" style="background:#f8fafc; border:1px solid #93c5fd; margin-bottom:14px;">
         <div class="panel-title">
           <span>Datos de Familia y Acceso</span>
+          ${est.datosFamiliaVerificados
+            ? `<span class="badge badge-ok">✅ Verificado por la familia${est.datosFamiliaVerificadosEn ? ' (' + escHtml(est.datosFamiliaVerificadosEn) + ')' : ''}</span>`
+            : `<span class="badge" style="background:#f1f5f9; color:#64748b;">⏳ Pendiente de verificación familiar</span>`}
         </div>
         <div class="form-grid">
           <div class="form-group">

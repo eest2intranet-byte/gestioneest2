@@ -995,6 +995,50 @@
   </div>
 
 
+  <div id="modalVerificacionDatosFamilia" class="modal-backdrop" style="z-index:9650;">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <h2>📋 Verificación de Datos de Contacto (Única vez)</h2>
+      </div>
+      <p style="font-size:12.5px; color:#334155; margin-bottom:10px; line-height:1.45;">
+        Antes de ingresar al Portal, revisá los datos cargados por la escuela y <b>actualizá si cambió tu domicilio o teléfono</b>.
+      </p>
+      <div id="verifFamEstInfo" style="background:#f0fdf4; border:1px solid #86efac; color:#166534; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+      <div id="verifFamError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Adulto Responsable (Apellido y Nombre)</label>
+        <input type="text" id="verifFamAdulto" placeholder="Ej: FERREYRA, VALERIA">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Domicilio (Calle, Nro, Localidad, CP)</label>
+        <input type="text" id="verifFamDomicilio" placeholder="Ej: BELGRANO 1420, SAN FERNANDO">
+      </div>
+      <div class="form-grid" style="margin-bottom:8px;">
+        <div class="form-group">
+          <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
+          <input type="tel" id="verifFamTel1" inputmode="tel" placeholder="Ej: 1154829301">
+        </div>
+        <div class="form-group">
+          <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
+          <input type="tel" id="verifFamTel2" inputmode="tel" placeholder="Ej: 1167392048">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Email de contacto</label>
+        <input type="email" id="verifFamEmail" placeholder="familia@email.com">
+      </div>
+
+      <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 10px; font-size:11.5px; font-weight:700; margin-bottom:12px; line-height:1.4;">
+        🔒 <b>Importante:</b> Esta verificación se habilita <b>solo en tu primer ingreso</b>. Una vez confirmada, los datos quedan bloqueados y cualquier modificación futura se solicita en Preceptoría o Secretaría.
+      </div>
+
+      <button type="button" id="btnConfirmarVerifFam" class="btn-main btn-w4b" style="width:100%; padding:10px 14px; font-size:13px;" onclick="confirmarVerificacionDatosFamiliaUI()">
+        ✅ Confirmar que los datos son correctos
+      </button>
+    </div>
+  </div>
+
   <div id="modalCambioClaveObligatorio" class="modal-backdrop" style="z-index:9600;">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-header">

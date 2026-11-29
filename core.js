@@ -2855,7 +2855,12 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (esFam) {
     mostrarVista("alumno");
     if (typeof renderVistaAlumno === "function") renderVistaAlumno();
-    if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
+    const estFamVerif = (estado.estudiantes || [])[0];
+    if (estFamVerif && !estFamVerif.datosFamiliaVerificados && !esAdminRealActual() && typeof abrirModalVerificacionDatosFamilia === "function") {
+      abrirModalVerificacionDatosFamilia(estFamVerif);
+    } else if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") {
+      mostrarGuiaBienvenidaSiCorresponde();
+    }
     return;
   }
 
@@ -3766,5 +3771,88 @@ async function ejecutarCambioNombreVisibleUI(nuevoNombre) {
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4500);
     return false;
+  }
+}
+
+
+let estudianteEnVerificacionFamId = "";
+
+function abrirModalVerificacionDatosFamilia(est) {
+  if (!est || est.datosFamiliaVerificados) return;
+  const modal = document.getElementById("modalVerificacionDatosFamilia");
+  if (!modal) return;
+
+  estudianteEnVerificacionFamId = est._uuid || "";
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  const infoEl = document.getElementById("verifFamEstInfo");
+  if (infoEl) {
+    infoEl.innerHTML = `👤 Estudiante: <b>${escHtml(est.nombre)}</b> &nbsp;|&nbsp; 🏫 Curso: <b>${escHtml(cursoLimpio)}</b> &nbsp;|&nbsp; 🪪 DNI: <b>${escHtml(est.dni || "-")}</b>`;
+  }
+  const errEl = document.getElementById("verifFamError");
+  if (errEl) errEl.style.display = "none";
+
+  const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
+  setV("verifFamAdulto", est.adultoResponsable || estado.usuarioActual?.nombre || "");
+  setV("verifFamDomicilio", est.domicilio || "");
+  setV("verifFamTel1", est.telefonoFamilia || "");
+  setV("verifFamTel2", est.telefonoFamilia2 || "");
+  setV("verifFamEmail", est.emailFamilia || estado.usuarioActual?.emailAbc || "");
+
+  modal.classList.add("open");
+}
+
+async function confirmarVerificacionDatosFamiliaUI() {
+  const errEl = document.getElementById("verifFamError");
+  if (errEl) errEl.style.display = "none";
+
+  const adulto = (document.getElementById("verifFamAdulto")?.value || "").trim().toUpperCase();
+  const domicilio = (document.getElementById("verifFamDomicilio")?.value || "").trim().toUpperCase();
+  const tel1 = (document.getElementById("verifFamTel1")?.value || "").trim();
+  const tel2 = (document.getElementById("verifFamTel2")?.value || "").trim();
+  const email = (document.getElementById("verifFamEmail")?.value || "").trim().toLowerCase();
+
+  if (!adulto) {
+    if (errEl) { errEl.textContent = "Ingresá el Apellido y Nombre del Adulto Responsable."; errEl.style.display = "block"; }
+    return;
+  }
+  if (!tel1 && !tel2) {
+    if (errEl) { errEl.textContent = "Ingresá al menos un número de teléfono de contacto."; errEl.style.display = "block"; }
+    return;
+  }
+
+  const btn = document.getElementById("btnConfirmarVerifFam");
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando y confirmando..."; }
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "confirmarDatosFamiliaPrimeraVez",
+        curso: estado.cursoActual,
+        datosVerificacion: {
+          estudianteId: estudianteEnVerificacionFamId,
+          adultoResponsable: adulto,
+          domicilio: domicilio,
+          telefono1: tel1,
+          telefono2: tel2,
+          emailFamilia: email
+        }
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    const modal = document.getElementById("modalVerificacionDatosFamilia");
+    if (modal) modal.classList.remove("open");
+
+    aplicarDatosRecibidos(json.data, true);
+    mostrarToast("✅ Datos de contacto verificados y guardados", 4000);
+    if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") {
+      mostrarGuiaBienvenidaSiCorresponde();
+    }
+  } catch (err) {
+    if (errEl) { errEl.textContent = err.message || "Error al confirmar datos."; errEl.style.display = "block"; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✅ Confirmar que los datos son correctos"; }
   }
 }

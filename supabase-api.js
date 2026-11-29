@@ -713,6 +713,8 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
       emailFamilia: e.email_familia || "",
       telefonoFamilia: e.telefono_familia || "",
       telefonoFamilia2: e.telefono_familia_2 || "",
+      datosFamiliaVerificados: Boolean(e.datos_familia_verificados),
+      datosFamiliaVerificadosEn: e.datos_familia_verificados_en ? new Date(e.datos_familia_verificados_en).toLocaleDateString("es-AR") : "",
       notas: notas,
       inasistencias: { meses: mesesObj, total: Math.round(suma * 100) / 100 }
     };
@@ -1267,6 +1269,20 @@ async function manejarAccionSupabase(payload) {
     const mat = sbContexto.materias.find(m => m.columnaInicio === Number(payload.columnaInicio));
     if (mat) await sb.from("materias").delete().eq("id", mat.id);
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "confirmarDatosFamiliaPrimeraVez") {
+    const dv = payload.datosVerificacion || {};
+    const { data: resV, error: errV } = await sb.rpc("confirmar_datos_familia_primera_vez", {
+      p_estudiante_id: dv.estudianteId,
+      p_adulto_responsable: dv.adultoResponsable || "",
+      p_domicilio: dv.domicilio || "",
+      p_telefono_1: dv.telefono1 || "",
+      p_telefono_2: dv.telefono2 || "",
+      p_email_familia: dv.emailFamilia || ""
+    });
+    if (errV) throw errV;
+    return { ok: true, resultado: resV, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
   }
 
   if (accion === "guardarDatosFamiliaEstudiante") {
