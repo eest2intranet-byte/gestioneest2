@@ -4,7 +4,7 @@ on:
   schedule:
     # Se ejecuta automáticamente cada 4 días a las 10:00 UTC (07:00 hora Argentina)
     - cron: '0 10 */4 * *'
-  # Permite ejecutarlo manualmente desde la pestaña Actions de GitHub para probarlo ahora
+  # Permite ejecutarlo manualmente desde la pestaña Actions de GitHub
   workflow_dispatch:
 
 jobs:
@@ -14,8 +14,15 @@ jobs:
       - name: Consultar base de datos para evitar pausa por inactividad (7 días)
         run: |
           echo "Enviando ping a Supabase..."
-          curl -fsS "https://mhfmvswpaxgewmuukjdk.supabase.co/rest/v1/ciclos_lectivos?select=ciclo&limit=1" \
-            -H "apikey: sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf" \
-            -H "Authorization: Bearer sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf"
+          STATUS=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" \
+            "https://mhfmvswpaxgewmuukjdk.supabase.co/rest/v1/ciclos_lectivos?select=ciclo&limit=1" \
+            -H "apikey: sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf")
+          echo "HTTP Status: $STATUS"
+          cat /tmp/resp.txt
           echo ""
-          echo "Ping exitoso: Supabase sigue activo."
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+            echo "✅ Ping exitoso: Supabase sigue activo."
+          else
+            echo "❌ Error al consultar Supabase (HTTP $STATUS)."
+            exit 1
+          fi
