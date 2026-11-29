@@ -1061,6 +1061,12 @@ async function alternarEstadoTachado(filaHoja) {
 }
 
 async function editarDatosEstudiante(filaHoja) {
+  const puedeEd = (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
+                  (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"));
+  if (!puedeEd) {
+    mostrarToast("⚠️ Solo el preceptor/a a cargo del curso o Secretaría puede editar este estudiante.", 4000);
+    return;
+  }
   const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
   if (!est) return;
 
@@ -2816,6 +2822,12 @@ function imprimirComunicadosCursoCompleto() {
 }
 
 async function guardarDatosFamiliaUI(filaHoja) {
+  const puedeEd = (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
+                  (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"));
+  if (!puedeEd) {
+    mostrarToast("⚠️ Solo el preceptor/a a cargo del curso o Secretaría puede modificar datos del legajo.", 4000);
+    return;
+  }
   const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
   if (!est) return;
 
@@ -3460,6 +3472,14 @@ function renderVistaAlumno() {
   }
 
   const esFam = (typeof esRolFamiliaActual === "function" && esRolFamiliaActual());
+  const puedeEditarAlumnoCurso = !esFam && (
+    (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
+    (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"))
+  );
+  const puedeLabrarActa = !esFam && (
+    typeof tieneAlgunRolActual === "function" &&
+    tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR", "PRECEPTOR", "EOE"])
+  );
   const tachado = esEstudianteTachado(est);
   const totFaltas = (est.inasistencias && est.inasistencias.total) || 0;
   const amb = configInformeAlumno.ambito;
@@ -3515,13 +3535,14 @@ function renderVistaAlumno() {
             <strong>Grupo:</strong> ${est.grupo} &nbsp;|&nbsp;
             <strong>Faltas Acumuladas:</strong> <b style="color:#b91c1c;">${totFaltas}</b>
           </div>
+          ${(!esFam && !puedeEditarAlumnoCurso) ? `<div style="margin-top:5px;"><span class="badge badge-warn">👁️ Modo consulta — Podés ver datos y labrar actas, pero solo el preceptor/a a cargo o Secretaría puede modificar el legajo.</span></div>` : ''}
         </div>
         ${!esFam ? `
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-outline" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INASISTENCIAS')">📄 Labrar Acta (10/20/28)</button>
-          <button type="button" class="btn-outline" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA')">📄 Acta Incomparecencia</button>
-          <button type="button" class="btn-outline" onclick="editarDatosEstudiante(${est.filaHoja})">✏️ Editar Orden / Nombre</button>
-          ${tachado ? `<button type="button" class="btn-success-outline" onclick="alternarEstadoTachado(${est.filaHoja})">✅ Activar</button>` : `<button type="button" class="btn-danger-outline" onclick="alternarEstadoTachado(${est.filaHoja})">🚫 Tachar</button>`}
+          ${puedeLabrarActa ? `<button type="button" class="btn-outline" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INASISTENCIAS')">📄 Labrar Acta (10/20/28)</button>
+          <button type="button" class="btn-outline" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA')">📄 Acta Incomparecencia</button>` : ''}
+          ${puedeEditarAlumnoCurso ? `<button type="button" class="btn-outline" onclick="editarDatosEstudiante(${est.filaHoja})">✏️ Editar Orden / Nombre</button>
+          ${tachado ? `<button type="button" class="btn-success-outline" onclick="alternarEstadoTachado(${est.filaHoja})">✅ Activar</button>` : `<button type="button" class="btn-danger-outline" onclick="alternarEstadoTachado(${est.filaHoja})">🚫 Tachar</button>`}` : ''}
         </div>` : ''}
       </div>
     </div>
@@ -3538,9 +3559,25 @@ function renderVistaAlumno() {
   }
 
   html += construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria);
-  html += construirSeccionPendientesAlumnoHTML(est, esFam);
+  html += construirSeccionPendientesAlumnoHTML(est, !puedeEditarAlumnoCurso);
 
-  if (!esFam) {
+  if (!esFam && !puedeEditarAlumnoCurso) {
+    html += `
+      <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
+        <div class="panel-title" style="margin-bottom:6px;">
+          <span>📞 Datos de Familia (Solo lectura)</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
+          <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
+          <div><strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")}</div>
+          <div><strong>Teléfono:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
+          <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (puedeEditarAlumnoCurso) {
     html += `
       <div class="panel" style="background:#f8fafc; border:1px solid #93c5fd; margin-bottom:14px;">
         <div class="panel-title">
@@ -3689,8 +3726,8 @@ function renderVistaAlumno() {
             <small style="color:#64748b;">Emitido por: ${n.emitidoPor}</small>
             <div style="display:flex; gap:6px;">
               ${!leido ? `<button type="button" class="btn-success-outline" onclick="confirmarLecturaNotificacionUI('${n.id}')">✅ Confirmar Recepción</button>` : ''}
-              ${!esFam && n.fechaCitacion ? `<button type="button" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA', '${n.fechaCitacion}', '${n.horaCitacion || ''}')">📄 Acta Incomparecencia</button>` : ''}
-              ${!esFam ? `<button type="button" class="btn-danger-outline" style="padding:4px 8px; font-size:11px;" onclick="eliminarNotificacionUI('${n.id}')">🗑️</button>` : ''}
+              ${puedeLabrarActa && n.fechaCitacion ? `<button type="button" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA', '${n.fechaCitacion}', '${n.horaCitacion || ''}')">📄 Acta Incomparecencia</button>` : ''}
+              ${puedeEditarAlumnoCurso ? `<button type="button" class="btn-danger-outline" style="padding:4px 8px; font-size:11px;" onclick="eliminarNotificacionUI('${n.id}')">🗑️</button>` : ''}
             </div>
           </div>
         </div>
@@ -3699,7 +3736,7 @@ function renderVistaAlumno() {
   }
   html += `</div>`;
 
-  html += construirBannerMigracionDicFebHTML();
+  if (puedeEditarAlumnoCurso) html += construirBannerMigracionDicFebHTML();
   const materiasOrdenadas = obtenerMateriasOrdenadasVisualmente();
   let mostroBannerTeoria = false;
   let mostroBannerTaller = false;
@@ -3727,7 +3764,7 @@ function renderVistaAlumno() {
         <strong style="font-size:13px; color:#1e3a8a;">${mat.nombre} ${esResumenTaller ? ' 🔧 (Promedio)' : ''}</strong>
         <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
           ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Debe intensificar (${evIntCard.detalle})</span>` : ""}
-          <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${!esFam ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
+          <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
         </div>
       </div>
       <div class="grade-inputs-grid">`;
@@ -4336,10 +4373,17 @@ function renderTablaCompleta() {
   const cont = document.getElementById("contenedorTablaCompleta");
   if (!cont) return;
   const mostrarTachados = document.getElementById("chkMostrarTachadosPlanilla")?.checked;
+  const puedeEditarCurso = !(typeof esRolFamiliaActual === "function" && esRolFamiliaActual()) && (
+    (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
+    (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"))
+  );
+  document.querySelectorAll("#vista-planilla .panel-title button").forEach(b => {
+    b.style.display = puedeEditarCurso ? "" : "none";
+  });
   const mats = obtenerMateriasOrdenadasVisualmente();
 
-  let html = construirBannerMigracionDicFebHTML() + `<table class="app-table"><thead><tr>
-    <th rowspan="2">Ord</th><th rowspan="2">Estudiante</th><th rowspan="2">Grp</th><th rowspan="2">Acción</th>`;
+  let html = (puedeEditarCurso ? construirBannerMigracionDicFebHTML() : "") + `<table class="app-table"><thead><tr>
+    <th rowspan="2">Ord</th><th rowspan="2">Estudiante</th><th rowspan="2">Grp</th>${puedeEditarCurso ? '<th rowspan="2">Acción</th>' : ''}`;
   mats.forEach(m => {
     const esTal = esMateriaDeTaller(m);
     const bgHeader = esTal ? "background:#e8f0fe; color:#0d47a1;" : "background:#f1f5f9; color:#1e293b;";
@@ -4354,15 +4398,15 @@ function renderTablaCompleta() {
     if (tachado && !mostrarTachados) return;
 
     html += `<tr class="${tachado ? 'fila-tachada' : ''}">
-      <td style="cursor:pointer; font-weight:800; color:#1e3a8a; text-decoration:underline;" title="Tocá para cambiar el N° de Orden" onclick="editarDatosEstudiante(${est.filaHoja})">${est.orden}</td>
+      <td ${puedeEditarCurso ? `style="cursor:pointer; font-weight:800; color:#1e3a8a; text-decoration:underline;" title="Tocá para cambiar el N° de Orden" onclick="editarDatosEstudiante(${est.filaHoja})"` : `style="font-weight:800;"`}>${est.orden}</td>
       <td class="td-left"><div>${est.nombre}</div>${(typeof formatearBadgeMovimientoEstudiante === "function" && formatearBadgeMovimientoEstudiante(est)) ? `<div style="margin-top:2px;">${formatearBadgeMovimientoEstudiante(est)}</div>` : ""}</td>
       <td>${est.grupo}</td>
-      <td>
+      ${puedeEditarCurso ? `<td>
         <div style="display:flex; gap:3px; justify-content:center;">
           <button type="button" class="btn-outline" style="padding:2px 5px; font-size:10px;" title="Editar Orden / Nombre / Grupo" onclick="editarDatosEstudiante(${est.filaHoja})">✏️</button>
           <button type="button" class="${tachado ? 'btn-success-outline' : 'btn-danger-outline'}" style="padding:2px 5px; font-size:10px;" onclick="alternarEstadoTachado(${est.filaHoja})">${tachado ? '✅' : '🚫'}</button>
         </div>
-      </td>`;
+      </td>` : ''}`;
 
     mats.forEach(m => {
       const nm = (est.notas && est.notas[m.indice]) || {};

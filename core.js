@@ -722,7 +722,7 @@ function obtenerPestanasPermitidasActual() {
       // Todo el personal tiene consulta sobre cualquier curso (Alumno + Planilla)
       tabs.add("alumno");
       tabs.add("planilla");
-      if (tieneRolActual("EOE")) { tabs.add("actas"); }
+      if (tieneAlgunRolActual(["EOE", "PRECEPTOR"])) { tabs.add("actas"); }
       if (tieneRolActual("SECRETARIA")) { tabs.add("registro"); tabs.add("materia"); }
       if (tieneRolActual("DOCENTE")) { tabs.add("materia"); }
     }
