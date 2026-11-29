@@ -595,12 +595,21 @@
       </div>
 
       <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; margin-top:14px;">
-        <h3 style="font-size:13.5px; color:#15803d; margin-bottom:6px;">📥 Importar Respaldo Institucional (JSON)</h3>
-        <p style="font-size:11.5px; color:#166534; margin-bottom:8px;">
-          Seleccioná un archivo de respaldo <code>.json</code> para restaurar o migrar cursos, estudiantes, calificaciones, horarios y asistencias en la base de datos.
+        <h3 style="font-size:13.5px; color:#15803d; margin-bottom:6px;">💾 Respaldo Completo de la Base de Datos (Solo Admin / Dirección)</h3>
+        <p style="font-size:11.5px; color:#166534; margin-bottom:10px; line-height:1.4;">
+          Descargá una copia completa en formato <code>.json</code> con todos los ciclos, cursos, estudiantes, datos personales, calificaciones, horarios, asistencias, actas, comunicados, pendientes y nómina de personal. Guardala en Drive o en un pendrive.
         </p>
-        <input type="file" id="inpImportBackupJSON" accept=".json,application/json" onchange="importarBackupJSONDesdeArchivo(this)" style="font-size:12px;">
-        <div id="lblEstadoImportBackup" style="font-size:12px; font-weight:800; color:#15803d; margin-top:6px;"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          <button type="button" id="btnExportarBackupCompleto" class="btn-main btn-w4b" style="padding:8px 14px; font-size:12.5px;" onclick="exportarBackupCompletoSupabase()">
+            📤 Descargar Backup Completo (.json)
+          </button>
+          <span id="lblEstadoExportBackup" style="font-size:12px; font-weight:800; color:#15803d;"></span>
+        </div>
+        <div style="border-top:1px dashed #86efac; padding-top:9px;">
+          <strong style="font-size:12px; color:#166534; display:block; margin-bottom:5px;">📥 Restaurar / Importar desde archivo .json:</strong>
+          <input type="file" id="inpImportBackupJSON" accept=".json,application/json" onchange="importarBackupJSONDesdeArchivo(this)" style="font-size:12px;">
+          <div id="lblEstadoImportBackup" style="font-size:12px; font-weight:800; color:#15803d; margin-top:6px;"></div>
+        </div>
       </div>
     </div>
   </div>

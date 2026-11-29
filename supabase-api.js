@@ -1739,7 +1739,256 @@ async function manejarAccionSupabase(payload) {
 }
 
 // ============================================================================
-// IMPORTADOR DE BACKUP JSON DESDE GOOGLE SHEETS (1 CLIC)
+
+// ============================================================================
+// EXPORTADOR DE BACKUP COMPLETO (.JSON) — SOLO ADMIN / DIRECTIVO
+// ============================================================================
+
+async function exportarBackupCompletoSupabase() {
+  const roles = sbRolesDePerfil(sbContexto.perfil);
+  if (!roles.includes("ADMIN") && !roles.includes("DIRECTIVO")) {
+    return mostrarToast("⚠️ Solo Administrador o Directivo puede descargar el backup completo.", 4000);
+  }
+
+  const btn = document.getElementById("btnExportarBackupCompleto");
+  const statusEl = document.getElementById("lblEstadoExportBackup");
+  const setSt = (msg) => { if (statusEl) statusEl.textContent = msg; };
+
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Generando respaldo..."; }
+    setSt("⏳ Leyendo tablas de la base de datos...");
+
+    const [
+      rCiclos, rCods, rCursos, rMats, rEsts, rCals,
+      rAM, rHors, rPartes, rNotifs, rActas, rPends, rNomina
+    ] = await Promise.all([
+      sb.from("ciclos_lectivos").select("*").order("ciclo", { ascending: true }),
+      sb.from("codigos_acceso").select("*").order("rol", { ascending: true }),
+      sb.from("cursos").select("*").order("ciclo", { ascending: true }).order("nombre", { ascending: true }),
+      sb.from("materias").select("*").order("indice", { ascending: true }),
+      sb.from("estudiantes").select("*").order("orden", { ascending: true }),
+      sb.from("calificaciones").select("*"),
+      sb.from("asistencias_mensual").select("*"),
+      sb.from("horarios_parte").select("*").order("orden_bloque", { ascending: true }),
+      sb.from("asistencias_partes").select("*").order("created_at", { ascending: true }),
+      sb.from("notificaciones").select("*").order("created_at", { ascending: true }),
+      sb.from("actas").select("*").order("created_at", { ascending: true }),
+      sb.from("materias_pendientes").select("*").order("created_at", { ascending: true }),
+      sb.from("nomina_personal").select("*").order("apellido", { ascending: true })
+    ]);
+
+    const ciclosLectivos = (rCiclos.data || []).map(c => ({
+      ciclo: c.ciclo, etiqueta: c.etiqueta, estado: c.estado
+    }));
+
+    const codigosAcceso = (rCods.data || []).map(x => ({
+      rol: x.rol, codigo: x.codigo, descripcion: x.descripcion || ""
+    }));
+
+    // Indexar por curso_id y estudiante_id
+    const matsPorCurso = {};
+    const matIdAIdx = {};
+    (rMats.data || []).forEach(m => {
+      matIdAIdx[m.id] = m.indice;
+      if (!matsPorCurso[m.curso_id]) matsPorCurso[m.curso_id] = [];
+      matsPorCurso[m.curso_id].push(m);
+    });
+
+    const calsPorEst = {};
+    (rCals.data || []).forEach(c => {
+      const idxM = matIdAIdx[c.materia_id];
+      if (idxM === undefined) return;
+      if (!calsPorEst[c.estudiante_id]) calsPorEst[c.estudiante_id] = {};
+      calsPorEst[c.estudiante_id][idxM] = {
+        val1: c.val1 || "", cal1: c.cal1 || "", val2: c.val2 || "", cal2: c.cal2 || "",
+        int1: c.int1 || "", intDic: c.int_dic || "", intFeb: c.int_feb || "", final: c.final || ""
+      };
+    });
+
+    const amPorEst = {};
+    (rAM.data || []).forEach(am => { amPorEst[am.estudiante_id] = am; });
+
+    const estsPorCurso = {};
+    (rEsts.data || []).forEach(e => {
+      if (!estsPorCurso[e.curso_id]) estsPorCurso[e.curso_id] = [];
+      estsPorCurso[e.curso_id].push(e);
+    });
+
+    const horsPorCurso = {};
+    (rHors.data || []).forEach(h => {
+      if (!horsPorCurso[h.curso_id]) horsPorCurso[h.curso_id] = [];
+      horsPorCurso[h.curso_id].push(h);
+    });
+
+    const partesPorCurso = {};
+    (rPartes.data || []).forEach(p => {
+      if (!partesPorCurso[p.curso_id]) partesPorCurso[p.curso_id] = [];
+      partesPorCurso[p.curso_id].push(p);
+    });
+
+    const notifsPorCurso = {};
+    (rNotifs.data || []).forEach(n => {
+      if (!notifsPorCurso[n.curso_id]) notifsPorCurso[n.curso_id] = [];
+      notifsPorCurso[n.curso_id].push(n);
+    });
+
+    const actasPorCurso = {};
+    (rActas.data || []).forEach(a => {
+      if (!actasPorCurso[a.curso_id]) actasPorCurso[a.curso_id] = [];
+      actasPorCurso[a.curso_id].push(a);
+    });
+
+    const cursosPorCiclo = {};
+    let totalCursos = 0, totalEsts = 0;
+
+    (rCursos.data || []).forEach(c => {
+      totalCursos++;
+      const cicloKey = String(c.ciclo || "2026");
+      if (!cursosPorCiclo[cicloKey]) cursosPorCiclo[cicloKey] = [];
+
+      const estsCurso = (estsPorCurso[c.id] || []).map(e => {
+        totalEsts++;
+        const am = amPorEst[e.id] || {};
+        const mesesObj = {};
+        SB_MESES.forEach((mNom, mIdx) => {
+          mesesObj[mNom] = Number(am[SB_MESES_COLS[mIdx]] || 0);
+        });
+        return {
+          orden: e.orden,
+          nombre: e.nombre,
+          grupo: e.grupo || "SIN ASIGNAR",
+          estado: e.estado || "Activo",
+          tipoMovimiento: e.tipo_movimiento || "ACTIVO",
+          motivoMovimiento: e.motivo_movimiento || "",
+          fechaMovimiento: e.fecha_movimiento || "",
+          cursoDestino: e.curso_destino || "",
+          fechaIngreso: e.fecha_ingreso || "",
+          fechaNacimiento: e.fecha_nacimiento || "",
+          nacionalidad: e.nacionalidad || "",
+          numeroLegajo: e.numero_legajo || "",
+          tipoDocumento: e.tipo_documento || "DNI",
+          domicilio: e.domicilio || "",
+          dni: e.dni || "",
+          adultoResponsable: e.adulto_responsable || "",
+          emailFamilia: e.email_familia || "",
+          telefonoFamilia: e.telefono_familia || "",
+          notas: calsPorEst[e.id] || {},
+          inasistencias: { meses: mesesObj }
+        };
+      });
+
+      cursosPorCiclo[cicloKey].push({
+        nombre: c.nombre,
+        esCicloBasico: Boolean(c.es_ciclo_basico),
+        meta: {
+          ciclo: c.ciclo_nivel || "SIN_CLASIFICAR",
+          anio: c.anio || 0,
+          modalidad: c.modalidad || "SIN_CLASIFICAR",
+          grupoTaller1: c.grupo_taller_1 || "",
+          grupoTaller2: c.grupo_taller_2 || ""
+        },
+        materias: (matsPorCurso[c.id] || []).map(m => ({
+          indice: m.indice,
+          nombre: m.nombre,
+          esSubTallerCB: Boolean(m.es_sub_taller_cb),
+          esResumenTallerCB: Boolean(m.es_resumen_taller_cb)
+        })),
+        estudiantes: estsCurso,
+        horarioParte: {
+          preceptores: {
+            tm: c.preceptor_tm || "___________",
+            tt: c.preceptor_tt || "___________",
+            tv: c.preceptor_tv || "___________"
+          },
+          bloques: (horsPorCurso[c.id] || []).map(b => ({
+            dia: b.dia, horario: b.horario, turno: b.turno, grupo: b.grupo,
+            materia: b.materia, profesor: b.profesor, modalidad: b.modalidad || "TEORIA",
+            esTaller: Boolean(b.es_taller)
+          }))
+        },
+        historialAsistencias: (partesPorCurso[c.id] || []).map(p => ({
+          fecha: p.fecha, mes: p.mes, turnoGrupo: p.turno_grupo,
+          preceptor: p.preceptor || "", matricula: p.matricula || 0,
+          presentes: p.presentes || 0, ausentes: p.ausentes || 0, tardes: p.tardes || 0,
+          valorAusencia: Number(p.valor_ausencia || 0.5), estadoDia: p.estado_dia || "NORMAL",
+          motivoDia: p.motivo_dia || "", materiasSinProfesor: p.materias_sin_profesor || [],
+          nominaAusentes: p.nomina_ausentes || "Sin ausentes", nominaTardes: p.nomina_tardes || "Sin tardes",
+          observaciones: p.observaciones || ""
+        })),
+        notificaciones: (notifsPorCurso[c.id] || []).map(n => ({
+          ordenAlumno: n.orden_alumno || "", nombreAlumno: n.nombre_alumno || "",
+          dniAlumno: n.dni_alumno || "", tipo: n.tipo || "COMUNICADO",
+          asunto: n.asunto || "", mensaje: n.mensaje || "",
+          fechaCitacion: n.fecha_citacion || "", horaCitacion: n.hora_citacion || "",
+          emailDestino: n.email_destino || "", estadoLectura: n.estado_lectura || "PENDIENTE",
+          fechaLectura: n.fecha_lectura || null, leidoPor: n.leido_por || "",
+          emitidoPor: n.emitido_por || ""
+        })),
+        actas: (actasPorCurso[c.id] || []).map(a => ({
+          fecha: a.fecha || "", hora: a.hora || "", ordenAlumno: a.orden_alumno || "",
+          nombreAlumno: a.nombre_alumno || "", dniAlumno: a.dni_alumno || "",
+          tipoActa: a.tipo_acta || "", escalon: a.escalon || "",
+          reservada: Boolean(a.reservada), totalFaltas: a.total_faltas || "0",
+          adultoResponsable: a.adulto_responsable || "", autoridades: a.autoridades || "",
+          cuerpoTexto: a.cuerpo_texto || "", labradaPor: a.labrada_por || ""
+        }))
+      });
+    });
+
+    const materiasPendientes = (rPends.data || []).map(p => ({
+      dniAlumno: p.dni_alumno || "", nombreAlumno: p.nombre_alumno || "",
+      cursoActual: p.curso_actual || "", anioOrigen: p.anio_origen || "",
+      materia: p.materia || "", area: p.area || "TEORIA",
+      condicion: p.condicion || "COMISION_EVALUADORA", estado: p.estado || "PENDIENTE",
+      notaAcreditacion: p.nota_acreditacion || "", instanciaFecha: p.instancia_fecha || "",
+      observaciones: p.observaciones || "", cargadoPor: p.cargado_por || ""
+    }));
+
+    const nominaPersonal = (rNomina.data || []).map(np => ({
+      apellido: np.apellido || "", nombre: np.nombre || "", dni: np.dni || "",
+      email_abc: np.email_abc || "", rol: np.rol || "DOCENTE",
+      rol_secundario: np.rol_secundario || "", cursos_asignados: np.cursos_asignados || [],
+      materias_asignadas: np.materias_asignadas || [], activo: np.activo !== false
+    }));
+
+    const backupObj = {
+      version: "eest2-supabase-backup-v2",
+      institucion: "E.E.S.T. N° 2 San Fernando",
+      exportadoEn: new Date().toISOString(),
+      exportadoPor: sbContexto.perfil?.email || "",
+      ciclosLectivos,
+      codigosAcceso,
+      cursosPorCiclo,
+      materiasPendientes,
+      nominaPersonal
+    };
+
+    const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: "application/json;charset=utf-8" });
+    const hoy = new Date();
+    const fechaSlug = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+    const filename = `backup_eest2_${fechaSlug}.json`;
+
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+
+    await sbRegistrarAuditoria("EXPORTAR_BACKUP_COMPLETO", "", `${totalCursos} cursos, ${totalEsts} estudiantes`);
+    setSt(`✅ Backup descargado: ${filename} (${totalCursos} cursos, ${totalEsts} estudiantes).`);
+    mostrarToast(`✅ Respaldo ${filename} descargado`, 4500);
+  } catch (err) {
+    setSt("⚠️ Error al exportar: " + err.message);
+    mostrarToast("⚠️ Error al exportar: " + err.message, 5000);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📤 Descargar Backup Completo (.json)"; }
+  }
+}
+
+// ============================================================================
+// IMPORTADOR DE BACKUP JSON COMPLETO (1 CLIC)
 // ============================================================================
 
 async function importarBackupJSONDesdeArchivo(inputFile) {
@@ -1826,6 +2075,16 @@ async function importarBackupJSONDesdeArchivo(inputFile) {
             nombre: e.nombre,
             grupo: e.grupo || "SIN ASIGNAR",
             estado: e.estado || "Activo",
+            tipo_movimiento: e.tipoMovimiento || "ACTIVO",
+            motivo_movimiento: e.motivoMovimiento || "",
+            fecha_movimiento: e.fechaMovimiento || "",
+            curso_destino: e.cursoDestino || "",
+            fecha_ingreso: e.fechaIngreso || "",
+            fecha_nacimiento: e.fechaNacimiento || "",
+            nacionalidad: e.nacionalidad || "",
+            numero_legajo: e.numeroLegajo || "",
+            tipo_documento: e.tipoDocumento || "DNI",
+            domicilio: e.domicilio || "",
             dni: sbLimpiarDni(e.dni || ""),
             adulto_responsable: e.adultoResponsable || "",
             email_familia: e.emailFamilia || "",
@@ -1897,6 +2156,48 @@ async function importarBackupJSONDesdeArchivo(inputFile) {
           });
           await sb.from("asistencias_partes").insert(Array.from(partesMap.values()));
         }
+
+        // Notificaciones del curso (si vienen en el backup v2)
+        if ((cData.notificaciones || []).length > 0) {
+          await sb.from("notificaciones").delete().eq("curso_id", cursoRow.id);
+          await sb.from("notificaciones").insert(cData.notificaciones.map(n => ({
+            curso_id: cursoRow.id,
+            orden_alumno: String(n.ordenAlumno || ""),
+            nombre_alumno: n.nombreAlumno || "",
+            dni_alumno: sbLimpiarDni(n.dniAlumno || ""),
+            tipo: n.tipo || "COMUNICADO",
+            asunto: n.asunto || "",
+            mensaje: n.mensaje || "",
+            fecha_citacion: n.fechaCitacion || "",
+            hora_citacion: n.horaCitacion || "",
+            email_destino: n.emailDestino || "",
+            estado_lectura: n.estadoLectura || "PENDIENTE",
+            fecha_lectura: n.fechaLectura || null,
+            leido_por: n.leidoPor || "",
+            emitido_por: n.emitidoPor || ""
+          })));
+        }
+
+        // Actas del curso (si vienen en el backup v2)
+        if ((cData.actas || []).length > 0) {
+          await sb.from("actas").delete().eq("curso_id", cursoRow.id);
+          await sb.from("actas").insert(cData.actas.map(a => ({
+            curso_id: cursoRow.id,
+            fecha: a.fecha || "",
+            hora: a.hora || "",
+            orden_alumno: String(a.ordenAlumno || ""),
+            nombre_alumno: a.nombreAlumno || "",
+            dni_alumno: sbLimpiarDni(a.dniAlumno || ""),
+            tipo_acta: a.tipoActa || "",
+            escalon: a.escalon || "",
+            reservada: Boolean(a.reservada),
+            total_faltas: String(a.totalFaltas || "0"),
+            adulto_responsable: a.adultoResponsable || "",
+            autoridades: a.autoridades || "",
+            cuerpo_texto: a.cuerpoTexto || "",
+            labrada_por: a.labradaPor || ""
+          })));
+        }
       }
     }
 
@@ -1912,7 +2213,25 @@ async function importarBackupJSONDesdeArchivo(inputFile) {
       })));
     }
 
-    setSt(`✅ Importación exitosa: ${totalCursos} curso(s) y ${totalEsts} estudiante(s) migrados a Supabase.`);
+    // 5. Nómina de personal (si viene en el backup v2)
+    if ((backup.nominaPersonal || []).length > 0) {
+      setSt("⏳ Importando nómina de personal...");
+      for (const np of backup.nominaPersonal) {
+        await sb.from("nomina_personal").upsert({
+          apellido: np.apellido || "",
+          nombre: np.nombre || "",
+          dni: sbLimpiarDni(np.dni || ""),
+          email_abc: String(np.email_abc || "").toLowerCase(),
+          rol: np.rol || "DOCENTE",
+          rol_secundario: np.rol_secundario || "",
+          cursos_asignados: np.cursos_asignados || [],
+          materias_asignadas: np.materias_asignadas || [],
+          activo: np.activo !== false
+        }, { onConflict: "email_abc" });
+      }
+    }
+
+    setSt(`✅ Importación exitosa: ${totalCursos} curso(s) y ${totalEsts} estudiante(s) restaurados en la base de datos.`);
     mostrarToast("✅ Backup importado a Supabase", 4500);
     await cargarDatosDesdeSheet("", false);
   } catch (err) {
