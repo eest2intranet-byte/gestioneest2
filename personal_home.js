@@ -243,15 +243,15 @@ function dibujarInterfazPersonal() {
       <div class="form-grid">
         <div class="form-group">
           <label>Apellido (Principal)</label>
-          <input type="text" id="perFormApellido" placeholder="Ej: VENANCIO">
+          <input type="text" id="perFormApellido" placeholder="Ej: NAVARRO">
         </div>
         <div class="form-group">
           <label>Primer Nombre</label>
-          <input type="text" id="perFormNombre" placeholder="Ej: MARCELO">
+          <input type="text" id="perFormNombre" placeholder="Ej: ESTEBAN">
         </div>
         <div class="form-group">
           <label>DNI (sin puntos — Opcional)</label>
-          <input type="text" id="perFormDni" inputmode="numeric" placeholder="Ej: 37338890">
+          <input type="text" id="perFormDni" inputmode="numeric" placeholder="Ej: 33920415">
         </div>
         <div class="form-group">
           <label>Correo @abc.gob.ar (Recomendado)</label>

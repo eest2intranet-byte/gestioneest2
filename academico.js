@@ -2741,7 +2741,7 @@ function enviarInformeAlumnoWhatsApp() {
   const filaSel = parseInt(document.getElementById("alumnoSelect")?.value || "0", 10);
   const est = (estado.estudiantes || []).find(e => e.filaHoja === filaSel);
   if (!est) return;
-  const tel = configInformeAlumno.telefonoPadre || est.telefonoFamilia || "";
+  const tel = configInformeAlumno.telefonoPadre || est.telefonoFamilia || est.telefonoFamilia2 || "";
   abrirWhatsAppBusinessDirecto(construirMensajeWhatsAppAlumno(est), tel);
 }
 
@@ -2887,6 +2887,7 @@ async function guardarDatosFamiliaUI(filaHoja) {
   const adulto = document.getElementById("famInputAdulto")?.value.trim() || "";
   const email = document.getElementById("famInputEmail")?.value.trim() || "";
   const tel = document.getElementById("famInputTel")?.value.trim() || "";
+  const tel2 = document.getElementById("famInputTel2")?.value.trim() || "";
   const resetClave = document.getElementById("famChkResetClave")?.checked || false;
 
   try {
@@ -2904,6 +2905,7 @@ async function guardarDatosFamiliaUI(filaHoja) {
           adultoResponsable: adulto,
           emailFamilia: email,
           telefonoFamilia: tel,
+          telefonoFamilia2: tel2,
           resetearClave: resetClave
         }
       })
@@ -3622,7 +3624,8 @@ function renderVistaAlumno() {
         <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
           <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
           <div><strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")}</div>
-          <div><strong>Teléfono:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
+          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
+          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
           <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
         </div>
       </div>
@@ -3637,20 +3640,24 @@ function renderVistaAlumno() {
         </div>
         <div class="form-grid">
           <div class="form-group">
-            <label>DNI del Estudiante (Usuario y Clave Familiar)</label>
-            <input type="text" id="famInputDni" placeholder="Solo números, ej: 48123456" value="${est.dni || ''}">
+            <label>DNI del Estudiante</label>
+            <input type="text" id="famInputDni" placeholder="Solo números, ej: 47839104" value="${est.dni || ''}">
           </div>
           <div class="form-group">
             <label>Adulto Responsable (Apellido y Nombre)</label>
-            <input type="text" id="famInputAdulto" placeholder="Ej: GÓMEZ MARÍA" value="${est.adultoResponsable || ''}">
+            <input type="text" id="famInputAdulto" placeholder="Ej: FERREYRA, VALERIA" value="${est.adultoResponsable || ''}">
           </div>
           <div class="form-group">
-            <label>Email de la Familia (Recibe avisos de @abc.gob.ar)</label>
+            <label>Email de la Familia</label>
             <input type="email" id="famInputEmail" placeholder="familia@email.com" value="${est.emailFamilia || ''}">
           </div>
           <div class="form-group">
-            <label>Teléfono / WhatsApp Familiar</label>
-            <input type="tel" id="famInputTel" placeholder="Ej: 1123456789" value="${est.telefonoFamilia || ''}">
+            <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
+            <input type="tel" id="famInputTel" placeholder="Ej: 1154829301" value="${est.telefonoFamilia || ''}">
+          </div>
+          <div class="form-group">
+            <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
+            <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${est.telefonoFamilia2 || ''}">
           </div>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
@@ -3724,7 +3731,10 @@ function renderVistaAlumno() {
           <button type="button" class="scope-pill ${amb === 'TEORIA' ? 'active-TEORIA' : ''}" onclick="cambiarAmbitoInformeAlumno('TEORIA')">📘 Solo Teoría</button>
         </div>
         <div class="form-grid">
-          <div class="form-group"><label>WhatsApp Familiar</label><input type="tel" id="infTelefonoPadre" placeholder="Ej: 1123456789" value="${configInformeAlumno.telefonoPadre || est.telefonoFamilia || ""}" oninput="actualizarConfigInformeDesdeInputs()"></div>
+          <div class="form-group">
+            <label>WhatsApp Familiar ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia)}'; actualizarConfigInformeDesdeInputs();">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia2)}'; actualizarConfigInformeDesdeInputs();">Tel 2</a>)</span>` : ""}</label>
+            <input type="tel" id="infTelefonoPadre" placeholder="Ej: 1154829301" value="${configInformeAlumno.telefonoPadre || est.telefonoFamilia || est.telefonoFamilia2 || ""}" oninput="actualizarConfigInformeDesdeInputs()">
+          </div>
           <div class="form-group">
             <label>📲 App de WhatsApp</label>
             <select id="infTipoAppWA" onchange="cambiarPreferenciaAppWA(this.value)">

@@ -615,15 +615,17 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
       <table class="app-table reg-dp-table reg-dp-table-print">
         <thead>
           <tr>
-            <th style="width:4%;">N°</th>
-            <th style="width:20%;">Apellido y Nombres</th>
-            <th style="width:5%; background:#eff6ff; color:#1e3a8a;">Edad</th>
-            <th style="width:9%;">Fecha Nac.</th>
-            <th style="width:10%;">Nacionalidad</th>
-            <th style="width:8%;">N° Legajo</th>
-            <th style="width:11%;">Tipo y N° Doc.</th>
-            <th style="width:22%;">Domicilio (Calle, Nro, Localidad, CP)</th>
-            <th style="width:11%;">Teléfono</th>
+            <th style="width:3%;">N°</th>
+            <th style="width:16%;">Apellido y Nombres</th>
+            <th style="width:4%; background:#eff6ff; color:#1e3a8a;">Edad</th>
+            <th style="width:7.5%;">Fecha Nac.</th>
+            <th style="width:7.5%;">Nacionalidad</th>
+            <th style="width:6%;">Legajo</th>
+            <th style="width:9%;">Documento</th>
+            <th style="width:16%;">Domicilio</th>
+            <th style="width:13%;">Adulto Responsable</th>
+            <th style="width:9%;">Tel. Madre / Tutor 1</th>
+            <th style="width:9%;">Tel. Padre / Tutor 2</th>
           </tr>
         </thead>
         <tbody>
@@ -638,11 +640,13 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
               <th style="min-width:190px;">Apellido y Nombres</th>
               <th style="width:58px; background:#eff6ff; color:#1e3a8a;" title="Calculada automáticamente según la fecha de nacimiento (no editable)">Edad<br><small style="font-weight:700; font-size:9px;">(Auto)</small></th>
               <th style="min-width:132px;">Fecha de<br>Nacimiento</th>
-              <th style="min-width:118px;">Nacionalidad</th>
-              <th style="min-width:95px;">N° de<br>Legajo</th>
-              <th style="min-width:168px;">Tipo y N° de<br>Documento</th>
-              <th style="min-width:225px;">Domicilio (Calle, Nro, Localidad, CP)</th>
-              <th style="min-width:145px;">Teléfono</th>
+              <th style="min-width:115px;">Nacionalidad</th>
+              <th style="min-width:90px;">N° de<br>Legajo</th>
+              <th style="min-width:162px;">Tipo y N° de<br>Documento</th>
+              <th style="min-width:210px;">Domicilio (Calle, Nro, Localidad, CP)</th>
+              <th style="min-width:175px;">Adulto Responsable</th>
+              <th style="min-width:132px;">Tel. Madre /<br>Tutor 1</th>
+              <th style="min-width:132px;">Tel. Padre /<br>Tutor 2</th>
             </tr>
           </thead>
           <tbody>
@@ -650,7 +654,7 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
   }
 
   if (ests.length === 0) {
-    html += `<tr><td colspan="9" style="padding:14px; color:#64748b;">No hay estudiantes cargados en este curso.</td></tr>`;
+    html += `<tr><td colspan="11" style="padding:14px; color:#64748b;">No hay estudiantes cargados en este curso.</td></tr>`;
   } else {
     ests.forEach(e => {
       const tachado = esEstudianteTachado(e);
@@ -674,7 +678,9 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
             <td><strong>${escHtml(e.numeroLegajo || "-")}</strong></td>
             <td>${escHtml(docTxt)}</td>
             <td class="td-left">${escHtml(e.domicilio || "-")}</td>
+            <td class="td-left">${escHtml(e.adultoResponsable || "-")}</td>
             <td>${escHtml(e.telefonoFamilia || "-")}</td>
+            <td>${escHtml(e.telefonoFamilia2 || "-")}</td>
           </tr>
         `;
       } else {
@@ -707,7 +713,13 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
               <input type="text" class="dp-inp" placeholder="Calle, Nro, Localidad..." value="${escHtml(e.domicilio || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'domicilio', this.value, this)">
             </td>
             <td>
-              <input type="text" class="dp-inp" placeholder="Ej: 1123456789 (M)" value="${escHtml(e.telefonoFamilia || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia', this.value, this)">
+              <input type="text" class="dp-inp" placeholder="Apellido y Nombre" value="${escHtml(e.adultoResponsable || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'adultoResponsable', this.value, this)">
+            </td>
+            <td>
+              <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1154829301" value="${escHtml(e.telefonoFamilia || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia', this.value, this)">
+            </td>
+            <td>
+              <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1167392048" value="${escHtml(e.telefonoFamilia2 || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia2', this.value, this)">
             </td>
           </tr>
         `;
@@ -727,7 +739,7 @@ async function guardarCampoDatoPersonal(filaHoja, campo, valorRaw, inputEl) {
   if (campo === "dni") {
     valor = valor.replace(/\D+/g, "");
     if (inputEl) inputEl.value = valor;
-  } else if (["nacionalidad", "numeroLegajo", "domicilio", "tipoDocumento"].includes(campo)) {
+  } else if (["nacionalidad", "numeroLegajo", "domicilio", "tipoDocumento", "adultoResponsable"].includes(campo)) {
     valor = valor.toUpperCase();
     if (inputEl && inputEl.tagName === "INPUT") inputEl.value = valor;
   }
@@ -791,7 +803,7 @@ function renderVistaRegistroMensual() {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <span style="font-size:12px; font-weight:800; color:#1e3a8a;">
-            ✏️ Guardado automático al modificar cada celda — La <b>Edad</b> se calcula sola y el <b>DNI/Teléfono</b> se sincronizan con el Legajo.
+            ✏️ Guardado automático al modificar cada celda — La <b>Edad</b> se calcula sola y <b>Adulto Responsable, DNI y Teléfonos</b> se sincronizan con el Legajo.
           </span>
           <label style="font-size:12px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
             <input type="checkbox" ${mostrarBajasEnDatosPersonales ? "checked" : ""} onchange="toggleMostrarBajasDatosPersonales(this.checked)">

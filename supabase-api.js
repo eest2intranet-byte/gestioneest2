@@ -103,7 +103,7 @@ function sbExtraerIdentidad(nombreCompleto) {
   const apCore = apToks.length ? apToks[apToks.length - 1] : "";
   const apFull = apToks.join(" ");
   const nomIniciales = nomToks.filter(t => t.length >= 1).map(t => t.charAt(0));
-  // Si viene sin coma en formato Google "NOMBRE1 [NOMBRE2] APELLIDO" (ej. MARCELO MARIANO VENANCIO),
+  // Si viene sin coma en formato Google "NOMBRE1 [NOMBRE2] APELLIDO" (ej. ESTEBAN DARIO NAVARRO),
   // también probar el último token como apellido y el primero como nombre principal.
   let sinComaAlt = null;
   if (!raw.includes(",") && nomToks.length >= 1) {
@@ -231,6 +231,10 @@ async function sbVerificarSesionInicial() {
       sbContexto.perfil = perfil;
       sesionAuth.usuario = perfil.email;
       sesionAuth.token = session.access_token;
+
+      if (perfil.rol === "FAMILIA") {
+        try { await sb.rpc("sincronizar_datos_familia_login"); } catch (e) {}
+      }
 
       // Cerrar todas las pantallas de login/onboarding y entrar a la interfaz
       const onbP = document.getElementById("loginStepOnboardPersonal");
@@ -708,6 +712,7 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
       adultoResponsable: e.adulto_responsable || "",
       emailFamilia: e.email_familia || "",
       telefonoFamilia: e.telefono_familia || "",
+      telefonoFamilia2: e.telefono_familia_2 || "",
       notas: notas,
       inasistencias: { meses: mesesObj, total: Math.round(suma * 100) / 100 }
     };
@@ -1272,7 +1277,8 @@ async function manejarAccionSupabase(payload) {
         dni: sbLimpiarDni(df.dni),
         adulto_responsable: String(df.adultoResponsable || "").toUpperCase(),
         email_familia: String(df.emailFamilia || "").toLowerCase(),
-        telefono_familia: String(df.telefonoFamilia || "")
+        telefono_familia: String(df.telefonoFamilia || "").trim(),
+        telefono_familia_2: String(df.telefonoFamilia2 || "").trim()
       }).eq("id", estRow.id);
     }
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
@@ -1728,7 +1734,8 @@ async function manejarAccionSupabase(payload) {
             dni: estRow.dni || "",
             adulto_responsable: estRow.adulto_responsable || "",
             email_familia: estRow.email_familia || "",
-            telefono_familia: estRow.telefono_familia || ""
+            telefono_familia: estRow.telefono_familia || "",
+            telefono_familia_2: estRow.telefono_familia_2 || ""
           });
         }
       }
@@ -1751,7 +1758,9 @@ async function manejarAccionSupabase(payload) {
     if (dp.tipoDocumento !== undefined) upd.tipo_documento = String(dp.tipoDocumento || "DNI").trim().toUpperCase();
     if (dp.dni !== undefined) upd.dni = sbLimpiarDni(dp.dni);
     if (dp.domicilio !== undefined) upd.domicilio = String(dp.domicilio || "").trim().toUpperCase();
+    if (dp.adultoResponsable !== undefined) upd.adulto_responsable = String(dp.adultoResponsable || "").trim().toUpperCase();
     if (dp.telefonoFamilia !== undefined) upd.telefono_familia = String(dp.telefonoFamilia || "").trim();
+    if (dp.telefonoFamilia2 !== undefined) upd.telefono_familia_2 = String(dp.telefonoFamilia2 || "").trim();
 
     const { error: errUpd } = await sb.from("estudiantes").update(upd).eq("id", estId);
     if (errUpd) throw errUpd;
@@ -1897,6 +1906,7 @@ async function exportarBackupCompletoSupabase() {
           adultoResponsable: e.adulto_responsable || "",
           emailFamilia: e.email_familia || "",
           telefonoFamilia: e.telefono_familia || "",
+          telefonoFamilia2: e.telefono_familia_2 || "",
           notas: calsPorEst[e.id] || {},
           inasistencias: { meses: mesesObj }
         };
@@ -2113,7 +2123,8 @@ async function importarBackupJSONDesdeArchivo(inputFile) {
             dni: sbLimpiarDni(e.dni || ""),
             adulto_responsable: e.adultoResponsable || "",
             email_familia: e.emailFamilia || "",
-            telefono_familia: e.telefonoFamilia || ""
+            telefono_familia: e.telefonoFamilia || "",
+            telefono_familia_2: e.telefonoFamilia2 || ""
           }))).select();
 
           const calsBatch = [];

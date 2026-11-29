@@ -209,7 +209,7 @@ window.addEventListener("DOMContentLoaded", () => {
   cargarLogosEscudoEEST2();
   if (typeof inicializarFechaHoy === "function") inicializarFechaHoy();
 
-  const precGuardado = localStorage.getItem("eest2_preceptor") || "Venancio Marcelo";
+  const precGuardado = localStorage.getItem("eest2_preceptor") || "";
   const inpPrec = document.getElementById("asistPreceptor");
   if (inpPrec) inpPrec.value = precGuardado;
 
@@ -282,7 +282,7 @@ function seleccionarModoLogin(modo) {
     if (lblUser) lblUser.textContent = "DNI del Estudiante (sin puntos)";
     if (lblPass) lblPass.textContent = "Contraseña o PIN";
     if (inpUser) {
-      inpUser.placeholder = "Ej: 48123456";
+      inpUser.placeholder = "Ej: 47839104";
       inpUser.setAttribute("inputmode", "numeric");
     }
     if (inpPass) inpPass.placeholder = "DNI del estudiante o tu clave";
@@ -1952,7 +1952,7 @@ function abrirModalConfigHorario() {
   document.getElementById("lblCursoConfigHorario").textContent = cursoLimpio;
 
   const hp = estado.horarioParte || {};
-  const prec = hp.preceptores || { tm: "___________", tt: "VENANCIO MARCELO", tv: "___________" };
+  const prec = hp.preceptores || { tm: "___________", tt: "___________", tv: "___________" };
 
   document.getElementById("cfgPrecTM").value = prec.tm || "___________";
   document.getElementById("cfgPrecTT").value = prec.tt || "___________";
@@ -3718,7 +3718,7 @@ async function editarMiNombreVisiblePrompt() {
   if (!estado.usuarioActual) return;
   const actual = estado.usuarioActual.nombre || "";
   const nuevo = prompt(
-    "Editá cómo querés que figure tu nombre en la plataforma y en los partes (ej: Venancio M., solo apellido o solo nombre):",
+    "Editá cómo querés que figure tu nombre en la plataforma y en los partes (ej: Navarro E., solo apellido o solo nombre):",
     actual
   );
   if (nuevo === null) return;

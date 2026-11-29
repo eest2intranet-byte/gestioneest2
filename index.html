@@ -81,16 +81,16 @@
         <div id="onbPerError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
         <div class="form-group" style="margin-bottom:8px;">
           <label>DNI (sin puntos)</label>
-          <input type="text" id="onbPerDni" inputmode="numeric" placeholder="Ej: 35123456">
+          <input type="text" id="onbPerDni" inputmode="numeric" placeholder="Ej: 31458290">
         </div>
         <div class="form-grid" style="margin-bottom:8px;">
           <div class="form-group">
             <label>Apellido (solo principal)</label>
-            <input type="text" id="onbPerApellido" placeholder="Ej: VENANCIO">
+            <input type="text" id="onbPerApellido" placeholder="Ej: NAVARRO">
           </div>
           <div class="form-group">
             <label>Primer Nombre</label>
-            <input type="text" id="onbPerNombre" placeholder="Ej: MARCELO">
+            <input type="text" id="onbPerNombre" placeholder="Ej: ESTEBAN">
           </div>
         </div>
         <div class="form-grid" style="margin-bottom:12px;">
@@ -122,20 +122,20 @@
         <div class="form-grid" style="margin-bottom:8px;">
           <div class="form-group">
             <label>DNI del Estudiante (sin puntos)</label>
-            <input type="text" id="onbFamDni" inputmode="numeric" placeholder="Ej: 48123456">
+            <input type="text" id="onbFamDni" inputmode="numeric" placeholder="Ej: 47839104">
           </div>
           <div class="form-group">
             <label>Apellido del Estudiante</label>
-            <input type="text" id="onbFamApellido" placeholder="Ej: PÉREZ">
+            <input type="text" id="onbFamApellido" placeholder="Ej: ROLDÁN">
           </div>
         </div>
         <div class="form-group" style="margin-bottom:8px;">
           <label>Tu Nombre y Apellido (Adulto Responsable)</label>
-          <input type="text" id="onbFamAdulto" placeholder="Ej: PÉREZ, MARÍA">
+          <input type="text" id="onbFamAdulto" placeholder="Ej: ROLDÁN, CAMILA">
         </div>
         <div class="form-group" style="margin-bottom:12px;">
           <label>Teléfono / WhatsApp (Opcional)</label>
-          <input type="tel" id="onbFamTel" placeholder="Ej: 1123456789">
+          <input type="tel" id="onbFamTel" placeholder="Ej: 1154829301">
         </div>
         <button type="button" id="btnConfirmarOnbFam" class="btn-main btn-w4b" style="width:100%;" onclick="confirmarOnboardingFamiliaGoogle()">
           ✅ Vincular e Ingresar al Portal
@@ -318,7 +318,7 @@
 
           <div class="form-group">
             <label>Preceptor/a a cargo</label>
-            <input type="text" id="asistPreceptor" placeholder="Ej: Venancio Marcelo" oninput="guardarPreceptorLocal()">
+            <input type="text" id="asistPreceptor" placeholder="Ej: Quiroga Martín" oninput="guardarPreceptorLocal()">
           </div>
 
           <div class="form-group">
@@ -532,7 +532,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label>Usuario o DNI (sin espacios)</label>
-            <input type="text" id="usrFormLogin" placeholder="Ej: silvana o DNI">
+            <input type="text" id="usrFormLogin" placeholder="Ej: usuario o DNI">
           </div>
           <div class="form-group">
             <label>Clave / PIN</label>
@@ -540,7 +540,7 @@
           </div>
           <div class="form-group">
             <label>Apellido y Nombre</label>
-            <input type="text" id="usrFormNombre" placeholder="Ej: LAREU SILVANA">
+            <input type="text" id="usrFormNombre" placeholder="Ej: IBÁÑEZ SOLEDAD">
           </div>
           <div class="form-group">
             <label>Rol Principal</label>
@@ -710,11 +710,11 @@
             </div>
             <div class="form-group">
               <label>Preceptor/a Turno Mañana (TM)</label>
-              <input type="text" id="ncPrecTM" placeholder="Ej: Lareu Silvana">
+              <input type="text" id="ncPrecTM" placeholder="Ej: Ibáñez Soledad">
             </div>
             <div class="form-group">
               <label>Preceptor/a Turno Tarde (TT)</label>
-              <input type="text" id="ncPrecTT" placeholder="Ej: Venancio Marcelo">
+              <input type="text" id="ncPrecTT" placeholder="Ej: Quiroga Martín">
             </div>
             <div class="form-group">
               <label>Preceptor/a Turno Vespertino (TV)</label>
@@ -762,7 +762,7 @@
 
           <div class="form-group" style="margin-top:10px;">
             <label>Lista Inicial de Estudiantes (Opcional — 1 por renglón, solo Apellido y Nombre; los grupos se asignan después)</label>
-            <textarea id="ncListaEstudiantes" rows="5" placeholder="BALDAN, AMELIA&#10;BALMACEDA, BENJAMIN"></textarea>
+            <textarea id="ncListaEstudiantes" rows="5" placeholder="CARRIZO, TOMÁS&#10;DOMÍNGUEZ, PAULA"></textarea>
           </div>
 
           <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap;">
@@ -883,7 +883,7 @@
       </div>
       <div class="form-group">
         <label>Lista de Estudiantes (1 por renglón — todo se guarda en MAYÚSCULAS)</label>
-        <textarea id="loteTextoEstudiantes" rows="8" placeholder="ÁLVAREZ, LUCAS&#10;BENÍTEZ, SOFÍA&#10;GÓMEZ, MATEO"></textarea>
+        <textarea id="loteTextoEstudiantes" rows="8" placeholder="CORONEL, DIEGO&#10;MÉNDEZ, LUCÍA&#10;SOSA, VALENTÍN"></textarea>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button type="button" class="btn-outline" onclick="cerrarModalCargaMasivaAlumnos()">Cancelar</button>
@@ -1030,10 +1030,10 @@
       <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
         <strong style="font-size:12.5px; color:#0f172a; display:block; margin-bottom:5px;">✏️ Nombre visible en la plataforma y en los partes</strong>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input type="text" id="misAsigNombreVisible" placeholder="Ej: Venancio M. / VENANCIO / Marcelo" maxlength="60" style="flex:1; min-width:200px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">
+          <input type="text" id="misAsigNombreVisible" placeholder="Ej: Navarro E. / NAVARRO / Esteban" maxlength="60" style="flex:1; min-width:200px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">
           <button type="button" class="btn-outline" style="border-color:#1e3a8a; color:#1e3a8a;" onclick="guardarSoloNombreVisibleDesdeModal()">💾 Cambiar Nombre</button>
         </div>
-        <small style="display:block; color:#64748b; font-size:11px; margin-top:4px;">Podés escribirlo como prefieras (ej: <b>Venancio M.</b>, solo apellido o solo nombre). No cambia tu correo @abc.gob.ar.</small>
+        <small style="display:block; color:#64748b; font-size:11px; margin-top:4px;">Podés escribirlo como prefieras (ej: <b>Navarro E.</b>, solo apellido o solo nombre). No cambia tu correo @abc.gob.ar.</small>
       </div>
 
       <div id="misAsigBoxSegundoRol" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
@@ -1125,7 +1125,7 @@
         <button type="button" class="btn-outline" onclick="cerrarModalBuscadorEstudiantes()">✖ Cerrar</button>
       </div>
       <div style="margin-bottom:12px;">
-        <input type="text" id="inpBuscadorGlobalAlu" class="course-nav-search" style="width:100%;" placeholder="Escribí Apellido, Nombre, DNI o Curso (ej: 48123456 o Gómez)..." oninput="alEscribirBuscadorGlobalAlu(this.value)">
+        <input type="text" id="inpBuscadorGlobalAlu" class="course-nav-search" style="width:100%;" placeholder="Escribí Apellido, Nombre, DNI o Curso (ej: 47839104 o Roldán)..." oninput="alEscribirBuscadorGlobalAlu(this.value)">
       </div>
       <div id="contenedorResultadosBuscadorAlu" style="max-height:62vh; overflow-y:auto;"></div>
     </div>
