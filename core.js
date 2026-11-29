@@ -1066,6 +1066,17 @@ const MODALIDADES_CURSO_INFO = {
 let filtroCursoModal = { modalidad: "TODOS", anio: "TODOS", texto: "" };
 let cursoEnClasificacion = "";
 
+
+function obtenerIconoTallerCurso(nombreCurso) {
+  const cur = nombreCurso || estado.cursoActual || "";
+  const meta = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(cur) : null;
+  const mod = String((meta && meta.modalidad) || "").toUpperCase();
+  if (mod === "ELECTROMECANICA") return "⚡";
+  if (mod === "ALIMENTOS") return "🧪";
+  if (mod === "NAVAL") return "⚓";
+  return "🔧";
+}
+
 function obtenerMetaCurso(nombreCurso) {
   const nom = String(nombreCurso || "").trim();
   const desdeSheet = estado.metadatosCursos && estado.metadatosCursos[nom];
@@ -2132,7 +2143,7 @@ function renderFilasEditorHorario() {
       if (!ops.includes("AMBOS")) ops.push("AMBOS");
       campoGrupoHTML = `
         <select class="ed-grupo-sel" title="Grupo de Taller">
-          ${ops.map(g => `<option value="${escHtml(g)}" ${g === grpActual ? "selected" : ""}>🔧 ${escHtml(g)}</option>`).join("")}
+          ${ops.map(g => `<option value="${escHtml(g)}" ${g === grpActual ? "selected" : ""}>${obtenerIconoTallerCurso()} ${escHtml(g)}</option>`).join("")}
         </select>
       `;
     }
@@ -2216,6 +2227,8 @@ function abrirModalGrillaHorario() {
   const cursoLimpio = (estado.cursoActual || "Curso").replace(/_/g, " ");
   const lbl = document.getElementById("lblCursoGrillaHorario");
   if (lbl) lbl.textContent = cursoLimpio;
+  const bTal = document.getElementById("badgeGrillaTallerLeyenda");
+  if (bTal) bTal.textContent = `${obtenerIconoTallerCurso()} Taller`;
   renderGrillaHorarioVisual();
   modal.classList.add("open");
 }
@@ -2261,7 +2274,7 @@ function renderGrillaHorarioVisual() {
         const esEF = mod === "ED_FISICA" || turUp.indexOf("FÍSICA") !== -1 || turUp.indexOf("FISICA") !== -1;
         const esTal = !esEF && (mod === "TALLER" || Boolean(b.esTaller));
         const clCard = esEF ? "sg-card-ef" : (esTal ? "sg-card-taller" : "sg-card-teoria");
-        const tagTipo = esEF ? "🏃 Ed. Física" : (esTal ? "🔧 Taller" : "📘 Teoría");
+        const tagTipo = esEF ? "🏃 Ed. Física" : (esTal ? `${obtenerIconoTallerCurso()} Taller` : "📘 Teoría");
 
         html += `
           <div class="sg-card ${clCard}">
@@ -2329,7 +2342,7 @@ async function exportarGrillaHorarioImagen() {
     ctx.textAlign = "right";
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "bold 11px Arial, sans-serif";
-    ctx.fillText("📘 Teoría   |   🔧 Taller   |   🏃 Ed. Física", PAD + CW - 14, PAD + 30);
+    ctx.fillText(`📘 Teoría   |   ${obtenerIconoTallerCurso()} Taller   |   🏃 Ed. Física`, PAD + CW - 14, PAD + 30);
     ctx.textAlign = "left";
 
     const topGrid = PAD + 60;

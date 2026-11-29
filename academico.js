@@ -104,11 +104,11 @@ function poblarSelectorMateriasOrdenado(valorPrevio) {
 
   if (tal.length > 0) {
     const grpTal = document.createElement("optgroup");
-    grpTal.label = "🔧 MATERIAS DE TALLER";
+    grpTal.label = `${obtenerIconoTallerCurso()} MATERIAS DE TALLER`;
     tal.forEach(m => {
       const opt = document.createElement("option");
       opt.value = m.indice;
-      opt.textContent = `🔧 ${m.nombre}`;
+      opt.textContent = `${obtenerIconoTallerCurso()} ${m.nombre}`;
       grpTal.appendChild(opt);
     });
     selMat.appendChild(grpTal);
@@ -134,7 +134,7 @@ function alternarTipoMateriaTallerTeoria(indiceMat) {
   renderVistaMateria();
   renderVistaAlumno();
   renderTablaCompleta();
-  mostrarToast(`🔄 "${mat.nombre}" pasada a ${mapaManual[clave] === "TALLER" ? "🔧 Taller" : "📘 Teoría"}`);
+  mostrarToast(`🔄 "${mat.nombre}" pasada a ${mapaManual[clave] === "TALLER" ? obtenerIconoTallerCurso() + " Taller" : "📘 Teoría"}`);
 }
 
 function parsearNotaNumerica(val) {
@@ -2514,10 +2514,10 @@ function renderVistaMateria() {
   const esTal = esMateriaDeTaller(mat);
   let html = (puedeGestionarCurso ? construirBannerMigracionDicFebHTML() : "") + `
     <div class="section-divider-banner ${esTal ? 'divider-taller' : 'divider-teoria'}" style="display:flex; justify-content:space-between; align-items:center;">
-      <span>${esTal ? '🔧 Materia de Taller' : '📘 Materia de Teoría'}: ${mat.nombre}</span>
+      <span>${esTal ? obtenerIconoTallerCurso() + ' Materia de Taller' : '📘 Materia de Teoría'}: ${mat.nombre}</span>
       <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}"
         onclick="alternarTipoMateriaTallerTeoria(${mat.indice})">
-        Cambiar a ${esTal ? '📘 Teoría' : '🔧 Taller'}
+        Cambiar a ${esTal ? '📘 Teoría' : obtenerIconoTallerCurso() + ' Taller'}
       </span>
     </div>
   `;
@@ -2651,7 +2651,7 @@ function construirMensajeWhatsAppAlumno(est) {
     matsTeoria.forEach(m => lineas.push(formatearLineaMateriaWhatsApp(m, est)));
   }
   if ((configInformeAlumno.ambito === "TODO" || configInformeAlumno.ambito === "TALLER") && matsTaller.length > 0) {
-    lineas.push(``, `🔧 *TALLER:*`);
+    lineas.push(``, `${obtenerIconoTallerCurso()} *TALLER:*`);
     matsTaller.forEach(m => lineas.push(formatearLineaMateriaWhatsApp(m, est)));
   }
 
@@ -3236,7 +3236,7 @@ function construirSeccionPendientesAlumnoHTML(est, esFam) {
             <label>Área</label>
             <select id="pendInputArea">
               <option value="TEORIA">📘 Teoría</option>
-              <option value="TALLER">🔧 Taller</option>
+              <option value="TALLER">${obtenerIconoTallerCurso()} Taller</option>
             </select>
           </div>
           <div class="form-group">
@@ -3275,7 +3275,7 @@ function construirSeccionPendientesAlumnoHTML(est, esFam) {
         <div class="pendiente-item-card ${esRec ? 'pendiente-recursado' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <div>
-              <strong>${p.area === "TALLER" ? "🔧" : "📘"} ${p.materia}</strong>
+              <strong>${p.area === "TALLER" ? obtenerIconoTallerCurso() : "📘"} ${p.materia}</strong>
               <span class="badge badge-grp" style="margin-left:4px;">${p.anioOrigen || "Año ant."}</span>
               <span class="badge ${esRec ? 'badge-danger' : 'badge-warn'}">${esRec ? '🔁 Recursado' : '📝 Comisión Evaluadora'}</span>
             </div>
@@ -3304,7 +3304,7 @@ function construirSeccionPendientesAlumnoHTML(est, esFam) {
           <div class="pendiente-item-card pendiente-acreditada">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <div>
-                <strong>${p.area === "TALLER" ? "🔧" : "📘"} ${p.materia}</strong>
+                <strong>${p.area === "TALLER" ? obtenerIconoTallerCurso() : "📘"} ${p.materia}</strong>
                 <span class="badge badge-grp" style="margin-left:4px;">${p.anioOrigen || "Año ant."}</span>
                 <span class="badge badge-ok">✅ Acreditada: ${p.notaAcreditacion}</span>
               </div>
@@ -3383,7 +3383,7 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
 
     filas75 += `
       <tr>
-        <td class="td-left">${rm.esTaller ? '🔧' : '📘'} ${rm.nombre}</td>
+        <td class="td-left">${rm.esTaller ? obtenerIconoTallerCurso() : '📘'} ${rm.nombre}</td>
         <td><strong>${rm.clasesDictadas}</strong>${rm.clasesSinProfesor > 0 ? ` <small style="color:#b91c1c;">(-${rm.clasesSinProfesor} s/prof)</small>` : ''}</td>
         <td style="color:#15803d; font-weight:800;">${rm.asistidasEfectivas}</td>
         <td style="color:#b91c1c; font-weight:800;">${rm.ausentesInjustif}${rm.ausentesJustif > 0 ? ` <small style="color:#6d28d9;">(+${rm.ausentesJustif} J)</small>` : ''}</td>
@@ -3631,7 +3631,7 @@ function renderVistaAlumno() {
         <strong style="font-size:13.5px; color:#15803d;">Comunicado Individual (WhatsApp / Cuaderno)</strong>
         <div class="scope-pill-bar">
           <button type="button" class="scope-pill ${amb === 'TODO' ? 'active-TODO' : ''}" onclick="cambiarAmbitoInformeAlumno('TODO')">📋 Todo</button>
-          <button type="button" class="scope-pill ${amb === 'TALLER' ? 'active-TALLER' : ''}" onclick="cambiarAmbitoInformeAlumno('TALLER')">🔧 Solo Taller</button>
+          <button type="button" class="scope-pill ${amb === 'TALLER' ? 'active-TALLER' : ''}" onclick="cambiarAmbitoInformeAlumno('TALLER')">${obtenerIconoTallerCurso()} Solo Taller</button>
           <button type="button" class="scope-pill ${amb === 'TEORIA' ? 'active-TEORIA' : ''}" onclick="cambiarAmbitoInformeAlumno('TEORIA')">📘 Solo Teoría</button>
         </div>
         <div class="form-grid">
@@ -3714,7 +3714,7 @@ function renderVistaAlumno() {
       mostroBannerTeoria = true;
     }
     if (esTal && !mostroBannerTaller) {
-      html += `<div class="section-divider-banner divider-taller">🔧 Calificaciones — Materias de Taller</div>`;
+      html += `<div class="section-divider-banner divider-taller">${obtenerIconoTallerCurso()} Calificaciones — Materias de Taller</div>`;
       mostroBannerTaller = true;
     }
 
@@ -3727,7 +3727,7 @@ function renderVistaAlumno() {
         <strong style="font-size:13px; color:#1e3a8a;">${mat.nombre} ${esResumenTaller ? ' 🔧 (Promedio)' : ''}</strong>
         <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
           ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Debe intensificar (${evIntCard.detalle})</span>` : ""}
-          <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${!esFam ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? '🔧 Taller' : '📘 Teoría'}</span>
+          <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${!esFam ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
         </div>
       </div>
       <div class="grade-inputs-grid">`;
@@ -4343,7 +4343,7 @@ function renderTablaCompleta() {
   mats.forEach(m => {
     const esTal = esMateriaDeTaller(m);
     const bgHeader = esTal ? "background:#e8f0fe; color:#0d47a1;" : "background:#f1f5f9; color:#1e293b;";
-    html += `<th colspan="8" style="${bgHeader}">${esTal ? '🔧 ' : '📘 '}${m.nombre}</th>`;
+    html += `<th colspan="8" style="${bgHeader}">${esTal ? obtenerIconoTallerCurso() + ' ' : '📘 '}${m.nombre}</th>`;
   });
   html += `</tr><tr>`;
   mats.forEach(() => { html += `<th>1°V</th><th>1°C</th><th>2°V</th><th>2°C</th><th>Int1</th><th>Dic</th><th>Feb</th><th>Fin</th>`; });

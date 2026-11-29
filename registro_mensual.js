@@ -610,24 +610,44 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
     `;
   }
 
-  html += `
-    <div class="table-wrap">
-      <table class="app-table reg-dp-table">
+  if (paraImpresion) {
+    html += `
+      <table class="app-table reg-dp-table reg-dp-table-print">
         <thead>
           <tr>
-            <th style="width:42px;">N°</th>
-            <th style="min-width:190px;">Apellido y Nombres</th>
-            <th style="width:58px; background:#eff6ff; color:#1e3a8a;" title="Calculada automáticamente según la fecha de nacimiento (no editable)">Edad<br><small style="font-weight:700; font-size:9px;">(Auto)</small></th>
-            <th style="min-width:132px;">Fecha de<br>Nacimiento</th>
-            <th style="min-width:118px;">Nacionalidad</th>
-            <th style="min-width:95px;">N° de<br>Legajo</th>
-            <th style="min-width:168px;">Tipo y N° de<br>Documento</th>
-            <th style="min-width:225px;">Domicilio (Calle, Nro, Localidad, CP)</th>
-            <th style="min-width:145px;">Teléfono</th>
+            <th style="width:4%;">N°</th>
+            <th style="width:20%;">Apellido y Nombres</th>
+            <th style="width:5%; background:#eff6ff; color:#1e3a8a;">Edad</th>
+            <th style="width:9%;">Fecha Nac.</th>
+            <th style="width:10%;">Nacionalidad</th>
+            <th style="width:8%;">N° Legajo</th>
+            <th style="width:11%;">Tipo y N° Doc.</th>
+            <th style="width:22%;">Domicilio (Calle, Nro, Localidad, CP)</th>
+            <th style="width:11%;">Teléfono</th>
           </tr>
         </thead>
         <tbody>
-  `;
+    `;
+  } else {
+    html += `
+      <div class="table-wrap">
+        <table class="app-table reg-dp-table">
+          <thead>
+            <tr>
+              <th style="width:42px;">N°</th>
+              <th style="min-width:190px;">Apellido y Nombres</th>
+              <th style="width:58px; background:#eff6ff; color:#1e3a8a;" title="Calculada automáticamente según la fecha de nacimiento (no editable)">Edad<br><small style="font-weight:700; font-size:9px;">(Auto)</small></th>
+              <th style="min-width:132px;">Fecha de<br>Nacimiento</th>
+              <th style="min-width:118px;">Nacionalidad</th>
+              <th style="min-width:95px;">N° de<br>Legajo</th>
+              <th style="min-width:168px;">Tipo y N° de<br>Documento</th>
+              <th style="min-width:225px;">Domicilio (Calle, Nro, Localidad, CP)</th>
+              <th style="min-width:145px;">Teléfono</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+  }
 
   if (ests.length === 0) {
     html += `<tr><td colspan="9" style="padding:14px; color:#64748b;">No hay estudiantes cargados en este curso.</td></tr>`;
@@ -695,7 +715,7 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
     });
   }
 
-  html += `</tbody></table></div>`;
+  html += paraImpresion ? `</tbody></table>` : `</tbody></table></div>`;
   return html;
 }
 
@@ -824,12 +844,30 @@ function imprimirRegistroMensualA4() {
   setTimeout(() => document.body.classList.remove("print-mode-registro"), 600);
 }
 
+function setOrientacionImpresionTemporal(orientacion) {
+  let st = document.getElementById("dynamicPrintPageStyle");
+  if (!st) {
+    st = document.createElement("style");
+    st.id = "dynamicPrintPageStyle";
+    document.head.appendChild(st);
+  }
+  if (orientacion === "landscape") {
+    st.textContent = "@media print { @page { size: A4 landscape; margin: 5mm; } }";
+  } else {
+    st.textContent = "";
+  }
+}
+
 function imprimirDatosPersonalesA4() {
   const root = document.getElementById("printRegistroRoot");
   if (!root) return;
   root.innerHTML = construirHTMLGrillaDatosPersonales(true);
   document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda");
   document.body.classList.add("print-mode-registro");
+  setOrientacionImpresionTemporal("landscape");
   window.print();
-  setTimeout(() => document.body.classList.remove("print-mode-registro"), 600);
+  setTimeout(() => {
+    document.body.classList.remove("print-mode-registro");
+    setOrientacionImpresionTemporal("");
+  }, 600);
 }

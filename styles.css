@@ -3100,3 +3100,91 @@ table.app-table th {
     padding: 3px 4px !important;
   }
 }
+
+/* ============================================================================
+   CORRECCIONES DEFINITIVAS DE IMPRESIÓN A4 (PARTE DIARIO, REGISTRO Y DATOS)
+   ============================================================================ */
+@media print {
+  .nav-tabs,
+  .nav-tabs.nav-tabs-flex,
+  #mainNavTabs,
+  .app-header,
+  .admin-sim-bar,
+  .pd-toolbar,
+  .watermark-school-bg {
+    display: none !important;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  /* Evitar recortes horizontales y barras de scroll en cualquier tabla impresa */
+  .table-wrap {
+    overflow: visible !important;
+    border: none !important;
+  }
+
+  /* Parte Diario A4: ajuste exacto para que NUNCA desborde a una hoja en blanco */
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-page {
+    width: 100% !important;
+    height: 274mm !important;
+    max-height: 274mm !important;
+    margin: 0 !important;
+    padding: 1.5mm 2mm !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-day-block-p1 th,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-day-block-p1 td {
+    padding: 1.5px 3px !important;
+    font-size: 8.5px !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-asist-row > td {
+    height: 58px !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-subtable th,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-subtable td {
+    height: 14px !important;
+    font-size: 8.5px !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-general-notes-box {
+    height: 36mm !important;
+  }
+
+  /* Datos Personales en A4 Horizontal (Landscape) */
+  body.print-mode-registro table.reg-dp-table-print {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 9px !important;
+  }
+
+  body.print-mode-registro table.reg-dp-table-print th,
+  body.print-mode-registro table.reg-dp-table-print td {
+    padding: 3.5px 4px !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    white-space: normal !important;
+  }
+
+  body.print-mode-registro .reg-summary-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  body.print-mode-registro .reg-sum-card {
+    padding: 8px 10px !important;
+  }
+}
