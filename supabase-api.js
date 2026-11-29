@@ -558,6 +558,7 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
     emailAbc: perfil.email,
     accesoTotal: tieneTotal,
     cursosPermitidos: perfil.cursos_permitidos || [],
+    areasPreceptor: perfil.areas_preceptor || {},
     materiasDocente: perfil.materias_docente || [],
     dniEstudiante: esFam ? perfil.dni : "",
     alumnoAsignado: ""
@@ -985,6 +986,20 @@ async function manejarAccionSupabase(payload) {
 
   if (accion === "registrarAsistencia") {
     const cursoId = sbContexto.cursoId;
+    const rolesPRChk = sbRolesDePerfil(sbContexto.perfil);
+    if (rolesPRChk.includes("PRECEPTOR") && !rolesPRChk.some(r => ["ADMIN", "DIRECTIVO", "JEFE_PR"].includes(r))) {
+      const areasMap = sbContexto.perfil?.areas_preceptor || {};
+      const kArea = Object.keys(areasMap).find(k => k.toLowerCase() === String(cursoNom).toLowerCase());
+      const areaGuardada = kArea ? String(areasMap[kArea] || "").toUpperCase() : "";
+      const tLow = String(payload.turnoGrupo || "").toLowerCase();
+      const esTalTurno = tLow.includes("taller") || tLow.includes("grupo ") || tLow.includes("gr.");
+      if (areaGuardada === "TALLER" && !esTalTurno) {
+        throw new Error(`Bloqueado: en ${cursoNom.replace(/_/g, " ")} estás configurado como Solo Taller y no podés guardar asistencia en Teoría.`);
+      }
+      if (areaGuardada === "TEORIA" && esTalTurno) {
+        throw new Error(`Bloqueado: en ${cursoNom.replace(/_/g, " ")} estás configurado como Solo Teoría y no podés guardar asistencia en Taller.`);
+      }
+    }
     const estadoDia = String(payload.estadoDia || "NORMAL").toUpperCase();
     const modDia = payload.modalidadDia || "DOBLE";
     const valAus = estadoDia !== "NORMAL" ? 0 : (modDia === "TRIPLE" ? 0.33 : (modDia === "SIMPLE" ? 1.0 : 0.5));
@@ -1445,6 +1460,15 @@ async function manejarAccionSupabase(payload) {
         });
       }
       detalle.push(`Cursos PR: ${cursosFinal.length}, Materias Doc: ${matsFinal.length}`);
+    }
+
+    if (payload.areasPreceptor && typeof payload.areasPreceptor === "object") {
+      const { error: errAreas } = await sb.rpc("actualizar_mis_areas_preceptor", {
+        p_areas: payload.areasPreceptor
+      });
+      if (errAreas) throw errAreas;
+      if (sbContexto.perfil) sbContexto.perfil.areas_preceptor = payload.areasPreceptor;
+      detalle.push("Áreas PR guardadas");
     }
 
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual), detalle: detalle.join(" | ") || "Sincronizado" };

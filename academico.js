@@ -1236,6 +1236,7 @@ function actualizarOpcionesTurnoGrupo(turnoForzado = "") {
   const bloquesConfig = (estado.horarioParte && estado.horarioParte.bloques) || [];
   const fechaStr = formatearFechaInput();
   const diaSem = obtenerDiaSemanaDesdeFechaDDMMYYYY(fechaStr);
+  const areaPR = typeof obtenerAreaPreceptorEnCursoActual === "function" ? obtenerAreaPreceptorEnCursoActual() : "AMBOS";
 
   let opcionesFinales = todasOpciones;
 
@@ -1244,16 +1245,26 @@ function actualizarOpcionesTurnoGrupo(turnoForzado = "") {
       const turnoBase = o.value.split("|")[0].trim();
       return obtenerBloquesDelDiaYTurno(fechaStr, turnoBase, true).length > 0;
     });
+  }
 
-    if (turnoForzado) {
-      const yaEsta = opcionesFinales.some(o => o.value.split("|")[0].trim() === turnoForzado);
-      if (!yaEsta) {
-        const matchOrig = todasOpciones.find(o => o.value.split("|")[0].trim() === turnoForzado);
-        if (matchOrig) {
-          opcionesFinales.push({ label: `${matchOrig.label} (Histórico)`, value: matchOrig.value });
-        } else {
-          opcionesFinales.push({ label: `${turnoForzado} (Histórico)`, value: `${turnoForzado}|ALL` });
-        }
+  // Filtrar estrictamente según el área configurada del Preceptor en este curso (Teoría vs Taller)
+  if (typeof turnoPermitidoParaAreaPreceptor === "function" && (areaPR === "TEORIA" || areaPR === "TALLER")) {
+    opcionesFinales = opcionesFinales.filter(o => {
+      const turnoBase = o.value.split("|")[0].trim();
+      return turnoPermitidoParaAreaPreceptor(turnoBase, areaPR);
+    });
+  }
+
+  if (turnoForzado) {
+    const yaEsta = opcionesFinales.some(o => o.value.split("|")[0].trim() === turnoForzado);
+    if (!yaEsta) {
+      const permitidoHist = typeof turnoPermitidoParaAreaPreceptor !== "function" || turnoPermitidoParaAreaPreceptor(turnoForzado, areaPR);
+      const sufijo = permitidoHist ? " (Histórico)" : " (🔒 Solo lectura — otra área)";
+      const matchOrig = todasOpciones.find(o => o.value.split("|")[0].trim() === turnoForzado);
+      if (matchOrig) {
+        opcionesFinales.push({ label: `${matchOrig.label}${sufijo}`, value: matchOrig.value });
+      } else {
+        opcionesFinales.push({ label: `${turnoForzado}${sufijo}`, value: `${turnoForzado}|ALL` });
       }
     }
   }
@@ -1263,7 +1274,8 @@ function actualizarOpcionesTurnoGrupo(turnoForzado = "") {
   if (opcionesFinales.length === 0) {
     const optVacio = document.createElement("option");
     optVacio.value = "SIN_CLASES|NONE";
-    optVacio.textContent = `Sin clases programadas (${diaSem || "este día"})`;
+    const txtArea = areaPR === "TALLER" ? " de Taller" : (areaPR === "TEORIA" ? " de Teoría" : "");
+    optVacio.textContent = `Sin turnos${txtArea} programados (${diaSem || "este día"})`;
     sel.appendChild(optVacio);
     sel.value = "SIN_CLASES|NONE";
     return;
@@ -1329,10 +1341,43 @@ function renderListaAsistencia() {
 
   let p = 0, a = 0, j = 0, t = 0;
   const turnoSelVal = document.getElementById("asistTurnoGrupo")?.value || "";
+  const turnoSelNombre = turnoSelVal.split("|")[0].trim();
   const sinClasesHoy = turnoSelVal === "SIN_CLASES|NONE";
+  const areaPRAct = typeof obtenerAreaPreceptorEnCursoActual === "function" ? obtenerAreaPreceptorEnCursoActual() : "AMBOS";
+  const turnoBloqueadoPorArea = !sinClasesHoy && typeof turnoPermitidoParaAreaPreceptor === "function" && !turnoPermitidoParaAreaPreceptor(turnoSelNombre, areaPRAct);
+
+  const bannerArea = document.getElementById("bannerAreaPreceptorAsist");
+  if (bannerArea) {
+    const esPRSolo = typeof tieneRolActual === "function" && tieneRolActual("PRECEPTOR") && !tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR"]);
+    if (esPRSolo) {
+      bannerArea.style.display = "block";
+      if (turnoBloqueadoPorArea) {
+        const lblArea = areaPRAct === "TALLER" ? "🔧 Solo Taller" : "📘 Solo Teoría";
+        bannerArea.innerHTML = `<div style="background:#fef2f2; border:1.5px solid #fca5a5; color:#991b1b; border-radius:8px; padding:8px 11px; font-size:12px; font-weight:700; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>🔒 Este parte pertenece a otra área. Tu cargo en este curso está configurado como <b>${lblArea}</b> (solo lectura, no se puede sobrescribir).</span>
+          <button type="button" class="btn-outline" style="padding:3px 8px; font-size:11px;" onclick="abrirModalMisAsignaciones()">⚙️ Cambiar área</button>
+        </div>`;
+      } else if (!areaPRAct) {
+        bannerArea.innerHTML = `<div style="background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 11px; font-size:12px; font-weight:700; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>⚠️ Todavía no definiste si en este curso sos Preceptor/a de <b>Teoría</b>, <b>Taller</b> o <b>Ambos</b>.</span>
+          <button type="button" class="btn-outline" style="padding:4px 9px; font-size:11.5px; border-color:#d97706; color:#92400e;" onclick="abrirModalMisAsignaciones()">⚙️ Elegir Teoría / Taller</button>
+        </div>`;
+      } else {
+        const lblArea = areaPRAct === "TALLER" ? "🔧 Solo Taller" : (areaPRAct === "TEORIA" ? "📘 Solo Teoría (y Ed. Física)" : "📋 Teoría y Taller (Ambos)");
+        bannerArea.innerHTML = `<div style="background:#f0fdf4; border:1px solid #86efac; color:#166534; border-radius:8px; padding:6px 10px; font-size:11.5px; font-weight:700; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>🏷️ Tu área en este curso: <b>${lblArea}</b></span>
+          <button type="button" class="btn-outline" style="padding:3px 8px; font-size:11px; border-color:#86efac; color:#15803d;" onclick="abrirModalMisAsignaciones()">⚙️ Cambiar</button>
+        </div>`;
+      }
+    } else {
+      bannerArea.style.display = "none";
+      bannerArea.innerHTML = "";
+    }
+  }
+
   const btnGuardarAsist = document.getElementById("btnSoloGuardarAsistencia");
   if (btnGuardarAsist && btnGuardarAsist.textContent.indexOf("Guardando") === -1) {
-    btnGuardarAsist.disabled = sinClasesHoy;
+    btnGuardarAsist.disabled = sinClasesHoy || turnoBloqueadoPorArea;
   }
 
   if (sinClasesHoy) {
@@ -2173,8 +2218,15 @@ async function enviarInformeAlumnoImagenWhatsApp() {
 
 async function guardarAsistenciaEnSheets(abrirWspDespues = false) {
   const btn = document.getElementById("btnSoloGuardarAsistencia");
-  if ((document.getElementById("asistTurnoGrupo")?.value || "") === "SIN_CLASES|NONE") {
+  const turnoValCheck = document.getElementById("asistTurnoGrupo")?.value || "";
+  if (turnoValCheck === "SIN_CLASES|NONE") {
     return mostrarToast("No hay clases programadas para este día");
+  }
+  const turnoNomCheck = turnoValCheck.split("|")[0].trim();
+  const areaPRCheck = typeof obtenerAreaPreceptorEnCursoActual === "function" ? obtenerAreaPreceptorEnCursoActual() : "AMBOS";
+  if (typeof turnoPermitidoParaAreaPreceptor === "function" && !turnoPermitidoParaAreaPreceptor(turnoNomCheck, areaPRCheck)) {
+    const lblA = areaPRCheck === "TALLER" ? "Solo Taller" : "Solo Teoría";
+    return mostrarToast(`🔒 Bloqueado: en este curso tu cargo es ${lblA}. No podés guardar asistencia en "${turnoNomCheck}".`, 4800);
   }
   const lista = obtenerEstudiantesFiltradosAsistencia();
   if (lista.length === 0) return mostrarToast("No hay alumnos activos");

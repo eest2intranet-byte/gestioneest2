@@ -759,6 +759,58 @@ function esPreceptorEnCursoActual() {
   return perm.includes("todos") || (cur && perm.includes(cur));
 }
 
+function obtenerAreaPreceptorCurso(nombreCurso) {
+  if (tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR"])) return "AMBOS";
+  if (!tieneRolActual("PRECEPTOR")) return "";
+  const areas = (estado.usuarioActual && estado.usuarioActual.areasPreceptor) || {};
+  const cur = String(nombreCurso || estado.cursoActual || "").trim();
+  if (!cur) return "";
+  if (areas[cur]) return String(areas[cur]).toUpperCase();
+  const curLow = cur.toLowerCase();
+  const keyMatch = Object.keys(areas).find(k => String(k).toLowerCase() === curLow);
+  return keyMatch ? String(areas[keyMatch]).toUpperCase() : "";
+}
+
+function obtenerAreaPreceptorEnCursoActual() {
+  return obtenerAreaPreceptorCurso(estado.cursoActual);
+}
+
+function turnoPermitidoParaAreaPreceptor(turnoGrupoStr, areaPR) {
+  const area = String(areaPR || "").toUpperCase().trim();
+  if (!area || area === "AMBOS") return true;
+  const t = String(turnoGrupoStr || "").toLowerCase();
+  const esTaller = t.indexOf("taller") !== -1 || t.indexOf("grupo ") !== -1 || t.indexOf("gr.") !== -1;
+  if (area === "TALLER") return esTaller;
+  if (area === "TEORIA") return !esTaller;
+  return true;
+}
+
+let avisoAreasPRMostradoEnSesion = false;
+
+function verificarAreasPreceptorPendientesAlIngresar() {
+  if (avisoAreasPRMostradoEnSesion) return;
+  if (esRolFamiliaActual() || esAdminRealActual()) return;
+  const reales = obtenerRolesRealesUsuario();
+  if (!reales.includes("PRECEPTOR") || reales.some(r => ["ADMIN", "DIRECTIVO", "JEFE_PR"].includes(r))) return;
+  const misCursos = (estado.usuarioActual?.cursosPermitidos || []).filter(c => c && String(c).toUpperCase() !== "TODOS");
+  if (misCursos.length === 0) return;
+
+  const areas = (estado.usuarioActual && estado.usuarioActual.areasPreceptor) || {};
+  const faltaAlguno = misCursos.some(c => {
+    const val = areas[c] || areas[Object.keys(areas).find(k => k.toLowerCase() === c.toLowerCase()) || ""];
+    return !["TEORIA", "TALLER", "AMBOS"].includes(String(val || "").toUpperCase());
+  });
+  if (!faltaAlguno) return;
+
+  avisoAreasPRMostradoEnSesion = true;
+  setTimeout(() => {
+    const modalAyuda = document.getElementById("modalAyudaSistema");
+    if (modalAyuda && modalAyuda.classList.contains("open")) return;
+    abrirModalMisAsignaciones();
+    mostrarToast("📋 Elegí en cada curso si sos Preceptor/a de Teoría, Taller o Ambos", 5000);
+  }, 600);
+}
+
 function obtenerMateriasDocenteEnCursoActual() {
   if (!tieneRolActual("DOCENTE")) return [];
   const cur = String(estado.cursoActual || "").toLowerCase();
@@ -2837,6 +2889,7 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   renderTarjetasCursosEnModal();
   sincronizarSelectoresAppWA();
   if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
+  verificarAreasPreceptorPendientesAlIngresar();
 }
 
 function cambiarCurso(nuevoCurso) {
@@ -3350,13 +3403,31 @@ async function abrirModalMisAsignaciones() {
   document.getElementById("misAsigBoxPreceptor").style.display = esPR ? "block" : "none";
   document.getElementById("misAsigBoxDocente").style.display = esDoc ? "block" : "none";
 
-  // Mostrar cursos actuales de Preceptor (solo lectura)
+  // Mostrar cursos actuales de Preceptor con selector de área por curso (Teoría / Taller / Ambos)
   const contPR = document.getElementById("misAsigListaCursosPR");
   if (esPR && contPR) {
-    const misCursos = (estado.usuarioActual.cursosPermitidos || []).filter(Boolean);
-    contPR.innerHTML = misCursos.length > 0
-      ? misCursos.map(c => `<span class="badge badge-ok" style="font-size:12px; padding:5px 9px;">🏫 ${escHtml(c.replace(/_/g, " "))}</span>`).join("")
-      : `<span style="font-size:12px; color:#b45309;">Aún no tenés cursos detectados. Verificá que tu apellido + inicial figure en Horarios Parte y tocá <b>🔄 Sincronizar desde Horarios</b>.</span>`;
+    const misCursos = (estado.usuarioActual.cursosPermitidos || []).filter(c => c && String(c).toUpperCase() !== "TODOS");
+    const areasActuales = (estado.usuarioActual && estado.usuarioActual.areasPreceptor) || {};
+    if (misCursos.length > 0) {
+      contPR.innerHTML = misCursos.map(c => {
+        const kMatch = Object.keys(areasActuales).find(k => k.toLowerCase() === c.toLowerCase());
+        const areaVal = kMatch ? String(areasActuales[kMatch] || "").toUpperCase() : "";
+        const faltaDef = !["TEORIA", "TALLER", "AMBOS"].includes(areaVal);
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 9px; background:${faltaDef ? '#fffbeb' : '#f0fdf4'}; border:1px solid ${faltaDef ? '#fcd34d' : '#86efac'}; border-radius:6px;">
+            <strong style="font-size:12.5px; color:#0f172a;">🏫 ${escHtml(c.replace(/_/g, " "))}</strong>
+            <select class="sel-area-pr-curso" data-curso="${escHtml(c)}" style="padding:5px 8px; border:1.5px solid ${faltaDef ? '#d97706' : '#16a34a'}; border-radius:6px; font-size:12px; font-weight:800; background:#fff; color:#0f172a;">
+              <option value="" ${faltaDef ? "selected" : ""}>⚠️ Elegir área...</option>
+              <option value="TEORIA" ${areaVal === "TEORIA" ? "selected" : ""}>📘 Solo Teoría (y Ed. Física)</option>
+              <option value="TALLER" ${areaVal === "TALLER" ? "selected" : ""}>🔧 Solo Taller</option>
+              <option value="AMBOS" ${areaVal === "AMBOS" ? "selected" : ""}>📋 Teoría y Taller (Ambos)</option>
+            </select>
+          </div>
+        `;
+      }).join("");
+    } else {
+      contPR.innerHTML = `<span style="font-size:12px; color:#b45309;">Aún no tenés cursos detectados. Verificá que tu apellido + inicial figure en Horarios Parte y tocá <b>🔄 Sincronizar desde Horarios</b>.</span>`;
+    }
   }
 
   const contDoc = document.getElementById("misAsigListaMateriasDoc");
@@ -3459,6 +3530,24 @@ async function guardarMisAsignacionesUI() {
     payload.nuevoNombreVisible = nomNuevo;
   }
   if (codigoSegundoRol) payload.codigoSegundoRol = codigoSegundoRol;
+  const selectsAreasPR = Array.from(document.querySelectorAll(".sel-area-pr-curso"));
+  if (selectsAreasPR.length > 0) {
+    const mapaAreas = {};
+    let sinElegir = false;
+    selectsAreasPR.forEach(sel => {
+      const cur = sel.dataset.curso;
+      const val = String(sel.value || "").trim().toUpperCase();
+      if (cur && ["TEORIA", "TALLER", "AMBOS"].includes(val)) {
+        mapaAreas[cur] = val;
+      } else if (cur) {
+        sinElegir = true;
+      }
+    });
+    if (sinElegir) {
+      return mostrarToast("⚠️ Elegí si sos Preceptor/a de Teoría, Taller o Ambos en todos tus cursos antes de guardar.", 4500);
+    }
+    payload.areasPreceptor = mapaAreas;
+  }
   if (esDoc) {
     payload.materiasDocente = Array.from(document.querySelectorAll(".chk-mis-mats-doc:checked")).map(cb => ({
       curso: cb.dataset.curso,
