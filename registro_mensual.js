@@ -537,9 +537,255 @@ function construirHTMLContenidoRegistroMensual(datos, paraImpresion = false) {
   return html;
 }
 
+let subVistaRegistroMensual = "ASISTENCIAS"; // "ASISTENCIAS" | "DATOS_PERSONALES"
+let mostrarBajasEnDatosPersonales = true;
+
+function cambiarSubVistaRegistro(nuevaSub) {
+  subVistaRegistroMensual = nuevaSub === "DATOS_PERSONALES" ? "DATOS_PERSONALES" : "ASISTENCIAS";
+  renderVistaRegistroMensual();
+}
+
+function toggleMostrarBajasDatosPersonales(checked) {
+  mostrarBajasEnDatosPersonales = Boolean(checked);
+  renderVistaRegistroMensual();
+}
+
+function normalizarFechaNacimientoISO(valor) {
+  const s = String(valor || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+function formatearFechaNacDDMMYYYY(valor) {
+  const iso = normalizarFechaNacimientoISO(valor);
+  if (!iso) return "-";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function calcularEdadAutomatica(fechaNacStr) {
+  const iso = normalizarFechaNacimientoISO(fechaNacStr);
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || y < 1950 || y > 2040) return "";
+  const hoy = new Date();
+  let edad = hoy.getFullYear() - y;
+  const mesActual = hoy.getMonth() + 1;
+  const diaActual = hoy.getDate();
+  if (mesActual < m || (mesActual === m && diaActual < d)) {
+    edad--;
+  }
+  return (edad >= 0 && edad <= 99) ? String(edad) : "";
+}
+
+function puedeEditarDatosPersonalesActual() {
+  if (typeof esRolFamiliaActual === "function" && esRolFamiliaActual()) return false;
+  if (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) return true;
+  if (typeof tieneAlgunRolActual === "function" && tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "SECRETARIA", "JEFE_PR"])) return true;
+  return false;
+}
+
+function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  const prec = document.getElementById("asistPreceptor")?.value.trim() || "Preceptoría";
+  const puedeEditar = !paraImpresion && puedeEditarDatosPersonalesActual();
+  const ests = (estado.estudiantes || []).filter(e => mostrarBajasEnDatosPersonales || !esEstudianteTachado(e));
+
+  let html = "";
+  if (paraImpresion) {
+    html += `
+      <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+          <div style="font-size:12px; font-weight:800; color:#1e3a8a;">REGISTRO DE DATOS PERSONALES DE ESTUDIANTES</div>
+        </div>
+        <div style="text-align:right; font-size:11px; font-weight:700;">
+          Curso: ${escHtml(cursoLimpio)} | Ciclo ${escHtml(estado.cicloActual || "2026")}<br>
+          Preceptor/a: ${escHtml(prec)}
+        </div>
+      </div>
+    `;
+  }
+
+  html += `
+    <div class="table-wrap">
+      <table class="app-table reg-dp-table">
+        <thead>
+          <tr>
+            <th style="width:42px;">N°</th>
+            <th style="min-width:190px;">Apellido y Nombres</th>
+            <th style="width:58px; background:#eff6ff; color:#1e3a8a;" title="Calculada automáticamente según la fecha de nacimiento (no editable)">Edad<br><small style="font-weight:700; font-size:9px;">(Auto)</small></th>
+            <th style="min-width:132px;">Fecha de<br>Nacimiento</th>
+            <th style="min-width:118px;">Nacionalidad</th>
+            <th style="min-width:95px;">N° de<br>Legajo</th>
+            <th style="min-width:168px;">Tipo y N° de<br>Documento</th>
+            <th style="min-width:225px;">Domicilio (Calle, Nro, Localidad, CP)</th>
+            <th style="min-width:145px;">Teléfono</th>
+          </tr>
+        </thead>
+        <tbody>
+  `;
+
+  if (ests.length === 0) {
+    html += `<tr><td colspan="9" style="padding:14px; color:#64748b;">No hay estudiantes cargados en este curso.</td></tr>`;
+  } else {
+    ests.forEach(e => {
+      const tachado = esEstudianteTachado(e);
+      const fechaIso = normalizarFechaNacimientoISO(e.fechaNacimiento);
+      const edadAuto = calcularEdadAutomatica(fechaIso);
+      const badgeMov = formatearBadgeMovimientoEstudiante(e);
+      const tipoDoc = String(e.tipoDocumento || "DNI").toUpperCase();
+
+      if (paraImpresion || !puedeEditar) {
+        const docTxt = e.dni ? `${tipoDoc} ${e.dni}` : "-";
+        html += `
+          <tr class="${tachado ? 'fila-tachada' : ''}">
+            <td><strong>${e.orden}</strong></td>
+            <td class="td-left">
+              <div>${escHtml(e.nombre)}</div>
+              ${badgeMov ? `<div style="margin-top:2px;">${badgeMov}</div>` : ""}
+            </td>
+            <td style="background:#f8fafc; font-weight:800; color:#1e3a8a;">${edadAuto || "-"}</td>
+            <td>${formatearFechaNacDDMMYYYY(fechaIso)}</td>
+            <td>${escHtml(e.nacionalidad || "-")}</td>
+            <td><strong>${escHtml(e.numeroLegajo || "-")}</strong></td>
+            <td>${escHtml(docTxt)}</td>
+            <td class="td-left">${escHtml(e.domicilio || "-")}</td>
+            <td>${escHtml(e.telefonoFamilia || "-")}</td>
+          </tr>
+        `;
+      } else {
+        html += `
+          <tr class="${tachado ? 'fila-tachada' : ''}" data-fila-dp="${e.filaHoja}">
+            <td><strong>${e.orden}</strong></td>
+            <td class="td-left">
+              <div>${escHtml(e.nombre)}</div>
+              ${badgeMov ? `<div style="margin-top:2px;">${badgeMov}</div>` : ""}
+            </td>
+            <td class="dp-edad-cell" id="dpEdad-${e.filaHoja}" title="Se calcula y actualiza automáticamente al cumplir años">${edadAuto || "-"}</td>
+            <td>
+              <input type="date" class="dp-inp" value="${escHtml(fechaIso)}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'fechaNacimiento', this.value, this)">
+            </td>
+            <td>
+              <input type="text" class="dp-inp" placeholder="ARGENTINA" value="${escHtml(e.nacionalidad || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'nacionalidad', this.value, this)">
+            </td>
+            <td>
+              <input type="text" class="dp-inp dp-inp-center" placeholder="N° Legajo" value="${escHtml(e.numeroLegajo || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'numeroLegajo', this.value, this)">
+            </td>
+            <td>
+              <div class="dp-doc-wrap">
+                <select class="dp-sel-doc" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'tipoDocumento', this.value, this)">
+                  ${["DNI", "CI", "PAS", "PRE"].map(td => `<option value="${td}" ${tipoDoc === td ? "selected" : ""}>${td}</option>`).join("")}
+                </select>
+                <input type="text" class="dp-inp" inputmode="numeric" placeholder="Sin puntos" value="${escHtml(e.dni || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'dni', this.value, this)">
+              </div>
+            </td>
+            <td>
+              <input type="text" class="dp-inp" placeholder="Calle, Nro, Localidad..." value="${escHtml(e.domicilio || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'domicilio', this.value, this)">
+            </td>
+            <td>
+              <input type="text" class="dp-inp" placeholder="Ej: 1123456789 (M)" value="${escHtml(e.telefonoFamilia || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia', this.value, this)">
+            </td>
+          </tr>
+        `;
+      }
+    });
+  }
+
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+async function guardarCampoDatoPersonal(filaHoja, campo, valorRaw, inputEl) {
+  const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
+  if (!est) return;
+
+  let valor = String(valorRaw || "").trim();
+  if (campo === "dni") {
+    valor = valor.replace(/\D+/g, "");
+    if (inputEl) inputEl.value = valor;
+  } else if (["nacionalidad", "numeroLegajo", "domicilio", "tipoDocumento"].includes(campo)) {
+    valor = valor.toUpperCase();
+    if (inputEl && inputEl.tagName === "INPUT") inputEl.value = valor;
+  }
+
+  // Actualizar edad automáticamente en pantalla si cambió la fecha de nacimiento
+  if (campo === "fechaNacimiento") {
+    const tdEdad = document.getElementById(`dpEdad-${filaHoja}`);
+    if (tdEdad) {
+      const edadNueva = calcularEdadAutomatica(valor);
+      tdEdad.textContent = edadNueva || "-";
+    }
+  }
+
+  const payloadDatos = {};
+  payloadDatos[campo] = valor;
+
+  try {
+    if (inputEl) inputEl.classList.add("dp-saving");
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "guardarDatosPersonalesEstudiante",
+        curso: estado.cursoActual,
+        filaHoja: est.filaHoja,
+        datosPersonales: payloadDatos
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    est[campo] = valor;
+    if (inputEl) {
+      inputEl.classList.remove("dp-saving");
+      inputEl.classList.add("dp-saved");
+      setTimeout(() => inputEl.classList.remove("dp-saved"), 1100);
+    }
+  } catch (err) {
+    if (inputEl) inputEl.classList.remove("dp-saving");
+    mostrarToast("⚠️ Error al guardar dato: " + err.message, 4000);
+  }
+}
+
 function renderVistaRegistroMensual() {
   const cont = document.getElementById("contenedorVistaRegistroMensual");
   if (!cont) return;
+
+  const subTabsHTML = `
+    <div class="reg-subtabs-bar">
+      <button type="button" class="reg-subtab-btn ${subVistaRegistroMensual === "ASISTENCIAS" ? "active" : ""}" onclick="cambiarSubVistaRegistro('ASISTENCIAS')">
+        📊 Cierre Mensual de Asistencias
+      </button>
+      <button type="button" class="reg-subtab-btn ${subVistaRegistroMensual === "DATOS_PERSONALES" ? "active" : ""}" onclick="cambiarSubVistaRegistro('DATOS_PERSONALES')">
+        🗂️ Datos Personales (Grilla Editable)
+      </button>
+    </div>
+  `;
+
+  if (subVistaRegistroMensual === "DATOS_PERSONALES") {
+    const toolbarDP = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:800; color:#1e3a8a;">
+            ✏️ Guardado automático al modificar cada celda — La <b>Edad</b> se calcula sola y el <b>DNI/Teléfono</b> se sincronizan con el Legajo.
+          </span>
+          <label style="font-size:12px; font-weight:700; color:#475569; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" ${mostrarBajasEnDatosPersonales ? "checked" : ""} onchange="toggleMostrarBajasDatosPersonales(this.checked)">
+            Mostrar bajas / pases
+          </label>
+        </div>
+        <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="imprimirDatosPersonalesA4()">
+          🖨️ Imprimir / PDF Datos Personales
+        </button>
+      </div>
+    `;
+    cont.innerHTML = subTabsHTML + toolbarDP + construirHTMLGrillaDatosPersonales(false);
+    return;
+  }
 
   const mes = inicializarMesRegistroDefault();
   const datos = calcularDatosCierreMensual(mes);
@@ -563,7 +809,7 @@ function renderVistaRegistroMensual() {
     </div>
   `;
 
-  cont.innerHTML = toolbarHTML + construirHTMLContenidoRegistroMensual(datos, false);
+  cont.innerHTML = subTabsHTML + toolbarHTML + construirHTMLContenidoRegistroMensual(datos, false);
 }
 
 function imprimirRegistroMensualA4() {
@@ -572,6 +818,16 @@ function imprimirRegistroMensualA4() {
   const mes = inicializarMesRegistroDefault();
   const datos = calcularDatosCierreMensual(mes);
   root.innerHTML = construirHTMLContenidoRegistroMensual(datos, true);
+  document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda");
+  document.body.classList.add("print-mode-registro");
+  window.print();
+  setTimeout(() => document.body.classList.remove("print-mode-registro"), 600);
+}
+
+function imprimirDatosPersonalesA4() {
+  const root = document.getElementById("printRegistroRoot");
+  if (!root) return;
+  root.innerHTML = construirHTMLGrillaDatosPersonales(true);
   document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda");
   document.body.classList.add("print-mode-registro");
   window.print();

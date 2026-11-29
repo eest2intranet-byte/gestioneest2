@@ -697,6 +697,11 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
       fechaMovimiento: e.fecha_movimiento || "",
       cursoDestino: e.curso_destino || "",
       fechaIngreso: e.fecha_ingreso || "",
+      fechaNacimiento: e.fecha_nacimiento || "",
+      nacionalidad: e.nacionalidad || "",
+      numeroLegajo: e.numero_legajo || "",
+      tipoDocumento: e.tipo_documento || "DNI",
+      domicilio: e.domicilio || "",
       dni: e.dni || "",
       adultoResponsable: e.adulto_responsable || "",
       emailFamilia: e.email_familia || "",
@@ -1706,6 +1711,28 @@ async function manejarAccionSupabase(payload) {
 
     await sbRegistrarAuditoria("MOVIMIENTO_MATRICULA", cursoNom, `${estRow.nombre}: ${mv.estado} (${mv.fechaMovimiento || "s/f"})`);
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+  }
+
+  if (accion === "guardarDatosPersonalesEstudiante") {
+    const estId = sbContexto.filaAEstId[Number(payload.filaHoja)];
+    const estRow = estId ? sbContexto.estIdObj[estId] : null;
+    if (!estId || !estRow) throw new Error("Estudiante no encontrado.");
+
+    const dp = payload.datosPersonales || {};
+    const upd = {};
+    if (dp.fechaNacimiento !== undefined) upd.fecha_nacimiento = String(dp.fechaNacimiento || "").trim();
+    if (dp.nacionalidad !== undefined) upd.nacionalidad = String(dp.nacionalidad || "").trim().toUpperCase();
+    if (dp.numeroLegajo !== undefined) upd.numero_legajo = String(dp.numeroLegajo || "").trim().toUpperCase();
+    if (dp.tipoDocumento !== undefined) upd.tipo_documento = String(dp.tipoDocumento || "DNI").trim().toUpperCase();
+    if (dp.dni !== undefined) upd.dni = sbLimpiarDni(dp.dni);
+    if (dp.domicilio !== undefined) upd.domicilio = String(dp.domicilio || "").trim().toUpperCase();
+    if (dp.telefonoFamilia !== undefined) upd.telefono_familia = String(dp.telefonoFamilia || "").trim();
+
+    const { error: errUpd } = await sb.from("estudiantes").update(upd).eq("id", estId);
+    if (errUpd) throw errUpd;
+
+    Object.assign(estRow, upd);
+    return { ok: true, actualizado: upd };
   }
 
   throw new Error("Acción no implementada en Supabase: " + accion);

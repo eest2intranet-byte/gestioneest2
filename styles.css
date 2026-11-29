@@ -2994,3 +2994,109 @@ table.app-table th {
     padding: 3px 4px !important;
   }
 }
+
+.reg-subtabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.reg-subtab-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.reg-subtab-btn:hover {
+  border-color: #1e3a8a;
+  color: #1e3a8a;
+}
+
+.reg-subtab-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+}
+
+.reg-dp-table td {
+  padding: 4px 5px !important;
+  vertical-align: middle;
+}
+
+.dp-edad-cell {
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 900;
+  font-size: 13px;
+  user-select: none;
+}
+
+.dp-inp {
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.15s ease, background-color 0.25s ease;
+}
+
+.dp-inp:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.dp-inp-center {
+  text-align: center;
+}
+
+.dp-doc-wrap {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.dp-sel-doc {
+  width: 58px;
+  padding: 5px 3px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f8fafc;
+  color: #1e293b;
+  flex-shrink: 0;
+}
+
+.dp-saving {
+  border-color: #f59e0b !important;
+  background: #fffbeb !important;
+}
+
+.dp-saved {
+  border-color: #16a34a !important;
+  background: #f0fdf4 !important;
+}
+
+@media print {
+  body.print-mode-registro table.reg-dp-table {
+    font-size: 9px !important;
+  }
+  body.print-mode-registro table.reg-dp-table th,
+  body.print-mode-registro table.reg-dp-table td {
+    padding: 3px 4px !important;
+  }
+}
