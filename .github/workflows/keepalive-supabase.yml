@@ -1,0 +1,21 @@
+name: Mantener Supabase Activo (EEST N°2)
+
+on:
+  schedule:
+    # Se ejecuta automáticamente cada 4 días a las 10:00 UTC (07:00 hora Argentina)
+    - cron: '0 10 */4 * *'
+  # Permite ejecutarlo manualmente desde la pestaña Actions de GitHub para probarlo ahora
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar base de datos para evitar pausa por inactividad (7 días)
+        run: |
+          echo "Enviando ping a Supabase..."
+          curl -fsS "https://mhfmvswpaxgewmuukjdk.supabase.co/rest/v1/ciclos_lectivos?select=ciclo&limit=1" \
+            -H "apikey: sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf" \
+            -H "Authorization: Bearer sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf"
+          echo ""
+          echo "Ping exitoso: Supabase sigue activo."
