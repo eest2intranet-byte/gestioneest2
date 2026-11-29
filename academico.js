@@ -1183,7 +1183,7 @@ async function renumerarOrdenEstudiantesCurso(silencioso = false) {
   }
 
   try {
-    mostrarToast("⏳ Corrigiendo numeración y sincronizando con Sheets...");
+    mostrarToast("⏳ Corrigiendo numeración y sincronizando...");
 
     const respLote = await fetch(scriptUrl, {
       method: "POST",
@@ -2203,7 +2203,7 @@ async function guardarAsistenciaEnSheets(abrirWspDespues = false) {
   try {
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "⏳ Guardando en Sheets...";
+      btn.textContent = "⏳ Guardando...";
     }
     const resp = await fetch(scriptUrl, {
       method: "POST",
@@ -2216,7 +2216,7 @@ async function guardarAsistenciaEnSheets(abrirWspDespues = false) {
     asistenciaActual = seleccionCongelada;
     materiasSinProfesorActual = sinProfCongelado;
     aplicarDatosRecibidos(json.data, true);
-    mostrarToast("✅ Asistencia guardada en Google Sheets");
+    mostrarToast("✅ Asistencia guardada");
     if (abrirWspDespues) {
       abrirWhatsAppBusinessDirecto(mensajeCongelado);
     }
@@ -2365,7 +2365,7 @@ function construirBannerMigracionDicFebHTML() {
   return `
     <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
       <div style="font-size:12px; color:#1e3a8a; font-weight:700;">
-        📌 Este curso todavía usa 6 columnas por materia. Actualizalo para habilitar las columnas de <b>Intensificación Diciembre y Febrero</b> en Google Sheets sin perder ninguna nota.
+        📌 Este curso todavía usa 6 columnas por materia. Actualizalo para habilitar <b>Intensificación Diciembre y Febrero</b> sin perder ninguna nota.
       </div>
       <button type="button" class="btn-main btn-print-blue" style="padding:7px 12px; font-size:12px;" onclick="migrarCursoAColumnasDicFeb()">
         🔄 Habilitar Diciembre y Febrero en este Curso
@@ -2382,7 +2382,7 @@ Todas las notas e inasistencias ya cargadas se conservan intactas.`)) {
     return;
   }
   try {
-    mostrarToast("⏳ Actualizando columnas de Diciembre y Febrero en Sheets...", 5000);
+    mostrarToast("⏳ Actualizando columnas de Diciembre y Febrero...", 5000);
     const resp = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -2435,7 +2435,7 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
 
   let motivoBloqueo = "Se calcula automáticamente";
   if (esFam) motivoBloqueo = "Modo lectura para familias";
-  else if (sinColumnaMigrada) motivoBloqueo = "Tocá 'Habilitar Diciembre y Febrero' arriba para activar esta columna en Sheets";
+  else if (sinColumnaMigrada) motivoBloqueo = "Tocá 'Habilitar Diciembre y Febrero' arriba para activar esta columna";
   else if (esCampoInt1 && int1BloqueadoPorRegla) motivoBloqueo = "Solo disponible si el 1° Cuatrimestre es 6 o menos";
   else if (esCampoDic && dicBloqueadoPorRegla) motivoBloqueo = "Solo se habilita si el estudiante debe intensificar (1°C o 2°C menor a 7)";
   else if (esCampoFeb && febBloqueadoPorRegla) motivoBloqueo = "Solo se habilita si debe intensificar y no aprobó en Diciembre (4 o más)";
@@ -4197,7 +4197,7 @@ function renderVistaActas() {
       </button>
       ${!enBlanco ? `
       <button type="button" class="btn-main btn-w4b" style="flex:1;" onclick="guardarActaActualEnSheet()">
-        💾 Registrar Acta en Google Sheets (Libro Digital)
+        💾 Registrar Acta en Libro Digital
       </button>` : ''}
     </div>
 
@@ -4286,7 +4286,7 @@ async function guardarActaActualEnSheet() {
     if (!json.ok) throw new Error(json.error);
 
     aplicarDatosRecibidos(json.data, true);
-    mostrarToast("✅ Acta registrada en Google Sheets");
+    mostrarToast("✅ Acta registrada en Libro Digital");
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4000);
   }
@@ -4538,7 +4538,7 @@ async function eliminarMateriaActual() {
   const mat = (estado.materias || []).find(m => m.indice === idxMat);
   if (!mat) return;
 
-  const ok = confirm(`⚠️ ¿Seguro que querés ELIMINAR la materia "${mat.nombre}" y todas sus columnas de calificaciones en Google Sheets?\n\nEsta acción no se puede deshacer.`);
+  const ok = confirm(`⚠️ ¿Seguro que querés ELIMINAR la materia "${mat.nombre}" y todas sus calificaciones?\n\nEsta acción no se puede deshacer.`);
   if (!ok) return;
 
   try {

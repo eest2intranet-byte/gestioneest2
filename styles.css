@@ -3188,3 +3188,12 @@ table.app-table th {
     padding: 8px 10px !important;
   }
 }
+
+.pd-grp-tag {
+  display: block;
+  font-size: 7px;
+  font-weight: 900;
+  color: #1e3a8a;
+  margin-top: 1px;
+  letter-spacing: 0.2px;
+}

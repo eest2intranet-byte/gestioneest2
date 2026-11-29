@@ -1399,7 +1399,7 @@ async function guardarClasificacionCursoModal() {
     poblarSelectorCursosAgrupado(estado.cursos, estado.cursoActual);
     cerrarClasificadorCursoModal();
     renderTarjetasCursosEnModal();
-    mostrarToast("✅ Clasificación guardada en Google Sheets");
+    mostrarToast("✅ Clasificación guardada");
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4000);
   } finally {
@@ -1421,7 +1421,7 @@ async function confirmarEliminarCurso(nombreCurso) {
     return;
   }
   const limpio = nombreCurso.replace(/_/g, " ");
-  const ok = confirm(`⚠️ ¿Seguro que querés ELIMINAR por completo el curso "${limpio}" de Google Sheets?\n\nSe borrará su hoja de calificaciones y su configuración de horarios.`);
+  const ok = confirm(`⚠️ ¿Seguro que querés ELIMINAR por completo el curso "${limpio}"?\n\nSe borrarán sus calificaciones, asistencias y configuración de horarios.`);
   if (!ok) return;
 
   try {
@@ -1496,7 +1496,7 @@ async function ejecutarCreacionNuevoCurso() {
   const btn = document.getElementById("btnConfirmarCrearCurso");
   try {
     btn.disabled = true;
-    btn.textContent = "⏳ Creando curso en Google Sheets...";
+    btn.textContent = "⏳ Creando curso...";
 
     const resp = await fetch(scriptUrl, {
       method: "POST",
@@ -2464,7 +2464,7 @@ async function guardarHorarioEnGoogleSheet() {
     aplicarDatosRecibidos(json.data, true);
     cerrarModalConfigHorario();
     mostrarVista("parte");
-    mostrarToast("✅ Horario guardado en Google Sheets");
+    mostrarToast("✅ Horario guardado");
   } catch (err) {
     mostrarToast("⚠️ Error: " + err.message, 4000);
   }
@@ -2556,7 +2556,7 @@ function actualizarSubtituloHeader() {
 
 async function cargarDatosDesdeSheet(nombreCurso, mostrarSelectorInicial = false) {
   try {
-    document.getElementById("statusSubtitle").textContent = "Sincronizando con Google Sheets...";
+    document.getElementById("statusSubtitle").textContent = "Sincronizando datos...";
     const resp = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -2864,14 +2864,14 @@ async function crearNuevoCicloLectivoUI() {
   const activarNuevo = document.getElementById("chkActivarNuevoCiclo")?.checked || false;
   if (!anio) return mostrarToast("Ingresá el año del nuevo ciclo lectivo");
 
-  const ok = confirm(`¿Crear la planilla del Ciclo ${anio} (Mar ${anio} - Feb ${Number(anio) + 1}) en la carpeta "Intranet de la Escuela"?
+  const ok = confirm(`¿Crear el Ciclo Lectivo ${anio} (Mar ${anio} - Feb ${Number(anio) + 1}) en la base de datos?
 
 Se copiará la estructura de cursos y horarios desde ${cicloBase}, sin estudiantes.`);
   if (!ok) return;
 
   const btn = document.getElementById("btnCrearNuevoCiclo");
   try {
-    if (btn) { btn.disabled = true; btn.textContent = "Creando planilla en Drive..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "Creando ciclo lectivo..."; }
     const resp = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -2888,7 +2888,7 @@ Se copiará la estructura de cursos y horarios desde ${cicloBase}, sin estudiant
     aplicarDatosRecibidos(json.data, false);
     renderTablaCiclosModal();
     poblarSelectoresPaseModal();
-    mostrarToast(`Ciclo ${anio} creado en "Intranet de la Escuela" (${json.resultado.cursosCopiados} cursos copiados)`, 4500);
+    mostrarToast(`Ciclo ${anio} creado (${json.resultado.cursosCopiados} cursos copiados)`, 4500);
   } catch (err) {
     mostrarToast("Error: " + err.message, 4500);
   } finally {

@@ -224,7 +224,7 @@ function obtenerHTMLGuiaPorTab(tabId) {
         <ol>
           <li>Elegí el <b>Curso</b> arriba y seleccioná tu <b>Materia</b> en el desplegable.</li>
           <li>Cargá las <b>Valoraciones Preliminares</b> (1° y 2° Val.: <b>TEA / TEP / TED</b>) y las <b>Calificaciones Cuatrimestrales</b> (1°C y 2°C: escala <b>1 a 10</b> o <b>AUS</b>).</li>
-          <li>Los cambios se <b>guardan automáticamente</b> en Google Sheets agrupados en lote (vas a ver el aviso <i>✅ Guardado</i>).</li>
+          <li>Los cambios se <b>guardan automáticamente</b> en la base de datos agrupados en lote (vas a ver el aviso <i>✅ Guardado</i>).</li>
           <li><b>Intensificación 1°C:</b> se habilita automáticamente solo para estudiantes con 6 o menos en el 1° cuatrimestre (escala 7 a 10).</li>
           <li><b>Intensificación Diciembre y Febrero:</b> se habilitan solo para quienes deban intensificar (1°C o 2°C menor a 7). Se aprueba con <b>4 a 10</b>; si aún no aprueba, consigná <b>CI</b> (Continúa Intensificando).</li>
           <li><b>Calificación Final y Taller de Ciclo Básico:</b> se calculan solos según la normativa (promedio si ambos cuatrimestres son 7 o más; o la nota de acreditación de Diciembre/Febrero).</li>

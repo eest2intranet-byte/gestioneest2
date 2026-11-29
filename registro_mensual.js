@@ -871,3 +871,32 @@ function imprimirDatosPersonalesA4() {
     setOrientacionImpresionTemporal("");
   }, 600);
 }
+
+
+// Mostrar automáticamente el Grupo seleccionado debajo del turno en el Parte Diario imprimible
+(function parchearGrupoEnParteDiario() {
+  if (typeof window.construirDatosParteDinamico === "function" && !window.construirDatosParteDinamico._conGrupoTag) {
+    const origConstruir = window.construirDatosParteDinamico;
+    const wrapped = function() {
+      const dias = origConstruir.apply(this, arguments);
+      if (Array.isArray(dias)) {
+        dias.forEach(d => {
+          (d.subjects || []).forEach(s => {
+            const grp = String(s.grupo || "").trim().toUpperCase();
+            if (
+              s.isTaller &&
+              grp &&
+              !["TEORÍA", "TEORIA", "TEO", "CURSO", "SIN ASIGNAR", "TALLER"].includes(grp) &&
+              !String(s.shift || "").toUpperCase().includes(grp)
+            ) {
+              s.shift = `${s.shift}<span class="pd-grp-tag">${escHtml(grp)}</span>`;
+            }
+          });
+        });
+      }
+      return dias;
+    };
+    wrapped._conGrupoTag = true;
+    window.construirDatosParteDinamico = wrapped;
+  }
+})();
