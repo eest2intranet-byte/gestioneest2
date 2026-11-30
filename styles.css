@@ -1883,11 +1883,11 @@ table.app-table th {
   border: none;
   border-right: 1px solid #333;
   border-bottom: 1px solid #555;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: bold;
   text-align: center;
   padding: 0;
-  height: 17px;
+  height: 15.5px;
   white-space: nowrap;
 }
 
@@ -1896,17 +1896,23 @@ table.app-table th {
 
 .pd-pat-subtable th {
   background: #d8e2ef;
-  font-size: 7.5px;
+  font-size: 6.1px;
   font-weight: 900;
-  height: 16px;
+  line-height: 1.05;
+  letter-spacing: -0.2px;
+  height: 19px;
+  padding: 1px 0.5px;
   color: #000;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
 }
 
 .pd-pat-label {
-  width: 14px !important;
+  width: 11px !important;
   font-weight: 900 !important;
   background: #e4e4e4;
-  font-size: 9.5px !important;
+  font-size: 8.5px !important;
   color: #000;
 }
 
@@ -3129,13 +3135,14 @@ table.app-table th {
     border: none !important;
   }
 
-  /* Parte Diario A4: aprovecha todo el largo (287mm de 291mm útiles) sin recortar pares ni generar hojas en blanco */
+  /* Parte Diario A4: aprovecha todo el largo (287mm de 291mm útiles) sin recortar bordes ni generar hojas en blanco */
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-page {
     width: 100% !important;
     height: 287mm !important;
     max-height: 287mm !important;
     margin: 0 !important;
-    padding: 1.5mm 2mm !important;
+    padding: 1.5mm 2mm 2.2mm 2mm !important;
+    box-sizing: border-box !important;
     box-shadow: none !important;
     overflow: hidden !important;
     page-break-inside: avoid !important;
@@ -3144,7 +3151,8 @@ table.app-table th {
 
   /* Hojas impares (Frente / Firmas): estiran los bloques de días para aprovechar el 100% del alto */
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p1 {
-    gap: 2.2mm !important;
+    gap: 2mm !important;
+    padding-bottom: 0.5mm !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p1 .pd-day-block-p1 {
@@ -3158,23 +3166,74 @@ table.app-table th {
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-asist-row > td {
-    height: 64px !important;
+    height: 66px !important;
+    padding: 0 !important;
   }
 
-  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-subtable th,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-subtable th {
+    height: 20px !important;
+    font-size: 6px !important;
+    line-height: 1.05 !important;
+    letter-spacing: -0.25px !important;
+    padding: 1px 0.5px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+  }
+
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-subtable td {
-    height: 15.5px !important;
-    font-size: 9px !important;
+    height: 15px !important;
+    font-size: 8.8px !important;
+    padding: 0 !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-pat-label {
+    width: 11px !important;
+    font-size: 8.2px !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-general-notes-box {
-    height: 52mm !important;
+    height: 50mm !important;
   }
 
-  /* Hojas pares (Dorso / Ausentes): caben enteras con la barra de Firma PR al pie sin cortarse */
+  /* Hojas pares (Dorso / Ausentes): caben enteras con la barra de Firma PR y el borde inferior completo */
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 {
-    gap: 1.5mm !important;
+    gap: 1.3mm !important;
     justify-content: space-between !important;
+    padding-bottom: 1mm !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 {
+    flex: 1 1 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    border-bottom: 1.5px solid #000 !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 th {
+    height: 14px !important;
+    font-size: 8.5px !important;
+    padding: 1px 2px !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 td {
+    height: auto !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-shift-title {
+    padding: 1px 3px !important;
+    font-size: 6.9px !important;
+    line-height: 1.15 !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-student-line {
+    font-size: 7.3px !important;
+    line-height: 1.15 !important;
+    padding-bottom: 0.5px !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-signatures-bar {
+    height: 21px !important;
   }
 
   /* Datos Personales en A4 Horizontal (Landscape) */
