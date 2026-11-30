@@ -2530,12 +2530,13 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
   else if (esCampoDic && dicBloqueadoPorRegla) motivoBloqueo = "Solo se habilita si el estudiante debe intensificar (1°C o 2°C menor a 7)";
   else if (esCampoFeb && febBloqueadoPorRegla) motivoBloqueo = "Solo se habilita si debe intensificar y no aprobó en Diciembre (4 o más)";
 
+  const attrData = `data-nota-fila="${filaHoja}" data-nota-col="${colHoja}" data-nota-key="${claveCampo}" data-nota-resumen="${esResumenTaller ? "1" : "0"}" data-nota-ro="${esFam ? "1" : "0"}"`;
   const attrDisabled = estaBloqueado
     ? `disabled style="cursor:not-allowed; opacity:${(dicBloqueadoPorRegla || febBloqueadoPorRegla || sinColumnaMigrada) ? '0.45' : '0.9'};" title="${motivoBloqueo}"`
     : "";
 
   if (tipo === "val") {
-    return `<select class="${clColor}" ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">
+    return `<select class="${clColor}" ${attrData} ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">
       <option value="" ${v === "" ? "selected" : ""}>-</option>
       <option value="TEA" ${v === "TEA" ? "selected" : ""}>TEA</option>
       <option value="TEP" ${v === "TEP" ? "selected" : ""}>TEP</option>
@@ -2549,7 +2550,7 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
     if (v !== "") {
       opts += `<option value="${v}" selected>${v}</option>`;
     }
-    return `<select class="${clColor}" ${attrDisabled}>${opts}</select>`;
+    return `<select class="${clColor}" ${attrData} ${attrDisabled}>${opts}</select>`;
   }
 
   if (esCampoInt1 && !esResumenTaller) {
@@ -2560,7 +2561,7 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
     if (v !== "" && !escalaInt1.includes(v)) {
       opts += `<option value="${v}" selected>${v}</option>`;
     }
-    return `<select class="${clColor}" ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
+    return `<select class="${clColor}" ${attrData} ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
   }
 
   if ((esCampoDic || esCampoFeb) && !esResumenTaller) {
@@ -2569,14 +2570,14 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
     }
     opts += `<option value="CI" ${v === "CI" ? "selected" : ""}>CI</option>`;
     opts += `<option value="AUS" ${v === "AUS" ? "selected" : ""}>AUS</option>`;
-    return `<select class="${clColor}" ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
+    return `<select class="${clColor}" ${attrData} ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
   }
 
   for (let n = 10; n >= 1; n--) {
     opts += `<option value="${n}" ${v === String(n) ? "selected" : ""}>${n}</option>`;
   }
   opts += `<option value="AUS" ${v === "AUS" ? "selected" : ""}>AUS</option>`;
-  return `<select class="${clColor}" ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
+  return `<select class="${clColor}" ${attrData} ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
 }
 
 function renderVistaMateria() {
@@ -4572,6 +4573,88 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+function sincronizarSelectoresNotaEnDOM(filaHoja) {
+  const numFila = Number(filaHoja);
+  const aluLocal = (estado.estudiantes || []).find(e => e.filaHoja === numFila);
+  if (!aluLocal || !aluLocal.notas) return;
+
+  const selects = document.querySelectorAll(`select[data-nota-fila="${numFila}"]`);
+  selects.forEach(sel => {
+    // Nunca tocar ni cerrar el desplegable que el usuario tiene abierto/enfocado ahora mismo
+    if (document.activeElement === sel) return;
+
+    const colHoja = Number(sel.dataset.notaCol);
+    const key = sel.dataset.notaKey || "";
+    const esResumenTaller = sel.dataset.notaResumen === "1";
+    const soloLectura = sel.dataset.notaRo === "1";
+    const sinColumnaMigrada = (colHoja === -1);
+
+    let mat = null;
+    for (const m of (estado.materias || [])) {
+      const scMatch = SUB_CAMPOS.find(sc => sc.key === key && obtenerColumnaHojaSubCampo(m, sc) === colHoja);
+      if (scMatch) { mat = m; break; }
+    }
+    if (!mat) return;
+
+    const notasMat = aluLocal.notas[mat.indice] || {};
+    const v = String(notasMat[key] || "").toUpperCase().trim().replace(",", ".");
+
+    // Actualizar valor y color en el lugar
+    if (key === "final") {
+      sel.innerHTML = `<option value="" ${v === "" ? "selected" : ""}>-</option>` + (v !== "" ? `<option value="${v}" selected>${v}</option>` : "");
+      sel.className = obtenerClaseColorNota(v);
+    } else if (sel.value !== v) {
+      if (v !== "" && ![...sel.options].some(o => o.value === v)) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        sel.appendChild(opt);
+      }
+      sel.value = v;
+      sel.className = obtenerClaseColorNota(v);
+    } else {
+      sel.className = obtenerClaseColorNota(v);
+    }
+
+    // Actualizar bloqueos condicionales (int1, intDic, intFeb) sin redibujar toda la página
+    if (key === "int1" || key === "intDic" || key === "intFeb") {
+      let bloqueadoRegla = false;
+      let motivo = "";
+      if (key === "int1") {
+        const valC1 = notasMat.cal1;
+        const notaNumC1 = parsearNotaNumerica(valC1);
+        const valUpC1 = String(valC1 || "").toUpperCase().trim();
+        if ((!isNaN(notaNumC1) && notaNumC1 >= 7) || valUpC1 === "TEA") {
+          bloqueadoRegla = true;
+          motivo = "Solo disponible si el 1° Cuatrimestre es 6 o menos";
+        }
+      } else if (key === "intDic") {
+        if (!debeIntensificarMateria(notasMat)) {
+          bloqueadoRegla = true;
+          motivo = "Solo se habilita si el estudiante debe intensificar (1°C o 2°C menor a 7)";
+        }
+      } else if (key === "intFeb") {
+        if (!debeIntensificarFebrero(notasMat)) {
+          bloqueadoRegla = true;
+          motivo = "Solo se habilita si debe intensificar y no aprobó en Diciembre (4 o más)";
+        }
+      }
+
+      const estaBloq = soloLectura || esResumenTaller || sinColumnaMigrada || bloqueadoRegla;
+      sel.disabled = estaBloq;
+      if (estaBloq) {
+        sel.style.cursor = "not-allowed";
+        sel.style.opacity = ((key === "intDic" || key === "intFeb" || sinColumnaMigrada) && bloqueadoRegla) ? "0.45" : "0.9";
+        sel.title = motivo || (soloLectura ? "Modo lectura" : "Se calcula automáticamente");
+      } else {
+        sel.style.cursor = "";
+        sel.style.opacity = "";
+        sel.title = "";
+      }
+    }
+  });
+}
+
 function guardarCeldaRemota(filaHoja, columnaHoja, selectElem) {
   if (typeof esRolFamiliaActual === "function" && esRolFamiliaActual()) return;
   const val = selectElem.value;
@@ -4601,14 +4684,11 @@ function guardarCeldaRemota(filaHoja, columnaHoja, selectElem) {
       recalcularNotasEstudianteLocal(aluLocal, matTocada, scTocado.key);
     }
 
-    // Solo re-renderizar la pestaña visible (las ocultas se marcan sucias para no trabar el celular)
+    // Actualizar en el lugar (Calif. Final, habilitación de intensificaciones y Taller CB)
+    // SIN reconstruir el HTML para no cerrar ni interrumpir el siguiente desplegable
     if (typeof guardarCacheLocalCurso === "function") guardarCacheLocalCurso(estado);
-    if (typeof marcarVistasSucias === "function" && typeof renderizarVistaSiCorresponde === "function") {
-      marcarVistasSucias(vistaActualApp);
-      renderizarVistaSiCorresponde(vistaActualApp);
-    } else {
-      renderVistaMateria();
-    }
+    if (typeof marcarVistasSucias === "function") marcarVistasSucias(vistaActualApp);
+    sincronizarSelectoresNotaEnDOM(numFila);
   }
 
   const idxExistente = colaGuardadoCeldas.findIndex(
@@ -4627,14 +4707,14 @@ function guardarCeldaRemota(filaHoja, columnaHoja, selectElem) {
 
   mostrarToast(
     colaGuardadoCeldas.length > 1 ? `⏳ Agrupando ${colaGuardadoCeldas.length} notas...` : "⏳ Guardando...",
-    3500
+    2200
   );
 
-  // Agrupa varios cambios seguidos (450ms) para mandarlos juntos en 1 sola petición
+  // Espera 1.2s de pausa antes de enviar para agrupar varias notas cargadas rápido en 1 solo lote
   clearTimeout(timerDebounceCeldas);
   timerDebounceCeldas = setTimeout(() => {
     procesarColaGuardadoCeldas();
-  }, 450);
+  }, 1200);
 }
 
 async function procesarColaGuardadoCeldas() {
@@ -4668,7 +4748,7 @@ async function procesarColaGuardadoCeldas() {
       if (!json.ok) throw new Error(json.error);
 
       if (estado.cursoActual === cursoLote && json.resultado && json.resultado.notasPorFila) {
-        let huboCambioVisible = false;
+        const filasActualizadas = [];
         Object.keys(json.resultado.notasPorFila).forEach(filaStr => {
           const nf = Number(filaStr);
           const quedaPend = colaGuardadoCeldas.some(t => t.curso === cursoLote && t.filaHoja === nf);
@@ -4676,16 +4756,15 @@ async function procesarColaGuardadoCeldas() {
             const aluLocal = (estado.estudiantes || []).find(e => e.filaHoja === nf);
             if (aluLocal) {
               aluLocal.notas = json.resultado.notasPorFila[filaStr];
-              huboCambioVisible = true;
+              filasActualizadas.push(nf);
             }
           }
         });
-        if (huboCambioVisible) {
+        if (filasActualizadas.length > 0) {
           if (typeof guardarCacheLocalCurso === "function") guardarCacheLocalCurso(estado);
-          if (typeof marcarVistasSucias === "function" && typeof renderizarVistaSiCorresponde === "function") {
-            marcarVistasSucias(vistaActualApp);
-            renderizarVistaSiCorresponde(vistaActualApp);
-          }
+          if (typeof marcarVistasSucias === "function") marcarVistasSucias(vistaActualApp);
+          // Sincronizar solo los valores calculados en el lugar, sin redibujar toda la vista
+          filasActualizadas.forEach(nf => sincronizarSelectoresNotaEnDOM(nf));
         }
       }
     } catch (err) {
@@ -4695,8 +4774,8 @@ async function procesarColaGuardadoCeldas() {
   }
 
   procesandoColaCeldas = false;
-  if (!huboError) {
-    mostrarToast("✅ Guardado");
+  if (!huboError && colaGuardadoCeldas.length === 0) {
+    mostrarToast("✅ Guardado", 1800);
   }
 }
 
