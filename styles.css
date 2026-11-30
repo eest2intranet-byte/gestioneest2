@@ -3540,7 +3540,7 @@ table.app-table th {
 }
 
 /* ============================================================================
-   TEMA OSCURO (DARK MODE) — SIN AFECTAR IMPRESIÓN A4
+   TEMA OSCURO (DARK MODE) — PALETA MODERNA SIN PASTELES CLAROS (NO AFECTA A4)
    ============================================================================ */
 html[data-theme="dark"] {
   --bg: #0b1220;
@@ -3557,6 +3557,7 @@ html[data-theme="dark"] body {
   color: var(--text);
 }
 
+/* Navegación superior */
 html[data-theme="dark"] .nav-tabs {
   background: #111827;
   border-bottom-color: #334155;
@@ -3572,6 +3573,7 @@ html[data-theme="dark"] .nav-tab.active {
   background: #1e293b;
 }
 
+/* Superficies principales y tarjetas */
 html[data-theme="dark"] .panel,
 html[data-theme="dark"] .modal-box,
 html[data-theme="dark"] .home-action-card,
@@ -3600,52 +3602,290 @@ html[data-theme="dark"] .reg-sum-card,
 html[data-theme="dark"] .course-nav-bar,
 html[data-theme="dark"] .course-card-item,
 html[data-theme="dark"] .ayuda-card,
-html[data-theme="dark"] .assign-grp-row {
+html[data-theme="dark"] .assign-grp-row,
+html[data-theme="dark"] .schedule-editor-row,
+html[data-theme="dark"] .sg-day-col,
+html[data-theme="dark"] .sg-card,
+html[data-theme="dark"] .cod-acc-row {
   background: #1e293b !important;
   color: #e2e8f0;
   border-color: #334155 !important;
 }
 
+html[data-theme="dark"] .reg-sum-card-blue,
+html[data-theme="dark"] .ayuda-ra-highlight,
+html[data-theme="dark"] .course-classify-panel {
+  background: rgba(30, 58, 138, 0.25) !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .reg-sum-card h4,
+html[data-theme="dark"] .ayuda-card h3,
+html[data-theme="dark"] .prof-asist-title,
+html[data-theme="dark"] .hmc-label,
+html[data-theme="dark"] .cod-acc-rol strong {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .reg-movs-box,
+html[data-theme="dark"] .no-activity-card,
+html[data-theme="dark"] .notif-banner-pending {
+  background: rgba(180, 83, 9, 0.18) !important;
+  border-color: #d97706 !important;
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .no-activity-card strong,
+html[data-theme="dark"] .no-activity-card p {
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .report-config-card {
+  background: rgba(6, 78, 59, 0.26) !important;
+  border-color: #059669 !important;
+  color: #d1fae5 !important;
+}
+
+html[data-theme="dark"] .edit-mode-banner.new-entry {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .edit-mode-banner.saved {
+  background: rgba(30, 64, 175, 0.28) !important;
+  border-color: #3b82f6 !important;
+  color: #bfdbfe !important;
+}
+
+html[data-theme="dark"] .section-divider-banner.divider-teoria {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-left-color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .section-divider-banner.divider-taller {
+  background: rgba(30, 64, 175, 0.28) !important;
+  color: #93c5fd !important;
+  border-left-color: #3b82f6 !important;
+}
+
+/* Textos y etiquetas */
 html[data-theme="dark"] .stu-name,
 html[data-theme="dark"] .hac-body strong,
 html[data-theme="dark"] .course-card-btn strong,
 html[data-theme="dark"] .hist-date,
 html[data-theme="dark"] .reg-kv-row,
 html[data-theme="dark"] .ayuda-card ul,
-html[data-theme="dark"] .ayuda-card ol {
+html[data-theme="dark"] .ayuda-card ol,
+html[data-theme="dark"] .assign-grp-name,
+html[data-theme="dark"] .sg-mat,
+html[data-theme="dark"] .bar-month-val {
   color: #f1f5f9 !important;
 }
 
 html[data-theme="dark"] .hac-body small,
 html[data-theme="dark"] .course-card-btn small,
-html[data-theme="dark"] .form-group label {
+html[data-theme="dark"] .form-group label,
+html[data-theme="dark"] .mini-field label,
+html[data-theme="dark"] .bar-month-lbl,
+html[data-theme="dark"] .tachados-title {
   color: #94a3b8 !important;
 }
 
+/* Inputs, selects y textareas (incluye .mini-field de Materias y Alumno) */
 html[data-theme="dark"] .form-group input,
 html[data-theme="dark"] .form-group select,
 html[data-theme="dark"] .form-group textarea,
+html[data-theme="dark"] .mini-field select,
+html[data-theme="dark"] .mini-field input,
 html[data-theme="dark"] .dp-inp,
 html[data-theme="dark"] .dp-sel-doc,
 html[data-theme="dark"] .course-nav-search,
 html[data-theme="dark"] .header-controls select,
 html[data-theme="dark"] .cfg-section-box input,
-html[data-theme="dark"] .cfg-section-box select {
-  background: #0f172a !important;
+html[data-theme="dark"] .cfg-section-box select,
+html[data-theme="dark"] .assign-grp-select,
+html[data-theme="dark"] .schedule-editor-row input,
+html[data-theme="dark"] .schedule-editor-row select,
+html[data-theme="dark"] .pd-toolbar select,
+html[data-theme="dark"] .pd-toolbar input,
+html[data-theme="dark"] #regSelectMes,
+html[data-theme="dark"] #filtroHistorialTurno,
+html[data-theme="dark"] .panel input[type="number"],
+html[data-theme="dark"] .panel select {
+  background-color: #0f172a !important;
   color: #f1f5f9 !important;
   border-color: #475569 !important;
 }
 
+html[data-theme="dark"] .mini-field select:disabled,
+html[data-theme="dark"] .mini-field input:disabled {
+  background-color: #172033 !important;
+  color: #64748b !important;
+  border-color: #334155 !important;
+  opacity: 0.85;
+}
+
+/* Colores de calificaciones y valoraciones adaptados a Dark Mode (sin pasteles chillones) */
+html[data-theme="dark"] .val-TEA,
+html[data-theme="dark"] .cal-azul {
+  background-color: rgba(37, 99, 235, 0.24) !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .val-TEP,
+html[data-theme="dark"] .cal-verde {
+  background-color: rgba(22, 163, 74, 0.22) !important;
+  color: #86efac !important;
+  border-color: #22c55e !important;
+}
+
+html[data-theme="dark"] .val-TED,
+html[data-theme="dark"] .cal-rojo {
+  background-color: rgba(220, 38, 38, 0.24) !important;
+  color: #fca5a5 !important;
+  border-color: #ef4444 !important;
+}
+
+html[data-theme="dark"] .val-CI {
+  background-color: rgba(217, 119, 6, 0.24) !important;
+  color: #fcd34d !important;
+  border-color: #f59e0b !important;
+}
+
+/* Contadores P/A/J/T en Asistencia */
+html[data-theme="dark"] .stat-mat {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #475569;
+}
+html[data-theme="dark"] .stat-p {
+  background: rgba(22, 163, 74, 0.22) !important;
+  color: #86efac !important;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+html[data-theme="dark"] .stat-a {
+  background: rgba(220, 38, 38, 0.22) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+html[data-theme="dark"] .stat-j {
+  background: rgba(124, 58, 237, 0.24) !important;
+  color: #c4b5fd !important;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+}
+html[data-theme="dark"] .stat-t {
+  background: rgba(217, 119, 6, 0.24) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+/* Filas de asistencia marcadas */
+html[data-theme="dark"] .asist-student-row.status-A {
+  background: rgba(153, 27, 27, 0.24) !important;
+  border-color: #ef4444 !important;
+}
+html[data-theme="dark"] .asist-student-row.status-J {
+  background: rgba(109, 40, 217, 0.24) !important;
+  border-color: #8b5cf6 !important;
+}
+html[data-theme="dark"] .asist-student-row.status-T {
+  background: rgba(180, 83, 9, 0.24) !important;
+  border-color: #f59e0b !important;
+}
+html[data-theme="dark"] .pat-btn:not(.active-P):not(.active-A):not(.active-J):not(.active-T) {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+  border-color: #475569 !important;
+}
+
+/* Badges y etiquetas */
+html[data-theme="dark"] .badge-grp,
+html[data-theme="dark"] .tag-tipo-taller,
+html[data-theme="dark"] .badge-mov-pase-int {
+  background: rgba(37, 99, 235, 0.25) !important;
+  color: #93c5fd !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+
+html[data-theme="dark"] .badge-ok {
+  background: rgba(22, 163, 74, 0.24) !important;
+  color: #86efac !important;
+  border: 1px solid rgba(34, 197, 94, 0.45) !important;
+}
+
+html[data-theme="dark"] .badge-warn,
+html[data-theme="dark"] .badge-mov-sinmotivo {
+  background: rgba(217, 119, 6, 0.25) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+
+html[data-theme="dark"] .badge-danger {
+  background: rgba(220, 38, 38, 0.25) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.45) !important;
+}
+
+html[data-theme="dark"] .tag-tipo-teoria,
+html[data-theme="dark"] .badge-mov-baja {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+  border: 1px solid #475569 !important;
+}
+
+html[data-theme="dark"] .badge-mov-pase-ext {
+  background: rgba(194, 65, 12, 0.28) !important;
+  color: #fdba74 !important;
+  border: 1px solid rgba(249, 115, 22, 0.45) !important;
+}
+
+html[data-theme="dark"] .prof-chk-pill {
+  background: rgba(22, 163, 74, 0.22) !important;
+  border-color: #22c55e !important;
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .prof-chk-pill.sin-profesor {
+  background: rgba(220, 38, 38, 0.22) !important;
+  border-color: #ef4444 !important;
+  color: #fca5a5 !important;
+}
+
+/* Botones outline / danger / success / scope pills */
 html[data-theme="dark"] .btn-outline,
 html[data-theme="dark"] .cfg-theme-btn:not(.active),
 html[data-theme="dark"] .cnav-chip:not(.active),
 html[data-theme="dark"] .reg-subtab-btn:not(.active),
-html[data-theme="dark"] .ayuda-tab-btn:not(.active) {
+html[data-theme="dark"] .ayuda-tab-btn:not(.active),
+html[data-theme="dark"] .scope-pill:not(.active-TODO):not(.active-TALLER):not(.active-TEORIA),
+html[data-theme="dark"] .btn-strike-mini {
   background: #1e293b !important;
   color: #e2e8f0 !important;
   border-color: #475569 !important;
 }
 
+html[data-theme="dark"] .btn-danger-outline {
+  background: rgba(153, 27, 27, 0.26) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+}
+
+html[data-theme="dark"] .btn-success-outline {
+  background: rgba(22, 101, 52, 0.26) !important;
+  color: #86efac !important;
+  border-color: rgba(34, 197, 94, 0.55) !important;
+}
+
+html[data-theme="dark"] .info-norm-btn {
+  background: #1e293b !important;
+  color: #93c5fd !important;
+  border-color: #475569 !important;
+}
+
+/* Tablas, filas tachadas y celdas */
 html[data-theme="dark"] table.app-table th {
   background: #1e293b !important;
   color: #e2e8f0 !important;
@@ -3655,6 +3895,20 @@ html[data-theme="dark"] table.app-table th {
 html[data-theme="dark"] table.app-table td {
   border-color: #334155 !important;
   color: #e2e8f0;
+}
+
+html[data-theme="dark"] .fila-tachada {
+  background: #172033 !important;
+  opacity: 0.72;
+}
+
+html[data-theme="dark"] .fila-tachada td {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .dp-edad-cell {
+  background: rgba(30, 58, 138, 0.28) !important;
+  color: #93c5fd !important;
 }
 
 html[data-theme="dark"] .donut-inner {
@@ -3686,6 +3940,128 @@ html[data-theme="dark"] .dual-role-btns {
 
 html[data-theme="dark"] .dual-role-btn:not(.active) {
   color: #cbd5e1;
+}
+
+/* ============================================================================
+   SOBRESCRITURA DE ESTILOS INLINE PASTEL Y TEXTOS OSCUROS EN DARK MODE
+   (Aplica a tarjetas/alertas generadas por JS sin afectar .pd-page ni actas A4)
+   ============================================================================ */
+html[data-theme="dark"] [style*="background:#fff"],
+html[data-theme="dark"] [style*="background: #fff"],
+html[data-theme="dark"] [style*="background:#f8fafc"],
+html[data-theme="dark"] [style*="background: #f8fafc"],
+html[data-theme="dark"] [style*="background:#f1f5f9"],
+html[data-theme="dark"] [style*="background: #f1f5f9"] {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] [style*="background:#eff6ff"],
+html[data-theme="dark"] [style*="background: #eff6ff"],
+html[data-theme="dark"] [style*="background:#e8f0fe"],
+html[data-theme="dark"] [style*="background: #e8f0fe"] {
+  background: rgba(30, 58, 138, 0.28) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+html[data-theme="dark"] [style*="background:#f0fdf4"],
+html[data-theme="dark"] [style*="background: #f0fdf4"],
+html[data-theme="dark"] [style*="background:#ecfdf5"],
+html[data-theme="dark"] [style*="background: #ecfdf5"],
+html[data-theme="dark"] [style*="background:#dcfce7"],
+html[data-theme="dark"] [style*="background: #dcfce7"] {
+  background: rgba(22, 101, 52, 0.24) !important;
+  border-color: rgba(34, 197, 94, 0.4) !important;
+}
+
+html[data-theme="dark"] [style*="background:#fffbeb"],
+html[data-theme="dark"] [style*="background: #fffbeb"],
+html[data-theme="dark"] [style*="background:#fffaf5"],
+html[data-theme="dark"] [style*="background: #fffaf5"],
+html[data-theme="dark"] [style*="background:#ffedd5"],
+html[data-theme="dark"] [style*="background: #ffedd5"] {
+  background: rgba(180, 83, 9, 0.22) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+html[data-theme="dark"] [style*="background:#fef2f2"],
+html[data-theme="dark"] [style*="background: #fef2f2"],
+html[data-theme="dark"] [style*="background:#fee2e2"],
+html[data-theme="dark"] [style*="background: #fee2e2"] {
+  background: rgba(153, 27, 27, 0.24) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
+html[data-theme="dark"] [style*="background:#f5f3ff"],
+html[data-theme="dark"] [style*="background: #f5f3ff"] {
+  background: rgba(109, 40, 217, 0.24) !important;
+  border-color: rgba(167, 139, 250, 0.45) !important;
+}
+
+/* Textos inline oscuros -> luminosos legibles sobre fondo oscuro */
+html[data-theme="dark"] [style*="color:#0f172a"],
+html[data-theme="dark"] [style*="color: #0f172a"],
+html[data-theme="dark"] [style*="color:#1e293b"],
+html[data-theme="dark"] [style*="color: #1e293b"],
+html[data-theme="dark"] [style*="color:#334155"],
+html[data-theme="dark"] [style*="color: #334155"] {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] [style*="color:#475569"],
+html[data-theme="dark"] [style*="color: #475569"],
+html[data-theme="dark"] [style*="color:#64748b"],
+html[data-theme="dark"] [style*="color: #64748b"] {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] [style*="color:#1e3a8a"],
+html[data-theme="dark"] [style*="color: #1e3a8a"],
+html[data-theme="dark"] [style*="color:#0d47a1"],
+html[data-theme="dark"] [style*="color: #0d47a1"],
+html[data-theme="dark"] [style*="color:#1d4ed8"],
+html[data-theme="dark"] [style*="color: #1d4ed8"] {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] [style*="color:#15803d"],
+html[data-theme="dark"] [style*="color: #15803d"],
+html[data-theme="dark"] [style*="color:#166534"],
+html[data-theme="dark"] [style*="color: #166534"],
+html[data-theme="dark"] [style*="color:#065f46"],
+html[data-theme="dark"] [style*="color: #065f46"],
+html[data-theme="dark"] [style*="color:#0f766e"],
+html[data-theme="dark"] [style*="color: #0f766e"] {
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] [style*="color:#92400e"],
+html[data-theme="dark"] [style*="color: #92400e"],
+html[data-theme="dark"] [style*="color:#b45309"],
+html[data-theme="dark"] [style*="color: #b45309"],
+html[data-theme="dark"] [style*="color:#9a3412"],
+html[data-theme="dark"] [style*="color: #9a3412"] {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] [style*="color:#b91c1c"],
+html[data-theme="dark"] [style*="color: #b91c1c"],
+html[data-theme="dark"] [style*="color:#991b1b"],
+html[data-theme="dark"] [style*="color: #991b1b"] {
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] [style*="color:#6d28d9"],
+html[data-theme="dark"] [style*="color: #6d28d9"] {
+  color: #c4b5fd !important;
+}
+
+/* Mantener papel blanco intacto en vistas previas de impresión A4 */
+html[data-theme="dark"] .pd-page,
+html[data-theme="dark"] .acta-preview-sheet,
+html[data-theme="dark"] .comunicado-slip {
+  background: #ffffff !important;
+  color: #000000 !important;
 }
 
 /* En impresión siempre forzar colores claros */
