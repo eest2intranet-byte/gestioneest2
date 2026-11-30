@@ -3727,32 +3727,84 @@ html[data-theme="dark"] .mini-field input:disabled {
   opacity: 0.85;
 }
 
-/* Colores de calificaciones y valoraciones adaptados a Dark Mode (sin pasteles chillones) */
+/* Colores de calificaciones y valoraciones adaptados a Dark Mode (alta especificidad para select/input en Materias y Alumno) */
 html[data-theme="dark"] .val-TEA,
-html[data-theme="dark"] .cal-azul {
-  background-color: rgba(37, 99, 235, 0.24) !important;
+html[data-theme="dark"] .cal-azul,
+html[data-theme="dark"] .panel select.val-TEA,
+html[data-theme="dark"] .panel select.cal-azul,
+html[data-theme="dark"] .panel input.val-TEA,
+html[data-theme="dark"] .panel input.cal-azul,
+html[data-theme="dark"] .mini-field select.val-TEA,
+html[data-theme="dark"] .mini-field select.cal-azul,
+html[data-theme="dark"] .mini-field input.val-TEA,
+html[data-theme="dark"] .mini-field input.cal-azul,
+html[data-theme="dark"] .mini-field select.val-TEA:disabled,
+html[data-theme="dark"] .mini-field select.cal-azul:disabled,
+html[data-theme="dark"] .mini-field input.val-TEA:disabled,
+html[data-theme="dark"] .mini-field input.cal-azul:disabled {
+  background-color: rgba(37, 99, 235, 0.28) !important;
   color: #93c5fd !important;
   border-color: #3b82f6 !important;
+  opacity: 1 !important;
 }
 
 html[data-theme="dark"] .val-TEP,
-html[data-theme="dark"] .cal-verde {
-  background-color: rgba(22, 163, 74, 0.22) !important;
+html[data-theme="dark"] .cal-verde,
+html[data-theme="dark"] .panel select.val-TEP,
+html[data-theme="dark"] .panel select.cal-verde,
+html[data-theme="dark"] .panel input.val-TEP,
+html[data-theme="dark"] .panel input.cal-verde,
+html[data-theme="dark"] .mini-field select.val-TEP,
+html[data-theme="dark"] .mini-field select.cal-verde,
+html[data-theme="dark"] .mini-field input.val-TEP,
+html[data-theme="dark"] .mini-field input.cal-verde,
+html[data-theme="dark"] .mini-field select.val-TEP:disabled,
+html[data-theme="dark"] .mini-field select.cal-verde:disabled,
+html[data-theme="dark"] .mini-field input.val-TEP:disabled,
+html[data-theme="dark"] .mini-field input.cal-verde:disabled {
+  background-color: rgba(22, 163, 74, 0.26) !important;
   color: #86efac !important;
   border-color: #22c55e !important;
+  opacity: 1 !important;
 }
 
 html[data-theme="dark"] .val-TED,
-html[data-theme="dark"] .cal-rojo {
-  background-color: rgba(220, 38, 38, 0.24) !important;
+html[data-theme="dark"] .cal-rojo,
+html[data-theme="dark"] .panel select.val-TED,
+html[data-theme="dark"] .panel select.cal-rojo,
+html[data-theme="dark"] .panel input.val-TED,
+html[data-theme="dark"] .panel input.cal-rojo,
+html[data-theme="dark"] .mini-field select.val-TED,
+html[data-theme="dark"] .mini-field select.cal-rojo,
+html[data-theme="dark"] .mini-field input.val-TED,
+html[data-theme="dark"] .mini-field input.cal-rojo,
+html[data-theme="dark"] .mini-field select.val-TED:disabled,
+html[data-theme="dark"] .mini-field select.cal-rojo:disabled,
+html[data-theme="dark"] .mini-field input.val-TED:disabled,
+html[data-theme="dark"] .mini-field input.cal-rojo:disabled {
+  background-color: rgba(220, 38, 38, 0.28) !important;
   color: #fca5a5 !important;
   border-color: #ef4444 !important;
+  opacity: 1 !important;
 }
 
-html[data-theme="dark"] .val-CI {
-  background-color: rgba(217, 119, 6, 0.24) !important;
+html[data-theme="dark"] .val-CI,
+html[data-theme="dark"] .panel select.val-CI,
+html[data-theme="dark"] .panel input.val-CI,
+html[data-theme="dark"] .mini-field select.val-CI,
+html[data-theme="dark"] .mini-field input.val-CI,
+html[data-theme="dark"] .mini-field select.val-CI:disabled,
+html[data-theme="dark"] .mini-field input.val-CI:disabled {
+  background-color: rgba(217, 119, 6, 0.28) !important;
   color: #fcd34d !important;
   border-color: #f59e0b !important;
+  opacity: 1 !important;
+}
+
+/* Mantener legibles las opciones al abrir el desplegable nativo en Dark Mode */
+html[data-theme="dark"] .mini-field select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
 }
 
 /* Contadores P/A/J/T en Asistencia */
@@ -4056,12 +4108,32 @@ html[data-theme="dark"] [style*="color: #6d28d9"] {
   color: #c4b5fd !important;
 }
 
-/* Mantener papel blanco intacto en vistas previas de impresión A4 */
+/* Mantener papel blanco e interior limpio en vistas previas de impresión A4 (Actas, Parte y Comunicados) */
 html[data-theme="dark"] .pd-page,
 html[data-theme="dark"] .acta-preview-sheet,
 html[data-theme="dark"] .comunicado-slip {
   background: #ffffff !important;
   color: #000000 !important;
+  border-color: #111111 !important;
+}
+
+html[data-theme="dark"] .acta-preview-sheet [style*="background"],
+html[data-theme="dark"] .comunicado-slip [style*="background"] {
+  background: #f3f4f6 !important;
+  border-color: #9ca3af !important;
+  color: #000000 !important;
+}
+
+html[data-theme="dark"] .acta-preview-sheet [style*="color"],
+html[data-theme="dark"] .acta-preview-sheet div,
+html[data-theme="dark"] .acta-preview-sheet p,
+html[data-theme="dark"] .acta-preview-sheet span,
+html[data-theme="dark"] .acta-preview-sheet strong {
+  color: #000000 !important;
+}
+
+html[data-theme="dark"] .pd-page [style*="background"] {
+  background: revert !important;
 }
 
 /* En impresión siempre forzar colores claros */
