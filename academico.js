@@ -1935,10 +1935,18 @@ async function enviarParteImagenWhatsApp() {
   try {
     mostrarToast("⏳ Generando imagen del parte...", 3000);
     const blob = await generarImagenParteDiarioBlob();
-    const fechaSlug = (formatearFechaInput() || "parte").replace(/\//g, "-");
+    const fechaTxt = formatearFechaInput();
+    const fechaSlug = (fechaTxt || "parte").replace(/\//g, "-");
     const cursoSlug = (estado.cursoActual || "curso").replace(/\s+/g, "_");
-    const nombreArchivo = `Parte_${cursoSlug}_${fechaSlug}.png`;
-    const titulo = `Parte Diario ${cursoSlug.replace(/_/g, " ")} (${formatearFechaInput()})`;
+    const turnoRaw = (document.getElementById("asistTurnoGrupo")?.value || "").split("|")[0].trim();
+    const turnoValido = turnoRaw && turnoRaw !== "SIN_CLASES" ? turnoRaw : "";
+    const turnoSlug = turnoValido
+      ? "_" + turnoValido.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")
+      : "";
+    const nombreArchivo = `Parte_${cursoSlug}${turnoSlug}_${fechaSlug}.png`;
+    const titulo = turnoValido
+      ? `Parte Diario ${cursoSlug.replace(/_/g, " ")} — ${turnoValido} (${fechaTxt})`
+      : `Parte Diario ${cursoSlug.replace(/_/g, " ")} (${fechaTxt})`;
     await compartirODescargarImagenPNG(blob, nombreArchivo, titulo, titulo);
   } catch (err) {
     mostrarToast("⚠️ Error al generar imagen: " + err.message, 4000);
