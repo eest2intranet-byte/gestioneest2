@@ -431,9 +431,12 @@ function construirHTMLContenidoRegistroMensual(datos, paraImpresion = false) {
   if (paraImpresion) {
     html += `
       <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-          <div style="font-size:12px; font-weight:800; color:#1e3a8a;">PLANILLA DE CIERRE MENSUAL — REGISTRO ANUAL DE ASISTENCIAS</div>
+        <div class="print-crest-hdr">
+          <img src="logo.png" class="print-crest-md" alt="" onerror="this.style.display='none'">
+          <div>
+            <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+            <div style="font-size:12px; font-weight:800; color:#1e3a8a;">PLANILLA DE CIERRE MENSUAL — REGISTRO ANUAL DE ASISTENCIAS</div>
+          </div>
         </div>
         <div style="text-align:right; font-size:11px; font-weight:700;">
           Curso: ${escHtml(cursoLimpio)} | Ciclo ${escHtml(estado.cicloActual || "2026")}<br>
@@ -598,9 +601,12 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
   if (paraImpresion) {
     html += `
       <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-          <div style="font-size:12px; font-weight:800; color:#1e3a8a;">REGISTRO DE DATOS PERSONALES DE ESTUDIANTES</div>
+        <div class="print-crest-hdr">
+          <img src="logo.png" class="print-crest-md" alt="" onerror="this.style.display='none'">
+          <div>
+            <div style="font-size:14px; font-weight:900; color:#0f172a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+            <div style="font-size:12px; font-weight:800; color:#1e3a8a;">REGISTRO DE DATOS PERSONALES DE ESTUDIANTES</div>
+          </div>
         </div>
         <div style="text-align:right; font-size:11px; font-weight:700;">
           Curso: ${escHtml(cursoLimpio)} | Ciclo ${escHtml(estado.cicloActual || "2026")}<br>

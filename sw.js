@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eest2-supabase-v28';
+const CACHE_NAME = 'eest2-supabase-v29';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS = [
   './ayuda.js',
   './personal_home.js',
   './registro_mensual.js',
-  './manifest.json'
+  './manifest.json',
+  './logo.png'
 ];
 
 self.addEventListener('install', (e) => {

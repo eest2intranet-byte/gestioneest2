@@ -4272,3 +4272,73 @@ html[data-theme="dark"] .btn-quick-wa {
     display: none !important;
   }
 }
+
+
+/* ============================================================================
+   ESCUDO Y MARCA DE AGUA SUTIL EN DOCUMENTOS IMPRIMIBLES (SIN ALTERAR FORMATO)
+   ============================================================================ */
+.print-crest-hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.print-crest-sm {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.print-crest-md {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.pd-page,
+.acta-preview-sheet,
+.comunicado-slip,
+#printRegistroRoot,
+#printAyudaRoot {
+  position: relative;
+}
+
+.pd-page::before,
+.acta-preview-sheet::before,
+.comunicado-slip::before,
+#printRegistroRoot::before,
+#printAyudaRoot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("logo.png");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 86mm auto;
+  opacity: 0.055;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.comunicado-slip::before {
+  background-size: 52mm auto;
+  opacity: 0.05;
+}
+
+.pd-page::before {
+  background-size: 92mm auto;
+  opacity: 0.05;
+}
+
+@media print {
+  .pd-page::before,
+  .acta-preview-sheet::before,
+  .comunicado-slip::before,
+  #printRegistroRoot::before,
+  #printAyudaRoot::before {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

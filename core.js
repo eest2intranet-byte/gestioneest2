@@ -2570,15 +2570,19 @@ async function exportarGrillaHorarioImagen() {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
 
+    const imgEscudo = await cargarImagenEscudoEEST2Canvas();
+
     // Header
     ctx.fillStyle = "#1e3a8a";
     ctx.fillRect(PAD, PAD, CW, 48);
+    dibujarEscudoHeaderCanvas(ctx, PAD + 8, PAD + 5, 38, imgEscudo, true);
+    const xTitGrilla = imgEscudo ? (PAD + 54) : (PAD + 14);
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 16px Arial, sans-serif";
-    ctx.fillText(`HORARIO SEMANAL — CURSO: ${cursoLimpio.toUpperCase()}`, PAD + 14, PAD + 22);
+    ctx.fillText(`HORARIO SEMANAL — CURSO: ${cursoLimpio.toUpperCase()}`, xTitGrilla, PAD + 22);
     ctx.fillStyle = "#bfdbfe";
     ctx.font = "bold 11.5px Arial, sans-serif";
-    ctx.fillText('E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando', PAD + 14, PAD + 39);
+    ctx.fillText('E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando', xTitGrilla, PAD + 39);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#e2e8f0";
@@ -2656,6 +2660,8 @@ async function exportarGrillaHorarioImagen() {
         });
       }
     });
+
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, topGrid + 26, 0.05);
 
     const blob = await canvasABlobPNG(canvas);
     const slug = (estado.cursoActual || "curso").replace(/\s+/g, "_");
@@ -4132,4 +4138,87 @@ function construirBotonesContactoRapidoHTML(tel1, tel2) {
     `);
   }
   return `<div class="quick-contact-bar">${bloques.join("")}</div>`;
+}
+
+
+let _cacheEscudoCanvasPromise = null;
+
+function cargarImagenEscudoEEST2Canvas() {
+  if (_cacheEscudoCanvasPromise) return _cacheEscudoCanvasPromise;
+  _cacheEscudoCanvasPromise = new Promise((resolve) => {
+    const cargar = (src, esFallback) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      let resuelto = false;
+      const fin = (val) => {
+        if (resuelto) return;
+        resuelto = true;
+        resolve(val);
+      };
+      const t = setTimeout(() => {
+        if (!esFallback) cargar(ESCUDO_EEST2_SVG, true);
+        else fin(null);
+      }, 2500);
+      img.onload = () => {
+        clearTimeout(t);
+        fin(img);
+      };
+      img.onerror = () => {
+        clearTimeout(t);
+        if (!esFallback) cargar(ESCUDO_EEST2_SVG, true);
+        else fin(null);
+      };
+      img.src = src;
+    };
+    cargar("logo.png", false);
+  });
+  return _cacheEscudoCanvasPromise;
+}
+
+function dibujarEscudoHeaderCanvas(ctx, x, y, size, img, conFondoBlanco = true) {
+  if (!img) return;
+  ctx.save();
+  if (conFondoBlanco) {
+    ctx.fillStyle = "#ffffff";
+    const r = 6;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + size - r, y);
+    ctx.quadraticCurveTo(x + size, y, x + size, y + r);
+    ctx.lineTo(x + size, y + size - r);
+    ctx.quadraticCurveTo(x + size, y + size, x + size - r, y + size);
+    ctx.lineTo(x + r, y + size);
+    ctx.quadraticCurveTo(x, y + size, x, y + size - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const pad = conFondoBlanco ? 3 : 0;
+  const maxD = size - pad * 2;
+  const ratio = (img.naturalWidth || img.width || 1) / (img.naturalHeight || img.height || 1);
+  let dw = maxD, dh = maxD;
+  if (ratio > 1) dh = maxD / ratio;
+  else dw = maxD * ratio;
+  const dx = x + (size - dw) / 2;
+  const dy = y + (size - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.055) {
+  if (!img) return;
+  const areaH = Math.max(80, H - topOffset - 24);
+  const maxDim = Math.min((W - 80) * 0.36, areaH * 0.72, 230);
+  if (maxDim < 40) return;
+  const ratio = (img.naturalWidth || img.width || 1) / (img.naturalHeight || img.height || 1);
+  let dw = maxDim, dh = maxDim;
+  if (ratio > 1) dh = maxDim / ratio;
+  else dw = maxDim * ratio;
+  const dx = (W - dw) / 2;
+  const dy = topOffset + (areaH - dh) / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
 }

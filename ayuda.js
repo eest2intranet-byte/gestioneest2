@@ -240,9 +240,12 @@ function imprimirGuiaAyudaActual() {
 
   root.innerHTML = `
     <div style="border-bottom:2px solid #1e3a8a; padding-bottom:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <div style="font-size:15px; font-weight:900; color:#1e3a8a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-        <div style="font-size:12px; font-weight:700; color:#334155;">Intranet Escolar — ${tabObj.label}</div>
+      <div class="print-crest-hdr">
+        <img src="logo.png" class="print-crest-md" alt="" onerror="this.style.display='none'">
+        <div>
+          <div style="font-size:15px; font-weight:900; color:#1e3a8a;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+          <div style="font-size:12px; font-weight:700; color:#334155;">Intranet Escolar — ${tabObj.label}</div>
+        </div>
       </div>
       <div style="font-size:10.5px; color:#64748b; text-align:right;">Respaldo Normativo DGCyE<br>Res. 1650/24 • Disp. 40/26 • Dec. 2299/11</div>
     </div>

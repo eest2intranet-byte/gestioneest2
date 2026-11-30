@@ -1776,15 +1776,23 @@ async function generarImagenParteDiarioBlob() {
 
   let y = PAD;
 
+  const imgEscudo = typeof cargarImagenEscudoEEST2Canvas === "function"
+    ? await cargarImagenEscudoEEST2Canvas()
+    : null;
+
   // Encabezado institucional
   ctx.fillStyle = "#1e3a8a";
   ctx.fillRect(PAD, y, CW, 52);
+  if (typeof dibujarEscudoHeaderCanvas === "function") {
+    dibujarEscudoHeaderCanvas(ctx, PAD + 8, y + 6, 40, imgEscudo, true);
+  }
+  const xTitPD = imgEscudo ? (PAD + 56) : (PAD + 12);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 14.5px Arial, sans-serif";
-  ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', PAD + 12, y + 21);
+  ctx.font = "bold 14px Arial, sans-serif";
+  ctx.fillText(truncarTextoCanvas(ctx, 'E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', CW - 205), xTitPD, y + 21);
   ctx.font = "bold 11.5px Arial, sans-serif";
   ctx.fillStyle = "#bfdbfe";
-  ctx.fillText(`PARTE DIARIO DE ASISTENCIA  |  ${cursoLimpio} — ${turnoRaw}`, PAD + 12, y + 40);
+  ctx.fillText(truncarTextoCanvas(ctx, `PARTE DIARIO DE ASISTENCIA  |  ${cursoLimpio} — ${turnoRaw}`, CW - 240), xTitPD, y + 40);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
@@ -1928,6 +1936,10 @@ async function generarImagenParteDiarioBlob() {
   ctx.fillText("E.E.S.T. N° 2 San Fernando — Parte Diario Digital", PAD + CW, y + 22);
   ctx.textAlign = "left";
 
+  if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.055);
+  }
+
   return canvasABlobPNG(canvas);
 }
 
@@ -2029,13 +2041,21 @@ async function generarImagenInformeAlumnoBlob(est) {
 
   let y = PAD;
 
+  const imgEscudo = typeof cargarImagenEscudoEEST2Canvas === "function"
+    ? await cargarImagenEscudoEEST2Canvas()
+    : null;
+
   // Encabezado
+  if (typeof dibujarEscudoHeaderCanvas === "function") {
+    dibujarEscudoHeaderCanvas(ctx, PAD, y + 1, 36, imgEscudo, false);
+  }
+  const xTitInf = imgEscudo ? (PAD + 44) : PAD;
   ctx.fillStyle = "#0f172a";
   ctx.font = "bold 14.5px Arial, sans-serif";
-  ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', PAD, y + 16);
+  ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', xTitInf, y + 16);
   ctx.fillStyle = "#334155";
   ctx.font = "bold 11px Arial, sans-serif";
-  ctx.fillText(`COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})`, PAD, y + 33);
+  ctx.fillText(`COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})`, xTitInf, y + 33);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#0f172a";
@@ -2204,6 +2224,10 @@ async function generarImagenInformeAlumnoBlob(est) {
   ctx.fillStyle = "#475569";
   ctx.fillText("Se solicita confirmar recepción del informe. Muchas gracias.", PAD + CW, y + 16);
   ctx.textAlign = "left";
+
+  if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 50, 0.05);
+  }
 
   return canvasABlobPNG(canvas);
 }
@@ -2806,9 +2830,12 @@ function construirTalonComunicadoHTML(est) {
   return `
     <div class="comunicado-slip">
       <div class="com-header">
-        <div>
-          <div class="com-title">E.E.S.T. N° 2 "Pbro. Manuel de San Ginés" — San Fernando</div>
-          <div class="com-subtitle">COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})</div>
+        <div class="print-crest-hdr">
+          <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
+          <div>
+            <div class="com-title">E.E.S.T. N° 2 "Pbro. Manuel de San Ginés" — San Fernando</div>
+            <div class="com-subtitle">COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})</div>
+          </div>
         </div>
         <div style="text-align:right; font-size:9.5px; font-weight:bold;">Fecha: ${fechaHoy}<br>Curso: ${cursoLimpio}</div>
       </div>
@@ -4212,10 +4239,13 @@ function construirDocumentoActaOficialHTML() {
   return `
     <div class="acta-preview-sheet">
       <div class="acta-header-oficial">
-        <div>
-          <div style="font-size:14px; font-weight:bold; text-transform:uppercase;">Dirección General de Cultura y Educación — Provincia de Buenos Aires</div>
-          <div style="font-size:15px; font-weight:900;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — Distrito San Fernando</div>
-          <div style="font-size:11.5px;">Estados Administrativos Escolares — Registro de Actas Institucionales</div>
+        <div class="print-crest-hdr">
+          <img src="logo.png" class="print-crest-md" alt="" onerror="this.style.display='none'">
+          <div>
+            <div style="font-size:14px; font-weight:bold; text-transform:uppercase;">Dirección General de Cultura y Educación — Provincia de Buenos Aires</div>
+            <div style="font-size:15px; font-weight:900;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — Distrito San Fernando</div>
+            <div style="font-size:11.5px;">Estados Administrativos Escolares — Registro de Actas Institucionales</div>
+          </div>
         </div>
         <div style="text-align:right; font-size:12px; font-weight:bold;">
           Fecha: ${fechaMostrar}<br>
