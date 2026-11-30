@@ -207,6 +207,7 @@ const SUB_CAMPOS = [
 
 window.addEventListener("DOMContentLoaded", () => {
   aplicarTemaVisual(localStorage.getItem("eest2_theme") || "light", true);
+  actualizarEtiquetasVersionApp();
   cargarLogosEscudoEEST2();
   if (typeof inicializarFechaHoy === "function") inicializarFechaHoy();
 
@@ -4221,4 +4222,34 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
   ctx.globalAlpha = alpha;
   ctx.drawImage(img, dx, dy, dw, dh);
   ctx.restore();
+}
+
+
+const APP_VERSION = "v32";
+
+function actualizarEtiquetasVersionApp() {
+  document.querySelectorAll("[data-app-version]").forEach((el) => {
+    el.textContent = APP_VERSION;
+  });
+}
+
+async function forzarActualizacionPWA() {
+  const btn = document.getElementById("btnForzarActPWA");
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Actualizando..."; }
+    mostrarToast("⏳ Limpiando caché y buscando última versión...", 3500);
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch (e) {
+    console.warn("Error al limpiar caché PWA:", e);
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set("v", String(Date.now()));
+  window.location.replace(url.toString());
 }

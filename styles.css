@@ -4342,3 +4342,105 @@ html[data-theme="dark"] .btn-quick-wa {
     print-color-adjust: exact !important;
   }
 }
+
+
+/* ============================================================================
+   ETIQUETA DE VERSIÓN DISCRETA + PANTALLA DE LOGIN EN TEMA OSCURO
+   ============================================================================ */
+.app-version-pill {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #bfdbfe;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+
+.login-version-foot {
+  margin-top: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.3px;
+}
+
+html[data-theme="dark"] .login-card-box {
+  background: #111827 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="dark"] .login-card-box img {
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .welcome-role-btn.role-btn-familia {
+  background: rgba(22, 101, 52, 0.24) !important;
+  border-color: #22c55e !important;
+}
+
+html[data-theme="dark"] .welcome-role-btn.role-btn-familia:hover {
+  background: rgba(22, 101, 52, 0.36) !important;
+}
+
+html[data-theme="dark"] .welcome-role-btn.role-btn-personal {
+  background: rgba(30, 64, 175, 0.26) !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .welcome-role-btn.role-btn-personal:hover {
+  background: rgba(30, 64, 175, 0.38) !important;
+}
+
+html[data-theme="dark"] .wr-text strong {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .wr-text small {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .wr-arrow {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .btn-back-welcome {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .login-form-topbar {
+  border-bottom-color: #334155 !important;
+}
+
+html[data-theme="dark"] .login-mode-pill.mode-familia {
+  background: rgba(22, 101, 52, 0.3) !important;
+  color: #86efac !important;
+  border-color: #22c55e !important;
+}
+
+html[data-theme="dark"] .login-mode-pill.mode-personal {
+  background: rgba(30, 64, 175, 0.32) !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .login-card-box .btn-login-help {
+  background: rgba(30, 58, 138, 0.28) !important;
+  border-color: #3b82f6 !important;
+  color: #bfdbfe !important;
+}
+
+html[data-theme="dark"] .login-version-foot {
+  color: #94a3b8 !important;
+}

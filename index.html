@@ -17,8 +17,21 @@
 
   <script>
     if ('serviceWorker' in navigator) {
+      let _swRecargando = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (_swRecargando) return;
+        _swRecargando = true;
+        window.location.reload();
+      });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error:', err));
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+          reg.update().catch(() => {});
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              reg.update().catch(() => {});
+            }
+          });
+        }).catch(err => console.log('SW error:', err));
       });
     }
   </script>
@@ -145,9 +158,10 @@
       </div>
 
       <div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">
-        <button type="button" class="btn-outline" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
+        <button type="button" class="btn-outline btn-login-help" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
           ❓ ¿Cómo ingresar?
         </button>
+        <div class="login-version-foot">Versión <span data-app-version>v32</span></div>
       </div>
     </div>
   </div>
@@ -181,6 +195,7 @@
           <div class="app-title">
             E.E.S.T. N° 2 — Gestión Escolar
             <span class="brand-home-pill staff-only-ctrl">🏠 Inicio</span>
+            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v32</span>
           </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
@@ -1294,6 +1309,14 @@
           <input type="checkbox" id="cfgPersMostrarGuiaInicio" onchange="guardarPreferenciaGuiaInicioCfg(this.checked)" style="width:16px; height:16px;">
           Mostrar guía rápida de uso automáticamente al iniciar sesión
         </label>
+      </div>
+
+      <div class="cfg-section-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <span class="cfg-section-title" style="margin-bottom:2px;">📦 Versión de la WebApp</span>
+          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v32</strong></small>
+        </div>
+        <button type="button" id="btnForzarActPWA" class="btn-outline" onclick="forzarActualizacionPWA()">🔄 Actualizar App ahora</button>
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
