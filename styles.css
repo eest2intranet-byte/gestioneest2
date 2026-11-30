@@ -3196,44 +3196,74 @@ table.app-table th {
     height: 50mm !important;
   }
 
-  /* Hojas pares (Dorso / Ausentes): caben enteras con la barra de Firma PR y el borde inferior completo */
+  /* Hojas pares (Dorso / Ausentes): alturas exactas en mm para que .pd-absent-box llene el 100% y Firma PR cierre al pie */
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 {
-    gap: 1.3mm !important;
+    gap: 1.5mm !important;
     justify-content: space-between !important;
-    padding-bottom: 1mm !important;
+    padding-bottom: 0.5mm !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 {
-    flex: 1 1 0 !important;
-    height: auto !important;
-    min-height: 0 !important;
     border-bottom: 1.5px solid #000 !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 th {
-    height: 14px !important;
+    height: 4.5mm !important;
     font-size: 8.5px !important;
     padding: 1px 2px !important;
   }
 
-  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2 td {
-    height: auto !important;
+  /* Página con 3 días (Lunes a Miércoles) */
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(3),
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(3) ~ .pd-day-block-p2 {
+    height: 89mm !important;
+  }
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(3) td,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(3) ~ .pd-day-block-p2 td {
+    height: 84mm !important;
+  }
+
+  /* Página con 2 días (Jueves y Viernes) */
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(2),
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(2) ~ .pd-day-block-p2 {
+    height: 135mm !important;
+  }
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(2) td,
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-day-block-p2:first-child:nth-last-child(2) ~ .pd-day-block-p2 td {
+    height: 130mm !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-absent-box {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-shifts-container {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-shift-section {
+    flex: 1 1 0 !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-shift-title {
-    padding: 1px 3px !important;
-    font-size: 6.9px !important;
+    padding: 1.5px 3px !important;
+    font-size: 7px !important;
     line-height: 1.15 !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-student-line {
-    font-size: 7.3px !important;
-    line-height: 1.15 !important;
-    padding-bottom: 0.5px !important;
+    font-size: 7.5px !important;
+    padding-bottom: 1px !important;
   }
 
   body:not(.print-mode-comunicado):not(.print-mode-acta):not(.print-mode-ayuda):not(.print-mode-registro) .pd-days-wrapper-p2 .pd-signatures-bar {
-    height: 21px !important;
+    height: 22px !important;
+    flex-shrink: 0 !important;
   }
 
   /* Datos Personales en A4 Horizontal (Landscape) */

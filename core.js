@@ -1169,11 +1169,27 @@ async function cambiarMiPropiaClavePrompt() {
   }
 }
 
+function actualizarEtiquetaBotonPWA() {
+  const btn = document.getElementById("btnInstalarPWA");
+  if (!btn) return;
+  const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  if (esMovil) {
+    btn.title = "Instalar App en el Celular";
+    btn.textContent = "📲 Instalar App";
+  } else {
+    btn.title = "Instalar App en la PC";
+    btn.textContent = "💻 Instalar en PC";
+  }
+}
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
   const btn = document.getElementById("btnInstalarPWA");
-  if (btn) btn.style.display = "inline-flex";
+  if (btn) {
+    actualizarEtiquetaBotonPWA();
+    btn.style.display = "inline-flex";
+  }
 });
 
 function instalarPWA() {
@@ -1186,7 +1202,12 @@ function instalarPWA() {
       deferredPrompt = null;
     });
   } else {
-    alert("Para instalar en iPhone/iPad: Tocá el botón de Compartir en Safari y seleccioná 'Agregar a la pantalla de inicio'. En Android, elegí 'Instalar aplicación' en el menú de Chrome.");
+    const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    if (esMovil) {
+      alert("Para instalar en iPhone/iPad: Tocá el botón de Compartir en Safari y seleccioná 'Agregar a la pantalla de inicio'. En Android, elegí 'Instalar aplicación' en el menú de Chrome.");
+    } else {
+      alert("Para instalar en la PC: hacé clic en el ícono de instalación en la barra de direcciones de Chrome o Edge (a la derecha de la URL).");
+    }
   }
 }
 
