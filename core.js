@@ -4061,3 +4061,75 @@ function guardarPreferenciaGuiaInicioCfg(mostrar) {
   else localStorage.setItem(k, "1");
   mostrarToast(mostrar ? "✅ Se mostrará la guía al iniciar sesión" : "✅ Guía automática desactivada");
 }
+
+
+function limpiarTelefonoParaLlamar(telRaw) {
+  const s = String(telRaw || "").trim();
+  if (!s) return "";
+  const tieneMas = s.startsWith("+");
+  const digitos = s.replace(/\D+/g, "");
+  if (!digitos) return "";
+  return tieneMas ? ("+" + digitos) : digitos;
+}
+
+function abrirChatWhatsAppDirecto(telRaw) {
+  const telLimpio = String(telRaw || "").replace(/\D+/g, "");
+  if (!telLimpio) {
+    mostrarToast("⚠️ No hay un número de teléfono válido cargado.");
+    return;
+  }
+  const ua = navigator.userAgent || "";
+  const esAndroid = /Android/i.test(ua);
+  const paqueteAndroid = (preferenciaAppWA === "PERSONAL") ? "com.whatsapp" : "com.whatsapp.w4b";
+  const numFull = telLimpio.startsWith("54") ? telLimpio : "549" + telLimpio;
+  const urlWeb = `https://api.whatsapp.com/send?phone=${numFull}`;
+  if (esAndroid) {
+    window.location.href = `intent://send?phone=${numFull}#Intent;scheme=whatsapp;package=${paqueteAndroid};S.browser_fallback_url=${encodeURIComponent(urlWeb)};end`;
+  } else {
+    window.open(urlWeb, "_blank");
+  }
+}
+
+function construirMiniAccionesTelefonoHTML(telRaw, etiqueta = "") {
+  const telLlamar = limpiarTelefonoParaLlamar(telRaw);
+  if (!telLlamar) return "";
+  const telEsc = escHtml(telLlamar).replace(/'/g, "\\'");
+  const lbl = etiqueta ? ` (${etiqueta})` : "";
+  return `<span class="quick-tel-actions">
+    <a href="tel:${escHtml(telLlamar)}" class="btn-quick-icon btn-quick-call" title="Llamar a ${escHtml(telRaw)}${escHtml(lbl)}">📞</a>
+    <button type="button" class="btn-quick-icon btn-quick-wa" title="Abrir WhatsApp con ${escHtml(telRaw)}${escHtml(lbl)}" onclick="abrirChatWhatsAppDirecto('${telEsc}')">💬</button>
+  </span>`;
+}
+
+function construirBotonesContactoRapidoHTML(tel1, tel2) {
+  const t1 = limpiarTelefonoParaLlamar(tel1);
+  const t2 = limpiarTelefonoParaLlamar(tel2);
+  if (!t1 && !t2) return "";
+
+  const bloques = [];
+  if (t1) {
+    const t1Esc = escHtml(t1).replace(/'/g, "\\'");
+    bloques.push(`
+      <div class="qc-item">
+        <span class="qc-label">Tutor 1: <strong>${escHtml(tel1)}</strong></span>
+        <div class="qc-btns">
+          <a href="tel:${escHtml(t1)}" class="btn-quick-call" title="Llamar a Tutor 1">📞 Llamar</a>
+          <button type="button" class="btn-quick-wa" title="Enviar WhatsApp a Tutor 1" onclick="abrirChatWhatsAppDirecto('${t1Esc}')">💬 WhatsApp</button>
+        </div>
+      </div>
+    `);
+  }
+  if (t2) {
+    const t2Esc = escHtml(t2).replace(/'/g, "\\'");
+    bloques.push(`
+      <div class="qc-item">
+        <span class="qc-label">Tutor 2: <strong>${escHtml(tel2)}</strong></span>
+        <div class="qc-btns">
+          <a href="tel:${escHtml(t2)}" class="btn-quick-call" title="Llamar a Tutor 2">📞 Llamar</a>
+          <button type="button" class="btn-quick-wa" title="Enviar WhatsApp a Tutor 2" onclick="abrirChatWhatsAppDirecto('${t2Esc}')">💬 WhatsApp</button>
+        </div>
+      </div>
+    `);
+  }
+  return `<div class="quick-contact-bar">${bloques.join("")}</div>`;
+}

@@ -623,7 +623,13 @@ async function ejecutarBusquedaGlobalEstudiantes(queryStr) {
     </tr></thead><tbody>`;
 
     lista.forEach(e => {
-      const contacto = [e.adultoResponsable, e.telefonoFamilia ? `📞 ${e.telefonoFamilia}` : "", e.emailFamilia ? `📧 ${e.emailFamilia}` : ""].filter(Boolean).join("<br>") || "<span style='color:#94a3b8;'>Sin cargar</span>";
+      const tel1Html = e.telefonoFamilia
+        ? `<div class="busq-tel-line"><span>${escHtml(e.telefonoFamilia)}</span> ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(e.telefonoFamilia, "Tutor 1") : ""}</div>`
+        : "";
+      const tel2Html = e.telefonoFamilia2
+        ? `<div class="busq-tel-line"><span>${escHtml(e.telefonoFamilia2)}</span> ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(e.telefonoFamilia2, "Tutor 2") : ""}</div>`
+        : "";
+      const contacto = [e.adultoResponsable ? escHtml(e.adultoResponsable) : "", tel1Html, tel2Html, e.emailFamilia ? `📧 ${escHtml(e.emailFamilia)}` : ""].filter(Boolean).join("<br>") || "<span style='color:#94a3b8;'>Sin cargar</span>";
       const cursoEsc = escHtml(e.curso).replace(/'/g, "\\'");
       const nomEsc = escHtml(e.nombre).replace(/'/g, "\\'");
       html += `

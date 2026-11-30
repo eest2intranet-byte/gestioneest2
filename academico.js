@@ -3617,6 +3617,7 @@ function renderVistaAlumno() {
           ${tachado ? `<button type="button" class="btn-success-outline" onclick="alternarEstadoTachado(${est.filaHoja})">✅ Activar</button>` : `<button type="button" class="btn-danger-outline" onclick="alternarEstadoTachado(${est.filaHoja})">🚫 Tachar</button>`}` : ''}
         </div>` : ''}
       </div>
+      ${(!esFam && typeof construirBotonesContactoRapidoHTML === "function") ? construirBotonesContactoRapidoHTML(est.telefonoFamilia, est.telefonoFamilia2) : ''}
     </div>
   `;
 
@@ -3642,8 +3643,8 @@ function renderVistaAlumno() {
         <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
           <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
           <div><strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")}</div>
-          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
-          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
+          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}</div>
+          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}</div>
           <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
         </div>
       </div>
@@ -3697,11 +3698,17 @@ function renderVistaAlumno() {
           </div>
           <div class="form-group">
             <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
-            <input type="tel" id="famInputTel" placeholder="Ej: 1154829301" value="${est.telefonoFamilia || ''}">
+            <div class="dp-tel-wrap">
+              <input type="tel" id="famInputTel" placeholder="Ej: 1154829301" value="${est.telefonoFamilia || ''}" style="flex:1; min-width:0;">
+              ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}
+            </div>
           </div>
           <div class="form-group">
             <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
-            <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${est.telefonoFamilia2 || ''}">
+            <div class="dp-tel-wrap">
+              <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${est.telefonoFamilia2 || ''}" style="flex:1; min-width:0;">
+              ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}
+            </div>
           </div>
         </div>
         <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">

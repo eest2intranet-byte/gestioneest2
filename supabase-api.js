@@ -1675,7 +1675,7 @@ async function manejarAccionSupabase(payload) {
 
     const { data: estsAll, error: errE } = await sb
       .from("estudiantes")
-      .select("id, curso_id, orden, nombre, grupo, estado, tipo_movimiento, motivo_movimiento, fecha_movimiento, curso_destino, fecha_ingreso, dni, adulto_responsable, email_familia, telefono_familia")
+      .select("id, curso_id, orden, nombre, grupo, estado, tipo_movimiento, motivo_movimiento, fecha_movimiento, curso_destino, fecha_ingreso, dni, adulto_responsable, email_familia, telefono_familia, telefono_familia_2")
       .in("curso_id", cursoIds)
       .order("nombre", { ascending: true });
     if (errE) throw errE;
@@ -1709,7 +1709,8 @@ async function manejarAccionSupabase(payload) {
         curso: cursosMap[e.curso_id]?.nombre || "",
         adultoResponsable: e.adulto_responsable || "",
         emailFamilia: e.email_familia || "",
-        telefonoFamilia: e.telefono_familia || ""
+        telefonoFamilia: e.telefono_familia || "",
+        telefonoFamilia2: e.telefono_familia_2 || ""
       }))
     };
   }

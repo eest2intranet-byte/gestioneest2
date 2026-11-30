@@ -679,8 +679,8 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
             <td>${escHtml(docTxt)}</td>
             <td class="td-left">${escHtml(e.domicilio || "-")}</td>
             <td class="td-left">${escHtml(e.adultoResponsable || "-")}</td>
-            <td>${escHtml(e.telefonoFamilia || "-")}</td>
-            <td>${escHtml(e.telefonoFamilia2 || "-")}</td>
+            <td>${escHtml(e.telefonoFamilia || "-")}${(!paraImpresion && typeof construirMiniAccionesTelefonoHTML === "function") ? " " + construirMiniAccionesTelefonoHTML(e.telefonoFamilia, "Tutor 1") : ""}</td>
+            <td>${escHtml(e.telefonoFamilia2 || "-")}${(!paraImpresion && typeof construirMiniAccionesTelefonoHTML === "function") ? " " + construirMiniAccionesTelefonoHTML(e.telefonoFamilia2, "Tutor 2") : ""}</td>
           </tr>
         `;
       } else {
@@ -716,10 +716,16 @@ function construirHTMLGrillaDatosPersonales(paraImpresion = false) {
               <input type="text" class="dp-inp" placeholder="Apellido y Nombre" value="${escHtml(e.adultoResponsable || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'adultoResponsable', this.value, this)">
             </td>
             <td>
-              <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1154829301" value="${escHtml(e.telefonoFamilia || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia', this.value, this)">
+              <div class="dp-tel-wrap">
+                <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1154829301" value="${escHtml(e.telefonoFamilia || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia', this.value, this)">
+                ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(e.telefonoFamilia, "Tutor 1") : ""}
+              </div>
             </td>
             <td>
-              <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1167392048" value="${escHtml(e.telefonoFamilia2 || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia2', this.value, this)">
+              <div class="dp-tel-wrap">
+                <input type="tel" class="dp-inp" inputmode="tel" placeholder="Ej: 1167392048" value="${escHtml(e.telefonoFamilia2 || "")}" onchange="guardarCampoDatoPersonal(${e.filaHoja}, 'telefonoFamilia2', this.value, this)">
+                ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(e.telefonoFamilia2, "Tutor 2") : ""}
+              </div>
             </td>
           </tr>
         `;
