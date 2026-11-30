@@ -206,6 +206,7 @@ const SUB_CAMPOS = [
 ];
 
 window.addEventListener("DOMContentLoaded", () => {
+  aplicarTemaVisual(localStorage.getItem("eest2_theme") || "light", true);
   cargarLogosEscudoEEST2();
   if (typeof inicializarFechaHoy === "function") inicializarFechaHoy();
 
@@ -2719,7 +2720,7 @@ function mostrarToast(msg, duracion = 2800) {
   t._timer = setTimeout(() => { t.style.display = "none"; }, duracion);
 }
 
-let vistaActualApp = "inicio";
+let vistaActualApp = localStorage.getItem("eest2_vista_inicial") || "inicio";
 const vistasSucias = { inicio: true, asistencia: true, registro: true, parte: true, materia: true, alumno: true, actas: true, planilla: true, personal: true };
 
 function marcarVistasSucias(excluirVista = "") {
@@ -2766,6 +2767,8 @@ function mostrarVista(nombre) {
     nombre = permitidas[0] || "materia";
   }
   vistaActualApp = nombre;
+  const btnLogo = document.getElementById("btnLogoInicio");
+  if (btnLogo) btnLogo.classList.toggle("is-home-active", nombre === "inicio");
   ["inicio", "asistencia", "registro", "parte", "materia", "alumno", "actas", "planilla", "personal"].forEach(v => {
     const sec = document.getElementById(`vista-${v}`);
     const btn = document.getElementById(`tabBtn-${v}`);
@@ -2774,6 +2777,9 @@ function mostrarVista(nombre) {
     if (btn) {
       btn.style.display = permitido ? "" : "none";
       btn.classList.toggle("active", v === nombre);
+      if (v === nombre && permitido && typeof btn.scrollIntoView === "function") {
+        try { btn.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (e) {}
+      }
     }
   });
   if (vistasSucias[nombre] || nombre === "parte" || nombre === "actas" || nombre === "inicio" || nombre === "personal" || nombre === "registro") {
@@ -2980,12 +2986,16 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (btnHorSel) btnHorSel.style.display = puedeConfigHor ? "inline-flex" : "none";
 
   document.querySelectorAll("#headerStaffControlsBar button").forEach(b => {
-    if (b.id === "btnHeaderNuevoCurso") {
+    if (b.id === "btnHeaderConfigPersonal") {
+      b.style.display = (!esFam) ? "inline-flex" : "none";
+    } else if (b.id === "btnHeaderNuevoCurso") {
       b.style.display = (!esFam && esSoloAdmin) ? "inline-flex" : "none";
     } else {
       b.style.display = (!esFam && puedeEditarMatricula) ? "inline-flex" : "none";
     }
   });
+  const barraMatPl = document.getElementById("barraGestionMatriculaPlanilla");
+  if (barraMatPl) barraMatPl.style.display = (!esFam && puedeEditarMatricula) ? "flex" : "none";
 
   const tabsPerm = obtenerPestanasPermitidasActual();
   if (!tabsPerm.includes(vistaActualApp)) {
@@ -3964,4 +3974,90 @@ async function confirmarVerificacionDatosFamiliaUI() {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✅ Confirmar que los datos son correctos"; }
   }
+}
+
+
+function irAInicioDesdeLogo() {
+  if (esRolFamiliaActual()) return;
+  mostrarVista("inicio");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function aplicarTemaVisual(tema, silencioso = false) {
+  const t = tema === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("eest2_theme", t);
+
+  const bLight = document.getElementById("btnTemaClaroCfg");
+  const bDark = document.getElementById("btnTemaOscuroCfg");
+  if (bLight) bLight.classList.toggle("active", t === "light");
+  if (bDark) bDark.classList.toggle("active", t === "dark");
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", t === "dark" ? "#0f172a" : "#1e3a8a");
+
+  if (!silencioso) {
+    mostrarToast(t === "dark" ? "🌙 Tema Oscuro activado" : "☀️ Tema Claro activado");
+  }
+}
+
+function abrirModalConfiguracionPersonal() {
+  const modal = document.getElementById("modalConfiguracionPersonal");
+  if (!modal) return;
+  const esFam = esRolFamiliaActual();
+
+  const inpNom = document.getElementById("cfgPersNombreVisible");
+  if (inpNom) inpNom.value = estado.usuarioActual?.nombre || "";
+
+  const temaAct = localStorage.getItem("eest2_theme") || "light";
+  aplicarTemaVisual(temaAct, true);
+
+  const boxStaff = document.getElementById("cfgPersSoloStaff");
+  if (boxStaff) boxStaff.style.display = esFam ? "none" : "block";
+
+  const btnCargos = document.getElementById("btnCfgIrAMisCargos");
+  if (btnCargos) btnCargos.style.display = esFam ? "none" : "inline-flex";
+
+  const selVista = document.getElementById("cfgPersVistaInicial");
+  if (selVista) {
+    const vGuard = localStorage.getItem("eest2_vista_inicial") || "inicio";
+    selVista.value = [...selVista.options].some(o => o.value === vGuard) ? vGuard : "inicio";
+  }
+
+  const selWA = document.getElementById("cfgPersAppWA");
+  if (selWA) selWA.value = preferenciaAppWA || "W4B";
+
+  const chkGuia = document.getElementById("cfgPersMostrarGuiaInicio");
+  if (chkGuia && typeof obtenerClaveGuiaUsuarioActual === "function") {
+    const k = obtenerClaveGuiaUsuarioActual();
+    chkGuia.checked = k ? (localStorage.getItem(k) !== "1") : true;
+  }
+
+  modal.classList.add("open");
+}
+
+function cerrarModalConfiguracionPersonal() {
+  const modal = document.getElementById("modalConfiguracionPersonal");
+  if (modal) modal.classList.remove("open");
+}
+
+async function guardarNombreDesdeConfigPersonal() {
+  const inp = document.getElementById("cfgPersNombreVisible");
+  const limpio = (inp?.value || "").trim();
+  if (limpio.length < 2) return mostrarToast("⚠️ El nombre debe tener al menos 2 caracteres.");
+  await ejecutarCambioNombreVisibleUI(limpio);
+}
+
+function guardarPreferenciaVistaInicial(nuevaVista) {
+  localStorage.setItem("eest2_vista_inicial", nuevaVista || "inicio");
+  mostrarToast("✅ Pantalla inicial actualizada");
+}
+
+function guardarPreferenciaGuiaInicioCfg(mostrar) {
+  if (typeof obtenerClaveGuiaUsuarioActual !== "function") return;
+  const k = obtenerClaveGuiaUsuarioActual();
+  if (!k) return;
+  if (mostrar) localStorage.removeItem(k);
+  else localStorage.setItem(k, "1");
+  mostrarToast(mostrar ? "✅ Se mostrará la guía al iniciar sesión" : "✅ Guía automática desactivada");
 }

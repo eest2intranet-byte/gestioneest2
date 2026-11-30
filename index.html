@@ -173,18 +173,21 @@
 
   <header class="app-header">
     <div class="header-top">
-      <div class="brand-header-flex">
+      <button type="button" class="brand-header-flex brand-home-trigger" id="btnLogoInicio" onclick="irAInicioDesdeLogo()" title="Ir al menú de Inicio">
         <img class="brand-mini-logo school-logo-eest2" alt="Escudo">
-        <div>
-          <div class="app-title">E.E.S.T. N° 2 — Gestión Escolar</div>
+        <div style="text-align:left;">
+          <div class="app-title">
+            E.E.S.T. N° 2 — Gestión Escolar
+            <span class="brand-home-pill staff-only-ctrl">🏠 Inicio</span>
+          </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
-      </div>
+      </button>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <span id="userSessionPill" class="user-session-pill" style="display:none; cursor:pointer;" title="Tocá para editar cómo figura tu nombre" onclick="editarMiNombreVisiblePrompt()">
+        <span id="userSessionPill" class="user-session-pill" style="display:none; cursor:pointer;" title="Abrir Configuración Personal" onclick="abrirModalConfiguracionPersonal()">
           <span id="lblActiveUserName">USUARIO</span>
           <span id="lblActiveUserRole" class="role-badge-pill">ROL</span>
-          <span style="font-size:11px; opacity:0.85; margin-left:2px;">✏️</span>
+          <span style="font-size:11px; opacity:0.85; margin-left:2px;">⚙️</span>
         </span>
         <button class="btn-icon" onclick="abrirModalCiclosLectivos()" id="btnAdminCiclos" style="display:none; background:#0f766e;" title="Ciclos Lectivos y Pase de Año">📅 Ciclos</button>
         <button class="btn-icon" onclick="abrirModalGestionUsuarios()" id="btnAdminUsuarios" style="display:none; background:#4f46e5;" title="Administrar Usuarios y Roles">👥 Usuarios</button>
@@ -201,22 +204,17 @@
     </div>
 
     <div class="header-controls" id="headerStaffControlsBar">
-      <select id="cicloSelect" onchange="cambiarCicloLectivo(this.value)" style="max-width:230px;" title="Ciclo Lectivo">
+      <select id="cicloSelect" onchange="cambiarCicloLectivo(this.value)" style="max-width:210px;" title="Ciclo Lectivo">
         <option value="">Ciclo...</option>
       </select>
       <select id="cursoSelect" onchange="cambiarCurso(this.value)">
         <option value="">Cargando cursos...</option>
       </select>
-      <button class="btn-icon staff-only-ctrl" onclick="abrirModalNuevoAlumno()">+ Alumno</button>
-      <button class="btn-icon staff-only-ctrl" onclick="abrirModalCargaMasivaAlumnos()">+ Lote Alumnos</button>
-      <button class="btn-icon staff-only-ctrl" onclick="abrirModalAsignarGrupos()" title="Asignar o cambiar grupos por letra">🏷️ Grupos</button>
-      <button class="btn-icon staff-only-ctrl" onclick="renumerarOrdenEstudiantesCurso(false)" title="Corregir números de orden (1, 2, 3...) y limpiar duplicados">🔢 Renumerar Orden</button>
-      <button class="btn-icon staff-only-ctrl" id="btnHeaderNuevoCurso" onclick="abrirModalSelectorCurso(true)">+ Nuevo Curso</button>
+      <button type="button" class="btn-icon btn-config-hdr" id="btnHeaderConfigPersonal" onclick="abrirModalConfiguracionPersonal()" title="Configuración de perfil, tema oscuro/claro y preferencias">⚙️ Configuración</button>
     </div>
   </header>
 
   <nav class="nav-tabs nav-tabs-flex" id="mainNavTabs">
-    <button class="nav-tab active" id="tabBtn-inicio" onclick="mostrarVista('inicio')">🏠 Inicio</button>
     <button class="nav-tab" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
     <button class="nav-tab" id="tabBtn-registro" onclick="mostrarVista('registro')">📆 Registro Mensual</button>
     <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte</button>
@@ -502,14 +500,21 @@
     <section id="vista-planilla" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>Planilla General</span>
+          <span>Planilla General y Gestión de Matrícula</span>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <label style="font-size:11.5px; color:#475569; display:flex; align-items:center; gap:4px; cursor:pointer;">
               <input type="checkbox" id="chkMostrarTachadosPlanilla" checked onchange="renderTablaCompleta()">
               Mostrar tachados
             </label>
-            <button class="btn-outline" onclick="abrirModalNuevaMateria()">+ Agregar Materia</button>
+            <button class="btn-outline btn-matricula-ctrl" onclick="abrirModalNuevaMateria()">+ Agregar Materia</button>
           </div>
+        </div>
+        <div id="barraGestionMatriculaPlanilla" class="matricula-tools-bar">
+          <span class="mat-tools-lbl">👥 Matrícula del curso:</span>
+          <button type="button" class="btn-outline" onclick="abrirModalNuevoAlumno()">+ Alumno</button>
+          <button type="button" class="btn-outline" onclick="abrirModalCargaMasivaAlumnos()">+ Lote Alumnos</button>
+          <button type="button" class="btn-outline" onclick="abrirModalAsignarGrupos()">🏷️ Grupos</button>
+          <button type="button" class="btn-outline" onclick="renumerarOrdenEstudiantesCurso(false)">🔢 Renumerar Orden</button>
         </div>
         <div class="table-wrap" id="contenedorTablaCompleta"></div>
       </div>
@@ -1232,6 +1237,66 @@
         <button type="button" id="btnGuardarMovimientoEst" class="btn-main btn-print-blue" style="padding:8px 16px; font-size:12.5px;" onclick="guardarMovimientoEstudianteUI()">
           💾 Guardar Movimiento
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalConfiguracionPersonal" class="modal-backdrop" style="z-index:9680;">
+    <div class="modal-box" style="max-width:540px;">
+      <div class="modal-header">
+        <h2>⚙️ Configuración Personal</h2>
+        <button type="button" class="btn-outline" onclick="cerrarModalConfiguracionPersonal()">✖ Cerrar</button>
+      </div>
+
+      <div class="cfg-section-box">
+        <label class="cfg-section-title">✏️ Nombre visible en la plataforma y en los partes</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="cfgPersNombreVisible" placeholder="Ej: Navarro E. / NAVARRO / Esteban" maxlength="60" style="flex:1; min-width:190px; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-weight:700;">
+          <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12px;" onclick="guardarNombreDesdeConfigPersonal()">💾 Guardar</button>
+        </div>
+        <small style="display:block; color:var(--muted); font-size:11px; margin-top:4px;">No modifica tu correo de Google ni tus permisos.</small>
+      </div>
+
+      <div class="cfg-section-box">
+        <label class="cfg-section-title">🌗 Apariencia (Tema visual)</label>
+        <div class="cfg-theme-toggle-row">
+          <button type="button" id="btnTemaClaroCfg" class="cfg-theme-btn" onclick="aplicarTemaVisual('light')">☀️ Tema Claro</button>
+          <button type="button" id="btnTemaOscuroCfg" class="cfg-theme-btn" onclick="aplicarTemaVisual('dark')">🌙 Tema Oscuro</button>
+        </div>
+        <small style="display:block; color:var(--muted); font-size:11px; margin-top:5px;">Los documentos para imprimir (Parte Diario, Actas, Comunicados) salen siempre en fondo blanco.</small>
+      </div>
+
+      <div id="cfgPersSoloStaff">
+        <div class="cfg-section-box">
+          <label class="cfg-section-title">🏠 Pantalla inicial al abrir la app</label>
+          <select id="cfgPersVistaInicial" onchange="guardarPreferenciaVistaInicial(this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-weight:700;">
+            <option value="inicio">🏠 Menú de Inicio (Tarjetas rápidas)</option>
+            <option value="asistencia">📋 Asistencia Diaria</option>
+            <option value="registro">📆 Registro Mensual</option>
+            <option value="materia">📚 Calificaciones por Materia</option>
+            <option value="alumno">👤 Legajo por Estudiante</option>
+          </select>
+        </div>
+
+        <div class="cfg-section-box">
+          <label class="cfg-section-title">📲 Aplicación de WhatsApp preferida</label>
+          <select id="cfgPersAppWA" onchange="cambiarPreferenciaAppWA(this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-weight:700;">
+            <option value="W4B">WhatsApp Business</option>
+            <option value="PERSONAL">WhatsApp Personal (Común)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="cfg-section-box">
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="cfgPersMostrarGuiaInicio" onchange="guardarPreferenciaGuiaInicioCfg(this.checked)" style="width:16px; height:16px;">
+          Mostrar guía rápida de uso automáticamente al iniciar sesión
+        </label>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <button type="button" id="btnCfgIrAMisCargos" class="btn-outline" onclick="cerrarModalConfiguracionPersonal(); abrirModalMisAsignaciones();">🎯 Mis Cargos y Áreas</button>
+        <button type="button" class="btn-main btn-w4b" style="padding:8px 16px; font-size:12.5px;" onclick="cerrarModalConfiguracionPersonal()">✅ Listo</button>
       </div>
     </div>
   </div>

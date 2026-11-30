@@ -810,9 +810,17 @@ function renderVistaRegistroMensual() {
             Mostrar bajas / pases
           </label>
         </div>
-        <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="imprimirDatosPersonalesA4()">
-          🖨️ Imprimir / PDF Datos Personales
-        </button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          ${puedeEditarDatosPersonalesActual() ? `
+            <button type="button" class="btn-outline" onclick="abrirModalNuevoAlumno()">+ Alumno</button>
+            <button type="button" class="btn-outline" onclick="abrirModalCargaMasivaAlumnos()">+ Lote</button>
+            <button type="button" class="btn-outline" onclick="abrirModalAsignarGrupos()">🏷️ Grupos</button>
+            <button type="button" class="btn-outline" onclick="renumerarOrdenEstudiantesCurso(false)">🔢 Renumerar</button>
+          ` : ""}
+          <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="imprimirDatosPersonalesA4()">
+            🖨️ Imprimir / PDF
+          </button>
+        </div>
       </div>
     `;
     cont.innerHTML = subTabsHTML + toolbarDP + construirHTMLGrillaDatosPersonales(false);

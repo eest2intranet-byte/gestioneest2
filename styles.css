@@ -2692,12 +2692,20 @@ table.app-table th {
   display: flex !important;
   flex-wrap: nowrap;
   overflow-x: auto;
-  justify-content: center;
+  -webkit-overflow-scrolling: touch;
+  justify-content: flex-start;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 920px) {
+  .nav-tabs.nav-tabs-flex {
+    justify-content: center;
+  }
 }
 
 .nav-tabs.nav-tabs-flex .nav-tab {
-  flex: 1 0 auto;
-  padding: 10px 10px;
+  flex: 0 0 auto;
+  padding: 10px 12px;
   white-space: nowrap;
 }
 
@@ -3425,4 +3433,266 @@ table.app-table th {
   background: #f1f5f9;
   border-color: #64748b;
   color: #0f172a;
+}
+
+
+/* BOTÓN LOGO -> INICIO */
+.brand-home-trigger {
+  background: transparent;
+  border: 1.5px solid transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px 8px 4px 4px;
+  border-radius: 10px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.brand-home-trigger:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.brand-home-trigger.is-home-active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(147, 197, 253, 0.55);
+}
+
+.brand-home-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.btn-config-hdr {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* BARRA DE GESTIÓN DE MATRÍCULA EN PLANILLA */
+.matricula-tools-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.mat-tools-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-right: 4px;
+}
+
+/* MODAL CONFIGURACIÓN PERSONAL */
+.cfg-section-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.cfg-section-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+
+.cfg-theme-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cfg-theme-btn {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.cfg-theme-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+}
+
+/* ============================================================================
+   TEMA OSCURO (DARK MODE) — SIN AFECTAR IMPRESIÓN A4
+   ============================================================================ */
+html[data-theme="dark"] {
+  --bg: #0b1220;
+  --card: #111827;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --border: #334155;
+  --primary: #60a5fa;
+  --primary-light: #1e3a5f;
+}
+
+html[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .nav-tabs {
+  background: #111827;
+  border-bottom-color: #334155;
+}
+
+html[data-theme="dark"] .nav-tab {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .nav-tab.active {
+  color: #60a5fa;
+  border-bottom-color: #60a5fa;
+  background: #1e293b;
+}
+
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .modal-box,
+html[data-theme="dark"] .home-action-card,
+html[data-theme="dark"] .home-my-courses-bar,
+html[data-theme="dark"] .asist-student-row,
+html[data-theme="dark"] .grade-card,
+html[data-theme="dark"] .chart-card,
+html[data-theme="dark"] .hist-card,
+html[data-theme="dark"] .notif-item-card,
+html[data-theme="dark"] .pendiente-item-card,
+html[data-theme="dark"] .table-wrap,
+html[data-theme="dark"] .pd-toolbar {
+  background: #111827 !important;
+  color: #e2e8f0;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .cfg-section-box,
+html[data-theme="dark"] .matricula-tools-bar,
+html[data-theme="dark"] .student-admin-bar,
+html[data-theme="dark"] .prof-asist-box,
+html[data-theme="dark"] .tachados-box,
+html[data-theme="dark"] .tachado-item,
+html[data-theme="dark"] .hist-cards-list,
+html[data-theme="dark"] .reg-sum-card,
+html[data-theme="dark"] .course-nav-bar,
+html[data-theme="dark"] .course-card-item,
+html[data-theme="dark"] .ayuda-card,
+html[data-theme="dark"] .assign-grp-row {
+  background: #1e293b !important;
+  color: #e2e8f0;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .stu-name,
+html[data-theme="dark"] .hac-body strong,
+html[data-theme="dark"] .course-card-btn strong,
+html[data-theme="dark"] .hist-date,
+html[data-theme="dark"] .reg-kv-row,
+html[data-theme="dark"] .ayuda-card ul,
+html[data-theme="dark"] .ayuda-card ol {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .hac-body small,
+html[data-theme="dark"] .course-card-btn small,
+html[data-theme="dark"] .form-group label {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .form-group input,
+html[data-theme="dark"] .form-group select,
+html[data-theme="dark"] .form-group textarea,
+html[data-theme="dark"] .dp-inp,
+html[data-theme="dark"] .dp-sel-doc,
+html[data-theme="dark"] .course-nav-search,
+html[data-theme="dark"] .header-controls select,
+html[data-theme="dark"] .cfg-section-box input,
+html[data-theme="dark"] .cfg-section-box select {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .btn-outline,
+html[data-theme="dark"] .cfg-theme-btn:not(.active),
+html[data-theme="dark"] .cnav-chip:not(.active),
+html[data-theme="dark"] .reg-subtab-btn:not(.active),
+html[data-theme="dark"] .ayuda-tab-btn:not(.active) {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] table.app-table th {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] table.app-table td {
+  border-color: #334155 !important;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .donut-inner {
+  background: #111827 !important;
+}
+
+html[data-theme="dark"] .wa-preview-box {
+  background: #064e3b;
+  border-color: #047857;
+  color: #ecfdf5;
+}
+
+html[data-theme="dark"] .home-my-course-btn:not(.active) {
+  background: #1e293b;
+  color: #93c5fd;
+  border-color: #3b82f6;
+}
+
+html[data-theme="dark"] .dual-role-bar {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-bottom-color: #0284c7;
+}
+
+html[data-theme="dark"] .dual-role-btns {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] .dual-role-btn:not(.active) {
+  color: #cbd5e1;
+}
+
+/* En impresión siempre forzar colores claros */
+@media print {
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 }
