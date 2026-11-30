@@ -1271,12 +1271,59 @@ function compararCursosOrdenNatural(a, b) {
   return String(a).localeCompare(String(b), "es");
 }
 
+function obtenerCursosPropiosUsuario(cursosLista) {
+  if (esRolFamiliaActual()) return [];
+  if (tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR", "SECRETARIA", "EOE"])) return [];
+  return [...(cursosLista || estado.cursos || [])]
+    .filter(c => esCursoAsignadoAlUsuario(c))
+    .sort(compararCursosOrdenNatural);
+}
+
 function poblarSelectorCursosAgrupado(cursosLista, cursoActual) {
   const selCurso = document.getElementById("cursoSelect");
   if (!selCurso) return;
   selCurso.innerHTML = "";
 
   const ordenados = [...(cursosLista || [])].sort(compararCursosOrdenNatural);
+  const esAccesoTotal = tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR", "SECRETARIA", "EOE"]);
+  const propios = !esAccesoTotal ? obtenerCursosPropiosUsuario(ordenados) : [];
+
+  // Opción A: Preceptores y Docentes ven en el desplegable superior solo sus cursos + acceso rápido a otros
+  if (!esAccesoTotal && propios.length > 0) {
+    const ogPropios = document.createElement("optgroup");
+    ogPropios.label = "⭐ Mis Cursos";
+    propios.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      const meta = obtenerMetaCurso(c);
+      const info = MODALIDADES_CURSO_INFO[meta.modalidad] || MODALIDADES_CURSO_INFO.SIN_CLASIFICAR;
+      opt.textContent = `${c.replace(/_/g, " ")} (${info.label})`;
+      if (c === cursoActual) opt.selected = true;
+      ogPropios.appendChild(opt);
+    });
+    selCurso.appendChild(ogPropios);
+
+    if (cursoActual && !propios.includes(cursoActual)) {
+      const ogCons = document.createElement("optgroup");
+      ogCons.label = "👁️ En Consulta";
+      const optCons = document.createElement("option");
+      optCons.value = cursoActual;
+      optCons.textContent = `${cursoActual.replace(/_/g, " ")} (👁️ Consulta)`;
+      optCons.selected = true;
+      ogCons.appendChild(optCons);
+      selCurso.appendChild(ogCons);
+    }
+
+    const ogOtros = document.createElement("optgroup");
+    ogOtros.label = "🏫 Toda la escuela";
+    const optOtros = document.createElement("option");
+    optOtros.value = "__BUSCAR_OTRO__";
+    optOtros.textContent = "🔎 Consultar otro curso de la escuela...";
+    ogOtros.appendChild(optOtros);
+    selCurso.appendChild(ogOtros);
+    return;
+  }
+
   if (ordenados.length <= 5) {
     ordenados.forEach(c => {
       const opt = document.createElement("option");
@@ -1313,7 +1360,7 @@ function poblarSelectorCursosAgrupado(cursosLista, cursoActual) {
   });
 }
 
-function abrirModalSelectorCurso(directoACrear = false) {
+function abrirModalSelectorCurso(directoACrear = false, forzarTodos = false) {
   if (esRolFamiliaActual()) return;
   cerrarClasificadorCursoModal();
   const selG1 = document.getElementById("ncGrupoTaller1");
@@ -1324,9 +1371,19 @@ function abrirModalSelectorCurso(directoACrear = false) {
   if (selG2 && !selG2.options.length) {
     selG2.innerHTML = LETRAS_GRUPOS.map(l => `<option value="GRUPO ${l}" ${l === "B" ? "selected" : ""}>GRUPO ${l}</option>`).join("");
   }
+  const propios = obtenerCursosPropiosUsuario(estado.cursos || []);
+  filtroCursoModal.modalidad = (!forzarTodos && propios.length > 0) ? "MIS_CURSOS" : "TODOS";
+  filtroCursoModal.anio = "TODOS";
+  filtroCursoModal.texto = "";
+  const inpSearch = document.getElementById("cursoNavSearch");
+  if (inpSearch) inpSearch.value = "";
+
   renderTarjetasCursosEnModal();
   mostrarFormularioNuevoCurso(directoACrear);
   document.getElementById("modalSelectorCurso").classList.add("open");
+  if (forzarTodos && inpSearch) {
+    setTimeout(() => inpSearch.focus(), 60);
+  }
 }
 
 function cerrarModalSelectorCurso() {
@@ -1363,6 +1420,9 @@ function alEscribirNombreNuevoCurso(valor) {
 
 function alCambiarBusquedaCursos(txt) {
   filtroCursoModal.texto = String(txt || "").trim().toLowerCase();
+  if (filtroCursoModal.texto && filtroCursoModal.modalidad === "MIS_CURSOS") {
+    filtroCursoModal.modalidad = "TODOS";
+  }
   renderTarjetasCursosEnModal();
 }
 
@@ -1392,13 +1452,18 @@ function renderFiltrosNavegadorCursos(listaTotal) {
     if (conteosMod[m] !== undefined) conteosMod[m]++;
   });
 
-  const botonesMod = [
+  const propiosMod = obtenerCursosPropiosUsuario(listaTotal);
+  const botonesMod = [];
+  if (propiosMod.length > 0) {
+    botonesMod.push({ key: "MIS_CURSOS", lbl: `⭐ Mis Cursos (${propiosMod.length})` });
+  }
+  botonesMod.push(
     { key: "TODOS", lbl: `Todos (${conteosMod.TODOS})` },
     { key: "CICLO_BASICO", lbl: `📘 Ciclo Básico (${conteosMod.CICLO_BASICO})` },
     { key: "ELECTROMECANICA", lbl: `⚡ Electromecánica (${conteosMod.ELECTROMECANICA})` },
     { key: "ALIMENTOS", lbl: `🧪 Alimentos (${conteosMod.ALIMENTOS})` },
     { key: "NAVAL", lbl: `⚓ Naval (${conteosMod.NAVAL})` }
-  ];
+  );
   if (conteosMod.SIN_CLASIFICAR > 0) {
     botonesMod.push({ key: "SIN_CLASIFICAR", lbl: `📁 Sin clasificar (${conteosMod.SIN_CLASIFICAR})` });
   }
@@ -1426,7 +1491,11 @@ function renderTarjetasCursosEnModal() {
 
   const filtrados = listaTotal.filter(c => {
     const meta = obtenerMetaCurso(c);
-    if (filtroCursoModal.modalidad !== "TODOS" && meta.modalidad !== filtroCursoModal.modalidad) return false;
+    if (filtroCursoModal.modalidad === "MIS_CURSOS") {
+      if (!esCursoAsignadoAlUsuario(c)) return false;
+    } else if (filtroCursoModal.modalidad !== "TODOS" && meta.modalidad !== filtroCursoModal.modalidad) {
+      return false;
+    }
     if (filtroCursoModal.anio !== "TODOS" && String(meta.anio || "") !== String(filtroCursoModal.anio)) return false;
     if (filtroCursoModal.texto) {
       const info = MODALIDADES_CURSO_INFO[meta.modalidad] || MODALIDADES_CURSO_INFO.SIN_CLASIFICAR;
@@ -2933,6 +3002,12 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
 
 function cambiarCurso(nuevoCurso) {
   if (esRolFamiliaActual()) return;
+  if (nuevoCurso === "__BUSCAR_OTRO__") {
+    const sel = document.getElementById("cursoSelect");
+    if (sel && estado.cursoActual) sel.value = estado.cursoActual;
+    abrirModalSelectorCurso(false, true);
+    return;
+  }
   if (nuevoCurso) {
     localStorage.setItem("eest2_ultimo_curso", nuevoCurso);
     cargarDatosDesdeSheet(nuevoCurso, false);

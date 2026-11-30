@@ -147,6 +147,27 @@ function renderVistaHome() {
       </div>
     </div>
 
+    ${(() => {
+      const misCursosHome = (!esFam && typeof obtenerCursosPropiosUsuario === "function")
+        ? obtenerCursosPropiosUsuario(estado.cursos || [])
+        : [];
+      if (misCursosHome.length === 0) return "";
+      return `
+        <div class="home-my-courses-bar">
+          <span class="hmc-label">⭐ Mis Cursos:</span>
+          <div class="hmc-btns">
+            ${misCursosHome.map(c => {
+              const isAct = c === estado.cursoActual;
+              const limpio = c.replace(/_/g, " ");
+              const cEsc = escHtml(c).replace(/'/g, "\'");
+              return `<button type="button" class="home-my-course-btn ${isAct ? "active" : ""}" onclick="cambiarCurso('${cEsc}')">${isAct ? "✓ " : ""}${escHtml(limpio)}</button>`;
+            }).join("")}
+            <button type="button" class="home-my-course-btn home-my-course-btn-more" onclick="abrirModalSelectorCurso(false, true)">🔎 Otros cursos</button>
+          </div>
+        </div>
+      `;
+    })()}
+
     ${avisoSinCursos}
 
     <div class="home-cards-grid">

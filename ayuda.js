@@ -385,7 +385,7 @@ function obtenerHTMLGuiaPorTab(tabId) {
         <h3>Permisos por Sector Institucional</h3>
         <ul>
           <li><b>🏛️ Directivo / Admin:</b> acceso total a todos los cursos, creación de cursos y ciclos lectivos (<b>📅 Ciclos</b>), pase de año, gestión de usuarios, auditoría y rotación de códigos de autoregistro en <b>👥 Usuarios</b>.</li>
-          <li><b>📋 Jefatura de Preceptores (JEFE_PR):</b> visión y gestión operativa de todos los cursos (asistencia, partes diarios, legajos, notas y actas).</li>
+          <li><b>📋 Jefatura de Preceptores (JEFE_PR):</b> visión y gestión operativa completa de todos los cursos y estados administrativos de todos los estudiantes; puede asumir las funciones de cualquier preceptor/a de Teoría o Taller (asistencia diaria sin bloqueo de área, registro mensual, datos personales, partes diarios, legajos, calificaciones y actas).</li>
           <li><b>🗂️ Secretaría (SECRETARIA):</b> acceso a todos los cursos para matrícula, legajos familiares, DNI, materias pendientes y consulta de planillas (sin modificar asistencia ni notas).</li>
           <li><b>🤝 EOE / Trayectorias (EOE):</b> acceso a todos los cursos en modo consulta (asistencia, gráficos 75%, notas y pendientes) + redacción y archivo de <b>📄 Actas</b>, con opción de tildar <b>🔒 Acta reservada</b> (visible únicamente para EOE y Equipo Directivo).</li>
         </ul>
