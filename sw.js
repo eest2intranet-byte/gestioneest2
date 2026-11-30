@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eest2-supabase-v20';
+const CACHE_NAME = 'eest2-supabase-v21';
 const ASSETS = [
   './',
   './index.html',

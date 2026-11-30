@@ -1140,6 +1140,9 @@ async function manejarAccionSupabase(payload) {
   }
 
   if (accion === "crearCurso") {
+    if (!sbRolesDePerfil(sbContexto.perfil).includes("ADMIN")) {
+      throw new Error("Solo el Administrador puede crear nuevos cursos.");
+    }
     const nomLimpio = String(payload.nombreCurso || "").trim().replace(/\s+/g, "_");
     const esCB = payload.esCicloBasico !== undefined ? Boolean(payload.esCicloBasico) : sbEsCursoCB(nomLimpio);
     const meta = payload.metadatosCurso || sbInferirMetaDefault(nomLimpio);
@@ -1194,6 +1197,9 @@ async function manejarAccionSupabase(payload) {
   }
 
   if (accion === "eliminarCurso") {
+    if (!sbRolesDePerfil(sbContexto.perfil).includes("ADMIN")) {
+      throw new Error("Solo el Administrador puede eliminar cursos.");
+    }
     await sb.from("cursos").delete().eq("ciclo", sbContexto.cicloActual).eq("nombre", payload.nombreCurso);
     return { ok: true, data: await sbObtenerDatosCurso("", sbContexto.cicloActual) };
   }

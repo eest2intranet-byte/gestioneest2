@@ -1335,6 +1335,10 @@ function cerrarModalSelectorCurso() {
 }
 
 function mostrarFormularioNuevoCurso(mostrar) {
+  if (mostrar && !tieneRolActual("ADMIN")) {
+    mostrarToast("⚠️ Solo el Administrador puede crear cursos nuevos.");
+    mostrar = false;
+  }
   document.getElementById("seccionSeleccionarCursoExistente").classList.toggle("hidden", mostrar);
   document.getElementById("seccionFormularioNuevoCurso").classList.toggle("hidden", !mostrar);
 }
@@ -1441,7 +1445,7 @@ function renderTarjetasCursosEnModal() {
     return;
   }
 
-  const puedeBorrar = esAdminODirectivoActual();
+  const puedeBorrar = tieneRolActual("ADMIN");
   const puedeClasificar = esPreceptorEnCursoActual() || esAdminODirectivoActual();
   const esAccesoTotal = tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR"]);
   // Ordenar poniendo primero los cursos asignados al usuario
@@ -1575,6 +1579,10 @@ async function seleccionarCursoDesdeModal(nombreCurso) {
 }
 
 async function confirmarEliminarCurso(nombreCurso) {
+  if (!tieneRolActual("ADMIN")) {
+    mostrarToast("⚠️ Solo el Administrador puede eliminar cursos.");
+    return;
+  }
   if ((estado.cursos || []).length <= 1) {
     mostrarToast("⚠️ No podés borrar el único curso existente.");
     return;
@@ -1609,6 +1617,10 @@ async function confirmarEliminarCurso(nombreCurso) {
 }
 
 async function ejecutarCreacionNuevoCurso() {
+  if (!tieneRolActual("ADMIN")) {
+    mostrarToast("⚠️ Solo el Administrador puede crear cursos.");
+    return;
+  }
   const nombreRaw = document.getElementById("ncNombreCurso").value.trim();
   if (!nombreRaw) {
     mostrarToast("⚠️ Ingresá el nombre del curso (Ej: 1ro_8va)");
@@ -2833,10 +2845,11 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (btnUsrs) btnUsrs.style.display = (!esFam && esJefe) ? "inline-flex" : "none";
   const btnCiclos = document.getElementById("btnAdminCiclos");
   if (btnCiclos) btnCiclos.style.display = (!esFam && esJefe) ? "inline-flex" : "none";
+  const esSoloAdmin = tieneRolActual("ADMIN");
   const btnNC1 = document.getElementById("btnHeaderNuevoCurso");
-  if (btnNC1) btnNC1.style.display = (!esFam && esJefe) ? "inline-flex" : "none";
+  if (btnNC1) btnNC1.style.display = (!esFam && esSoloAdmin) ? "inline-flex" : "none";
   const btnNC2 = document.getElementById("btnAbrirFormCrearCurso");
-  if (btnNC2) btnNC2.style.display = (!esFam && esJefe) ? "inline-flex" : "none";
+  if (btnNC2) btnNC2.style.display = (!esFam && esSoloAdmin) ? "inline-flex" : "none";
 
   const lblCursoPD = document.getElementById("pdCursoLabel");
   if (lblCursoPD) lblCursoPD.textContent = (data.cursoActual || "").replace(/_/g, " ");
@@ -2899,7 +2912,7 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
 
   document.querySelectorAll("#headerStaffControlsBar button").forEach(b => {
     if (b.id === "btnHeaderNuevoCurso") {
-      b.style.display = (!esFam && esJefe) ? "inline-flex" : "none";
+      b.style.display = (!esFam && esSoloAdmin) ? "inline-flex" : "none";
     } else {
       b.style.display = (!esFam && puedeEditarMatricula) ? "inline-flex" : "none";
     }
