@@ -43,6 +43,9 @@ function cargarLogosEscudoEEST2() {
       this.src = ESCUDO_EEST2_SVG;
     };
   });
+  if (typeof cargarImagenEscudoEEST2Canvas === "function") {
+    cargarImagenEscudoEEST2Canvas();
+  }
 }
 
 let scriptUrl = localStorage.getItem("eest2_script_url") || DEFAULT_SCRIPT_URL;
@@ -2552,7 +2555,7 @@ async function exportarGrillaHorarioImagen() {
     const COL_W = (CW - GAP * 4) / 5;
     const CARD_H = 74;
     const CARD_GAP = 8;
-    const SCALE = 2;
+    const SCALE = 1.6;
 
     const porDia = DIAS_SEMANA_ORDEN.map(dia =>
       bloques
@@ -2571,7 +2574,7 @@ async function exportarGrillaHorarioImagen() {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
 
-    const imgEscudo = await cargarImagenEscudoEEST2Canvas();
+    const imgEscudo = obtenerEscudoCanvasSync();
 
     // Header
     ctx.fillStyle = "#1e3a8a";
@@ -2664,7 +2667,7 @@ async function exportarGrillaHorarioImagen() {
 
     dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, topGrid + 26, 0.05);
 
-    const blob = await canvasABlobPNG(canvas);
+    const blob = typeof canvasABlobPNGSync === "function" ? canvasABlobPNGSync(canvas) : await canvasABlobPNG(canvas);
     const slug = (estado.cursoActual || "curso").replace(/\s+/g, "_");
     await compartirODescargarImagenPNG(blob, `Horario_${slug}.png`, `Horario ${cursoLimpio}`, `Horario Semanal — ${cursoLimpio}`);
   } catch (err) {
@@ -4143,8 +4146,23 @@ function construirBotonesContactoRapidoHTML(tel1, tel2) {
 
 
 let _cacheEscudoCanvasPromise = null;
+let _escudoCanvasSyncImg = null;
+
+function obtenerEscudoCanvasSync() {
+  if (_escudoCanvasSyncImg && _escudoCanvasSyncImg.complete && (_escudoCanvasSyncImg.naturalWidth || _escudoCanvasSyncImg.width)) {
+    return _escudoCanvasSyncImg;
+  }
+  const domImg = document.querySelector(".school-logo-eest2");
+  if (domImg && domImg.complete && domImg.naturalWidth > 0) {
+    _escudoCanvasSyncImg = domImg;
+    return domImg;
+  }
+  return null;
+}
 
 function cargarImagenEscudoEEST2Canvas() {
+  const listo = obtenerEscudoCanvasSync();
+  if (listo) return Promise.resolve(listo);
   if (_cacheEscudoCanvasPromise) return _cacheEscudoCanvasPromise;
   _cacheEscudoCanvasPromise = new Promise((resolve) => {
     const cargar = (src, esFallback) => {
@@ -4154,6 +4172,7 @@ function cargarImagenEscudoEEST2Canvas() {
       const fin = (val) => {
         if (resuelto) return;
         resuelto = true;
+        if (val) _escudoCanvasSyncImg = val;
         resolve(val);
       };
       const t = setTimeout(() => {
@@ -4225,7 +4244,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v32";
+const APP_VERSION = "v33";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {

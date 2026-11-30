@@ -1642,58 +1642,84 @@ function truncarTextoCanvas(ctx, texto, maxWidth) {
   return s + "…";
 }
 
+let _compartiendoImagenEnCurso = false;
+
+function canvasABlobPNGSync(canvas) {
+  const dataUrl = canvas.toDataURL("image/png");
+  const partes = dataUrl.split(",");
+  const binStr = atob(partes[1]);
+  const len = binStr.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: "image/png" });
+}
+
 function canvasABlobPNG(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("No se pudo generar la imagen PNG"));
-    }, "image/png");
-  });
+  try {
+    return Promise.resolve(canvasABlobPNGSync(canvas));
+  } catch (e) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("No se pudo generar la imagen PNG"));
+      }, "image/png");
+    });
+  }
 }
 
 async function compartirODescargarImagenPNG(blob, nombreArchivo, titulo, textoAcomp) {
-  const file = new File([blob], nombreArchivo, { type: "image/png" });
+  if (_compartiendoImagenEnCurso) return false;
+  _compartiendoImagenEnCurso = true;
+  try {
+    const file = new File([blob], nombreArchivo, { type: "image/png" });
 
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: titulo,
-        text: textoAcomp || ""
-      });
-      return true;
-    } catch (err) {
-      if (err && err.name === "AbortError") return false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: titulo,
+          text: textoAcomp || ""
+        });
+        return true;
+      } catch (err) {
+        if (err && (err.name === "AbortError" || err.name === "InvalidStateError")) {
+          return false;
+        }
+      }
     }
+
+    let copiadoPortapapeles = false;
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        copiadoPortapapeles = true;
+      } catch (e) {}
+    }
+
+    const urlObj = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = urlObj;
+    a.download = nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+
+    mostrarToast(
+      copiadoPortapapeles
+        ? "🖼️ Imagen descargada y copiada (pegala con Ctrl+V en WhatsApp)"
+        : "🖼️ Imagen descargada. Adjuntala en WhatsApp.",
+      4200
+    );
+    return true;
+  } finally {
+    setTimeout(() => { _compartiendoImagenEnCurso = false; }, 350);
   }
-
-  let copiadoPortapapeles = false;
-  if (navigator.clipboard && window.ClipboardItem) {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      copiadoPortapapeles = true;
-    } catch (e) {}
-  }
-
-  const urlObj = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = urlObj;
-  a.download = nombreArchivo;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
-
-  mostrarToast(
-    copiadoPortapapeles
-      ? "🖼️ Imagen descargada y copiada (pegala con Ctrl+V en WhatsApp)"
-      : "🖼️ Imagen descargada. Adjuntala en WhatsApp.",
-    4200
-  );
-  return true;
 }
 
-async function generarImagenParteDiarioBlob() {
+function generarImagenParteDiarioBlobSync() {
   const lista = obtenerEstudiantesFiltradosAsistencia();
   const fechaStr = formatearFechaInput();
   const turnoRaw = (document.getElementById("asistTurnoGrupo")?.value || "").split("|")[0].trim();
@@ -1719,7 +1745,7 @@ async function generarImagenParteDiarioBlob() {
   const W = 820;
   const PAD = 20;
   const CW = W - PAD * 2;
-  const SCALE = 2;
+  const SCALE = 1.6;
 
   const tmp = document.createElement("canvas");
   const mctx = tmp.getContext("2d");
@@ -1776,8 +1802,8 @@ async function generarImagenParteDiarioBlob() {
 
   let y = PAD;
 
-  const imgEscudo = typeof cargarImagenEscudoEEST2Canvas === "function"
-    ? await cargarImagenEscudoEEST2Canvas()
+  const imgEscudo = typeof obtenerEscudoCanvasSync === "function"
+    ? obtenerEscudoCanvasSync()
     : null;
 
   // Encabezado institucional
@@ -1940,13 +1966,12 @@ async function generarImagenParteDiarioBlob() {
     dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.055);
   }
 
-  return canvasABlobPNG(canvas);
+  return canvasABlobPNGSync(canvas);
 }
 
 async function enviarParteImagenWhatsApp() {
   try {
-    mostrarToast("⏳ Generando imagen del parte...", 3000);
-    const blob = await generarImagenParteDiarioBlob();
+    const blob = generarImagenParteDiarioBlobSync();
     const fechaTxt = formatearFechaInput();
     const fechaSlug = (fechaTxt || "parte").replace(/\//g, "-");
     const cursoSlug = (estado.cursoActual || "curso").replace(/\s+/g, "_");
@@ -1965,7 +1990,7 @@ async function enviarParteImagenWhatsApp() {
   }
 }
 
-async function generarImagenInformeAlumnoBlob(est) {
+function generarImagenInformeAlumnoBlobSync(est) {
   const hoy = new Date();
   const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
   const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
@@ -1983,7 +2008,7 @@ async function generarImagenInformeAlumnoBlob(est) {
   const W = 940;
   const PAD = 18;
   const CW = W - PAD * 2;
-  const SCALE = 2;
+  const SCALE = 1.6;
 
   const tmp = document.createElement("canvas");
   const mctx = tmp.getContext("2d");
@@ -2041,8 +2066,8 @@ async function generarImagenInformeAlumnoBlob(est) {
 
   let y = PAD;
 
-  const imgEscudo = typeof cargarImagenEscudoEEST2Canvas === "function"
-    ? await cargarImagenEscudoEEST2Canvas()
+  const imgEscudo = typeof obtenerEscudoCanvasSync === "function"
+    ? obtenerEscudoCanvasSync()
     : null;
 
   // Encabezado
@@ -2229,7 +2254,7 @@ async function generarImagenInformeAlumnoBlob(est) {
     dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 50, 0.05);
   }
 
-  return canvasABlobPNG(canvas);
+  return canvasABlobPNGSync(canvas);
 }
 
 async function enviarInformeAlumnoImagenWhatsApp() {
@@ -2237,8 +2262,7 @@ async function enviarInformeAlumnoImagenWhatsApp() {
   const est = (estado.estudiantes || []).find(e => e.filaHoja === filaSel) || (estado.estudiantes || [])[0];
   if (!est) return;
   try {
-    mostrarToast("⏳ Generando imagen del informe...", 3000);
-    const blob = await generarImagenInformeAlumnoBlob(est);
+    const blob = generarImagenInformeAlumnoBlobSync(est);
     const nomSlug = String(est.nombre || "estudiante").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 28);
     const nombreArchivo = `Informe_${est.orden}_${nomSlug}.png`;
     const titulo = `Informe Académico — ${est.nombre}`;
