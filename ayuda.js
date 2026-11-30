@@ -105,13 +105,17 @@ function mostrarGuiaBienvenidaSiCorresponde() {
 function obtenerTabsAyudaPermitidas() {
   const sinSesion = !(typeof estado !== "undefined" && estado && estado.usuarioActual);
   if (sinSesion) {
-    return [{ id: "LOGIN", label: "🔑 Cómo Ingresar" }];
+    return [
+      { id: "LOGIN", label: "🔑 Cómo Ingresar" },
+      { id: "INSTALAR", label: "📲 Instalar App" }
+    ];
   }
 
   const esFam = typeof esRolFamiliaActual === "function" && esRolFamiliaActual();
   if (esFam) {
     return [
       { id: "FAMILIA", label: "👨‍👩‍👧 Guía Familias" },
+      { id: "INSTALAR", label: "📲 Instalar App" },
       { id: "RA", label: "⚖️ Régimen Académico" }
     ];
   }
@@ -130,6 +134,7 @@ function obtenerTabsAyudaPermitidas() {
     tabs.push({ id: "GESTION", label: "🏛️ EOE / Sec. / Dir." });
   }
   tabs.push({ id: "FAMILIA", label: "👨‍👩‍👧 Familias" });
+  tabs.push({ id: "INSTALAR", label: "📲 Instalar App" });
   tabs.push({ id: "RA", label: "⚖️ Régimen Académico" });
   return tabs;
 }
@@ -270,6 +275,64 @@ function obtenerHTMLGuiaPorTab(tabId) {
           <li>Las próximas veces ingresás directo. Al entrar verás la guía rápida de uso según tu rol.</li>
         </ol>
       </div>
+
+      <div class="ayuda-card" style="background:#eff6ff; border-color:#93c5fd;">
+        <h3>📲 Recomendado: Instalá la App en tu Celular o PC</h3>
+        <p style="font-size:12.5px; color:#334155; line-height:1.45; margin-bottom:8px;">
+          Para entrar en 1 toque sin buscar el enlace cada vez, te recomendamos agregar la aplicación a tu pantalla de inicio (ocupa menos de 1 MB y no requiere Play Store ni App Store).
+        </p>
+        <button type="button" class="btn-outline" style="border-color:#1e3a8a; color:#1e3a8a;" onclick="cambiarTabAyuda('INSTALAR')">
+          📲 Ver paso a paso cómo instalarla ›
+        </button>
+      </div>
+    `;
+  }
+
+  if (tabId === "INSTALAR") {
+    return `
+      <div class="ayuda-card ayuda-ra-highlight">
+        <h3>📲 ¿Por qué conviene instalar la App?</h3>
+        <ul>
+          <li><b>Acceso en 1 toque:</b> queda el escudo de la E.E.S.T. N° 2 directo en la pantalla de inicio de tu celular o en el escritorio de la PC.</li>
+          <li><b>Pantalla completa y más cómoda:</b> se abre como una aplicación propia sin la barra del navegador.</li>
+          <li><b>Liviana y siempre actualizada:</b> ocupa menos de <b>1 MB</b>, no requiere descargar nada de Play Store ni App Store y se actualiza sola.</li>
+        </ul>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="if(typeof instalarPWA==='function') instalarPWA();">
+            📲 Instalar ahora (si tu navegador lo permite)
+          </button>
+        </div>
+      </div>
+
+      <div class="ayuda-card" style="background:#f0fdf4; border-color:#86efac;">
+        <h3 style="color:#15803d;">🤖 En celular Android (Chrome o Edge)</h3>
+        <ol>
+          <li>Abrí la plataforma desde <b>Google Chrome</b>.</li>
+          <li>Si ves el botón <b>📲 Instalar App</b> arriba en la barra azul, tocalo y confirmá <b>Instalar</b>.</li>
+          <li>Si no aparece ese botón, tocá los <b>tres puntitos (⋮)</b> arriba a la derecha en Chrome.</li>
+          <li>Elegí <b>"Instalar aplicación"</b> o <b>"Agregar a la pantalla principal"</b> y tocá <b>Instalar</b>.</li>
+          <li>Listo: en unos segundos aparece el ícono de la E.E.S.T. N° 2 entre tus aplicaciones.</li>
+        </ol>
+      </div>
+
+      <div class="ayuda-card">
+        <h3>🍎 En iPhone o iPad (Safari)</h3>
+        <ol>
+          <li>Abrí la plataforma obligatoriamente desde el navegador <b>Safari</b> (no desde Chrome ni desde el navegador interno de WhatsApp).</li>
+          <li>Tocá el botón <b>Compartir</b> (el cuadradito con la flecha hacia arriba <b>⬆️</b> en la barra inferior).</li>
+          <li>Deslizá hacia abajo y tocá <b>"Agregar a inicio"</b> (o <i>"Agregar a la pantalla de inicio"</i>).</li>
+          <li>Tocá <b>Agregar</b> arriba a la derecha y ya queda el ícono listo en tu pantalla.</li>
+        </ol>
+      </div>
+
+      <div class="ayuda-card">
+        <h3>💻 En computadora / PC (Chrome o Edge)</h3>
+        <ol>
+          <li>Abrí la plataforma en <b>Google Chrome</b> o <b>Microsoft Edge</b>.</li>
+          <li>Hacé clic en el botón <b>💻 Instalar en PC</b> de la barra superior, o en el <b>ícono de instalación</b> a la derecha de la barra de direcciones (URL).</li>
+          <li>Confirmá <b>Instalar</b> y la app quedará con acceso directo en tu escritorio y menú Inicio.</li>
+        </ol>
+      </div>
     `;
   }
 
@@ -375,6 +438,16 @@ function obtenerHTMLGuiaPorTab(tabId) {
           Cuando Preceptoría o el Equipo Directivo envían una notificación o citación presencial, aparece destacada en la parte superior del Portal. Tocá el botón verde <b>✅ Confirmar Recepción y Lectura</b> para dejar constancia de lectura con fecha y hora.<br><br><b>Importante:</b> se recuerda que esta plataforma es un medio complementario pensado para mantener una comunicación más fluida con las familias y <b>no reemplaza los comunicados ni las notificaciones fehacientes del Cuaderno de Comunicados</b>.
         </p>
         <div class="ayuda-norm-badge">⚖️ Dec. 2299/11 Art. 242 (Medios complementarios) • Res. 1650/24 (Anexos 4, 5 y 8)</div>
+      </div>
+
+      <div class="ayuda-card" style="background:#eff6ff; border-color:#93c5fd;">
+        <h3>📲 Consejo: Instalá el Portal en tu celular</h3>
+        <p style="font-size:12.5px; color:#334155; line-height:1.45; margin-bottom:8px;">
+          Agregá el ícono de la escuela a tu pantalla de inicio para consultar notas y comunicados en 1 toque sin buscar el enlace.
+        </p>
+        <button type="button" class="btn-outline" style="border-color:#1e3a8a; color:#1e3a8a;" onclick="cambiarTabAyuda('INSTALAR')">
+          📲 Cómo instalar en Android, iPhone o PC ›
+        </button>
       </div>
     `;
   }
