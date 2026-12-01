@@ -5860,3 +5860,160 @@ html[data-theme="dark"] #printPlanillaRoot {
   background: #ffffff !important;
   color: #000000 !important;
 }
+
+
+/* ============================================================================
+   V43: DOCENTE POR MATERIA Y SEPARACIÓN DE GRUPOS EN TALLER (CLARO + OSCURO)
+   ============================================================================ */
+.mat-docente-banner-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #334155;
+}
+
+.mat-docente-inline {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.taller-grupo-section {
+  border: 1.5px solid #93c5fd;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.taller-grupo-section.taller-grupo-sin-asignar {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.taller-grupo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #dbeafe;
+  border-bottom: 1.5px solid #93c5fd;
+  color: #1e3a8a;
+}
+
+.taller-grupo-sin-asignar .taller-grupo-header {
+  background: #fef3c7;
+  border-bottom-color: #fcd34d;
+  color: #92400e;
+}
+
+.taller-grupo-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+}
+
+.taller-grupo-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #1e40af;
+}
+
+.taller-grupo-sin-asignar .taller-grupo-count {
+  color: #92400e;
+}
+
+.taller-grupo-docente {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  color: #0f172a;
+}
+
+.taller-grupo-docente.taller-doc-empty {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.taller-grupo-docente.taller-doc-warn {
+  background: #ffffff;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.taller-grupo-body {
+  padding: 9px;
+}
+
+.taller-grupo-body .grade-card:last-child {
+  margin-bottom: 0;
+}
+
+/* Dark Mode para Docente y Grupos de Taller */
+html[data-theme="dark"] .mat-docente-banner-sub,
+html[data-theme="dark"] .mat-docente-inline {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .taller-grupo-section {
+  background: #0f172a !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+
+html[data-theme="dark"] .taller-grupo-section.taller-grupo-sin-asignar {
+  background: rgba(180, 83, 9, 0.14) !important;
+  border-color: rgba(245, 158, 11, 0.55) !important;
+}
+
+html[data-theme="dark"] .taller-grupo-header {
+  background: rgba(30, 64, 175, 0.30) !important;
+  border-bottom-color: rgba(59, 130, 246, 0.45) !important;
+  color: #bfdbfe !important;
+}
+
+html[data-theme="dark"] .taller-grupo-sin-asignar .taller-grupo-header {
+  background: rgba(180, 83, 9, 0.28) !important;
+  border-bottom-color: rgba(245, 158, 11, 0.5) !important;
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .taller-grupo-count {
+  background: rgba(15, 23, 42, 0.55) !important;
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .taller-grupo-sin-asignar .taller-grupo-count {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .taller-grupo-docente {
+  background: #1e293b !important;
+  border-color: #3b82f6 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .taller-grupo-docente.taller-doc-empty {
+  color: #94a3b8 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .taller-grupo-docente.taller-doc-warn {
+  background: rgba(180, 83, 9, 0.32) !important;
+  border-color: #f59e0b !important;
+  color: #fde68a !important;
+}

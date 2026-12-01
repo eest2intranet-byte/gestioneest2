@@ -2667,6 +2667,54 @@ function crearSelectorNotaHTML(filaHoja, colHoja, valorActual, tipo, claveCampo 
   return `<select class="${clColor}" ${attrData} ${attrDisabled} onchange="guardarCeldaRemota(${filaHoja}, ${colHoja}, this)">${opts}</select>`;
 }
 
+function esNombreDocenteValido(profRaw) {
+  const vacios = ["", "-", "—", "S/D", "SIN CARGAR", "SIN PROFESOR", "SIN DOCENTE", "VACANTE", "A CONFIRMAR"];
+  const p = String(profRaw || "").trim().toUpperCase();
+  return p.length > 0 && !vacios.includes(p);
+}
+
+function obtenerDocentesDeMateria(mat, grupoObjetivo = "") {
+  if (!mat) return [];
+  const bloques = (estado.horarioParte && estado.horarioParte.bloques) || [];
+  const coincidentes = bloques.filter(
+    b => b && b.materia && materiasCoincidenNombre(mat.nombre, b.materia) && esNombreDocenteValido(b.profesor)
+  );
+  if (coincidentes.length === 0) return [];
+
+  const extraerUnicos = (lista) => {
+    const vistos = new Set();
+    const res = [];
+    lista.forEach(b => {
+      const nom = String(b.profesor || "").trim();
+      const k = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+      if (k && !vistos.has(k)) {
+        vistos.add(k);
+        res.push(nom);
+      }
+    });
+    return res;
+  };
+
+  const grpNorm = grupoObjetivo ? normalizarLetraGrupo(grupoObjetivo) : "";
+  if (grpNorm && grpNorm !== "ALL") {
+    const delGrupo = coincidentes.filter(b => normalizarLetraGrupo(b.grupo) === grpNorm);
+    if (delGrupo.length > 0) return extraerUnicos(delGrupo);
+    const generales = coincidentes.filter(b => normalizarLetraGrupo(b.grupo) === "ALL");
+    if (generales.length > 0) return extraerUnicos(generales);
+    return [];
+  }
+
+  return extraerUnicos(coincidentes);
+}
+
+function compararNombresGrupoAlfabeticamente(gA, gB) {
+  const sinA = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(gA) : (gA === "SIN ASIGNAR");
+  const sinB = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(gB) : (gB === "SIN ASIGNAR");
+  if (sinA && !sinB) return 1;
+  if (!sinA && sinB) return -1;
+  return String(gA || "").localeCompare(String(gB || ""), "es", { numeric: true, sensitivity: "base" });
+}
+
 function renderVistaMateria() {
   const cont = document.getElementById("contenedorTarjetasMateria");
   if (!cont) return;
@@ -2674,7 +2722,6 @@ function renderVistaMateria() {
   const idxMat = parseInt(document.getElementById("materiaSelect")?.value || "0", 10);
   const esModoDoc = typeof esModoDocenteEnCursoActual === "function" && esModoDocenteEnCursoActual();
   const puedeGestionarCurso = typeof esPreceptorEnCursoActual === "function" ? esPreceptorEnCursoActual() : true;
-
 
   const mat = (estado.materias || []).find(m => m.indice === idxMat);
   if (!mat) {
@@ -2688,9 +2735,18 @@ function renderVistaMateria() {
 
   const soloLecturaMat = typeof puedeEditarNotasMateriaActual === "function" ? !puedeEditarNotasMateriaActual(mat) : false;
   const esTal = esMateriaDeTaller(mat);
+  const esResumenTaller = Boolean(mat.esResumenTallerCB);
+  const docentesGenerales = !esTal ? obtenerDocentesDeMateria(mat) : [];
+  const txtDocenteGeneral = docentesGenerales.length > 0
+    ? escHtml(docentesGenerales.join(" / "))
+    : `<span style="opacity:0.75; font-weight:600;">Sin docente cargado en Horarios</span>`;
+
   let html = (puedeGestionarCurso ? construirBannerMigracionDicFebHTML() : "") + `
-    <div class="section-divider-banner ${esTal ? 'divider-taller' : 'divider-teoria'}" style="display:flex; justify-content:space-between; align-items:center;">
-      <span>${esTal ? obtenerIconoTallerCurso() + ' Materia de Taller' : '📘 Materia de Teoría'}: ${mat.nombre}</span>
+    <div class="section-divider-banner ${esTal ? 'divider-taller' : 'divider-teoria'}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <span>${esTal ? obtenerIconoTallerCurso() + ' Materia de Taller' : '📘 Materia de Teoría'}: ${escHtml(mat.nombre)}</span>
+        ${!esTal ? `<span class="mat-docente-banner-sub">👩‍🏫 Docente: <strong>${txtDocenteGeneral}</strong></span>` : ''}
+      </div>
       <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}"
         onclick="alternarTipoMateriaTallerTeoria(${mat.indice})">
         Cambiar a ${esTal ? '📘 Teoría' : obtenerIconoTallerCurso() + ' Taller'}
@@ -2698,20 +2754,20 @@ function renderVistaMateria() {
     </div>
   `;
 
-  (estado.estudiantes || []).forEach(est => {
+  const visibles = (estado.estudiantes || []).filter(est => mostrarTachados || !esEstudianteTachado(est));
+
+  const renderTarjetaEstudianteMateria = (est) => {
     const tachado = esEstudianteTachado(est);
-    if (tachado && !mostrarTachados) return;
-
     const notasMat = (est.notas && est.notas[mat.indice]) || {};
-    const esResumenTaller = Boolean(mat.esResumenTallerCB);
+    const grpMostrar = typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(est.grupo) : (est.grupo || "SIN ASIGNAR");
 
-    html += `<div class="grade-card ${tachado ? 'card-tachada' : ''} ${esResumenTaller ? 'resumen-taller-card' : ''}">
+    let card = `<div class="grade-card ${tachado ? 'card-tachada' : ''} ${esResumenTaller ? 'resumen-taller-card' : ''}">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
         <strong class="${tachado ? 'stu-name tachado-text' : ''}" style="font-size:13px;">
-          ${est.orden}. ${est.nombre} ${esResumenTaller ? ' 🔧 (Promedio Ciclo Básico)' : ''}
+          ${est.orden}. ${escHtml(est.nombre)} ${esResumenTaller ? ' 🔧 (Promedio Ciclo Básico)' : ''}
         </strong>
         <div style="display:flex; gap:5px; align-items:center;">
-          <span class="badge badge-grp">${est.grupo}</span>
+          <span class="badge badge-grp">${escHtml(grpMostrar)}</span>
           ${puedeGestionarCurso ? `<button class="btn-outline" style="padding:3px 7px; font-size:10.5px;" title="Editar N° Orden / Nombre / Grupo" onclick="editarDatosEstudiante(${est.filaHoja})">✏️</button>
           ${tachado
             ? `<button class="btn-success-outline" style="padding:3px 7px; font-size:10.5px;" onclick="alternarEstadoTachado(${est.filaHoja})">✅</button>`
@@ -2724,13 +2780,69 @@ function renderVistaMateria() {
     SUB_CAMPOS.forEach(sc => {
       const colHoja = obtenerColumnaHojaSubCampo(mat, sc);
       const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
-      html += `<div class="mini-field">
+      card += `<div class="mini-field">
         <label>${etiquetaCampo}</label>
         <div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, soloLecturaMat)}</div>
       </div>`;
     });
-    html += `</div></div>`;
-  });
+    card += `</div></div>`;
+    return card;
+  };
+
+  if (visibles.length === 0) {
+    html += `<p style="padding:12px; color:var(--muted); font-size:12.5px;">No hay estudiantes para mostrar.</p>`;
+    cont.innerHTML = html;
+    return;
+  }
+
+  if (esTal) {
+    // Agrupar por grupo normalizado (contemplando estudiantes agregados al final de la lista)
+    const mapaGrupos = new Map();
+    visibles.forEach(est => {
+      const grpKey = typeof normalizarGrupoLetra === "function"
+        ? normalizarGrupoLetra(est.grupo)
+        : (String(est.grupo || "").trim().toUpperCase() || "SIN ASIGNAR");
+      if (!mapaGrupos.has(grpKey)) mapaGrupos.set(grpKey, []);
+      mapaGrupos.get(grpKey).push(est);
+    });
+
+    // Orden alfabético por nombre de grupo (ej: GRUPO E -> GRUPO F, GRUPO H -> GRUPO I; SIN ASIGNAR al final)
+    const clavesOrdenadas = Array.from(mapaGrupos.keys()).sort(compararNombresGrupoAlfabeticamente);
+
+    clavesOrdenadas.forEach(grpKey => {
+      const alumnosGrp = mapaGrupos.get(grpKey) || [];
+      // Dentro de cada grupo respetar el N° de orden (el estudiante nuevo queda al final de su grupo)
+      ordenarEstudiantesPorNumero(alumnosGrp);
+
+      const esSinGrp = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(grpKey) : (grpKey === "SIN ASIGNAR");
+      const docentesGrp = !esSinGrp ? obtenerDocentesDeMateria(mat, grpKey) : [];
+      const docHTML = esSinGrp
+        ? `<span class="taller-grupo-docente taller-doc-warn">⚠️ Sin grupo asignado</span>`
+        : (docentesGrp.length > 0
+            ? `<span class="taller-grupo-docente">👩‍🏫 Docente: <strong>${escHtml(docentesGrp.join(" / "))}</strong></span>`
+            : `<span class="taller-grupo-docente taller-doc-empty">👩‍🏫 Sin docente cargado en Horarios</span>`);
+
+      html += `
+        <div class="taller-grupo-section ${esSinGrp ? 'taller-grupo-sin-asignar' : ''}">
+          <div class="taller-grupo-header">
+            <div class="taller-grupo-title">
+              <span>${esSinGrp ? '⚠️' : obtenerIconoTallerCurso()} ${escHtml(grpKey)}</span>
+              <span class="taller-grupo-count">${alumnosGrp.length} estudiante${alumnosGrp.length === 1 ? '' : 's'}</span>
+            </div>
+            ${docHTML}
+          </div>
+          <div class="taller-grupo-body">
+            ${alumnosGrp.map(est => renderTarjetaEstudianteMateria(est)).join("")}
+          </div>
+        </div>
+      `;
+    });
+  } else {
+    visibles.forEach(est => {
+      html += renderTarjetaEstudianteMateria(est);
+    });
+  }
+
   cont.innerHTML = html;
 }
 
@@ -3942,9 +4054,13 @@ function renderVistaAlumno() {
       const evIntCard = evaluarEstadoIntensificacionMateria(notasMat);
 
       const soloLecturaMat = esFam || (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false);
+      const docsMatAlu = obtenerDocentesDeMateria(mat, esTal ? est.grupo : "");
       html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''} ${soloLecturaMat ? 'grade-card-ro' : ''}">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <strong style="font-size:13px; color:#1e3a8a;">${escHtml(limpiarNombreMateria(mat.nombre))}${esResumenTaller ? ' (Promedio)' : ''}</strong>
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <strong style="font-size:13px; color:#1e3a8a;">${escHtml(limpiarNombreMateria(mat.nombre))}${esResumenTaller ? ' (Promedio)' : ''}</strong>
+            ${docsMatAlu.length > 0 ? `<span class="mat-docente-inline">👩‍🏫 ${escHtml(docsMatAlu.join(" / "))}</span>` : ""}
+          </div>
           <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
             ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Intensifica (${escHtml(evIntCard.detalle)})</span>` : ""}
             <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? 'Taller' : 'Teoría'}</span>
