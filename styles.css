@@ -5276,3 +5276,587 @@ html[data-theme="dark"] .asist75-aus strong {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+
+/* ============================================================================
+   V41: SUB-PESTAÑAS ASISTENCIA, OPCIONES AGRUPADAS, PARTE MODERNO Y RINDEX PDF
+   ============================================================================ */
+.asist-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.asist-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.asist-subtab-btn:hover {
+  background: rgba(30, 58, 138, 0.08);
+  color: #1e3a8a;
+}
+
+.asist-subtab-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+}
+
+.asist-primary-grid {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 640px) {
+  .asist-primary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.asist-opts-details {
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f8fafc;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.asist-opts-summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+.asist-opts-summary::-webkit-details-marker {
+  display: none;
+}
+
+.asist-opts-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.asist-opts-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.asist-opts-body {
+  padding: 10px 12px 12px 12px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+/* Botonera Moderna del Parte Diario */
+.pd-toolbar-modern {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.pd-toolbar-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.pd-date-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pd-field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.pd-field-inline select,
+.pd-field-inline input {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  min-height: 36px;
+}
+
+.pd-field-year input {
+  width: 78px;
+  text-align: center;
+}
+
+.pd-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: 100%;
+}
+
+.pd-btn-modern {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.pd-btn-modern:active {
+  transform: translateY(1px);
+}
+
+.pd-btn-sec {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.pd-btn-sec:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+.pd-btn-primary {
+  background: linear-gradient(135deg, #1e3a8a, #2563eb);
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+}
+
+.pd-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+@media (max-width: 640px) {
+  .pd-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .pd-actions-grid .pd-btn-primary {
+    grid-column: 1 / -1;
+    padding: 10px 14px;
+  }
+  .pd-date-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 110px;
+  }
+  .pd-field-inline select,
+  .pd-field-inline input {
+    width: 100%;
+    font-size: 15px;
+  }
+}
+
+/* Impresión de Planilla General (Rindex A4 Landscape) */
+#printPlanillaRoot {
+  display: none;
+}
+
+.rindex-page {
+  background: #ffffff;
+  color: #000000;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.rindex-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+table.rindex-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9px;
+}
+
+table.rindex-print-table th,
+table.rindex-print-table td {
+  border: 1px solid #334155;
+  padding: 2.5px 3px;
+  text-align: center;
+}
+
+table.rindex-print-table th {
+  background: #f1f5f9;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rindex-row-tachado td {
+  background: #f8fafc;
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+@media print {
+  body:not(.print-mode-planilla) #printPlanillaRoot {
+    display: none !important;
+  }
+  body.print-mode-planilla #vista-parte,
+  body.print-mode-planilla #vista-planilla,
+  body.print-mode-planilla #printComunicadosRoot,
+  body.print-mode-planilla #printActasRoot,
+  body.print-mode-planilla #printAyudaRoot,
+  body.print-mode-planilla #printRegistroRoot {
+    display: none !important;
+  }
+  body.print-mode-planilla #printPlanillaRoot {
+    display: block !important;
+    width: 100% !important;
+    padding: 2mm !important;
+  }
+}
+
+/* ============================================================================
+   FIX INTEGRAL DE TEMA OSCURO (ELIMINA TODOS LOS CONFLICTOS DE COLOR)
+   ============================================================================ */
+html[data-theme="dark"] .asist-subtabs-bar {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .asist-subtab-btn {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .asist-subtab-btn:hover {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .asist-subtab-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .asist-opts-details {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .asist-opts-summary {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .asist-opts-pill {
+  background: rgba(37, 99, 235, 0.28) !important;
+  color: #bfdbfe !important;
+}
+
+html[data-theme="dark"] .asist-opts-body {
+  background: #0f172a !important;
+  border-top-color: #334155 !important;
+}
+
+/* Botonera Parte en Dark Mode */
+html[data-theme="dark"] .pd-btn-sec {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .pd-btn-sec:hover {
+  background: #334155 !important;
+}
+
+html[data-theme="dark"] .pd-mode-badge {
+  background: rgba(37, 99, 235, 0.25) !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .pd-hint {
+  color: #94a3b8 !important;
+  border-top-color: #334155 !important;
+}
+
+/* Historial de Partes en Dark Mode (fix completo de image_98dc43.png) */
+html[data-theme="dark"] .hist-card-sin-act {
+  background: rgba(180, 83, 9, 0.18) !important;
+  border-color: #d97706 !important;
+}
+
+html[data-theme="dark"] .hist-card-body {
+  border-top-color: #334155 !important;
+}
+
+html[data-theme="dark"] .hist-details summary {
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] .hist-sin-act {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .hist-ok-line {
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .hist-sin-prof {
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .pill-p {
+  background: rgba(22, 163, 74, 0.24) !important;
+  color: #86efac !important;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+html[data-theme="dark"] .pill-a {
+  background: rgba(220, 38, 38, 0.24) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+html[data-theme="dark"] .pill-t {
+  background: rgba(217, 119, 6, 0.26) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+html[data-theme="dark"] .hist-aus-chip {
+  background: rgba(153, 27, 27, 0.26) !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+  color: #fecaca !important;
+}
+
+html[data-theme="dark"] .hist-aus-chip.chip-just {
+  background: rgba(109, 40, 217, 0.28) !important;
+  border-color: rgba(167, 139, 250, 0.5) !important;
+  color: #ddd6fe !important;
+}
+
+/* Tarjetas, badges, horarios y pendientes restantes en Dark Mode */
+html[data-theme="dark"] .home-card-purple {
+  background: rgba(124, 58, 237, 0.16) !important;
+  border-left-color: #a78bfa !important;
+}
+
+html[data-theme="dark"] .doc-mat-chip {
+  background: rgba(180, 83, 9, 0.24) !important;
+  border-color: #f59e0b !important;
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .sel-grupo-inline {
+  background: rgba(194, 65, 12, 0.28) !important;
+  color: #fdba74 !important;
+  border-color: #f97316 !important;
+}
+
+html[data-theme="dark"] .ed-grupo-fixed {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .ed-grupo-fixed.ed-grp-ef {
+  background: rgba(5, 150, 105, 0.28) !important;
+  color: #6ee7b7 !important;
+  border-color: #10b981 !important;
+}
+
+html[data-theme="dark"] .sg-card-taller {
+  background: rgba(30, 64, 175, 0.22) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+html[data-theme="dark"] .sg-card-ef {
+  background: rgba(5, 150, 105, 0.22) !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+
+html[data-theme="dark"] .sg-card-top,
+html[data-theme="dark"] .sg-prof {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .sg-grp {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ayuda-norm-badge,
+html[data-theme="dark"] .course-nav-count {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .cmod-cb { background: rgba(2, 132, 199, 0.26) !important; color: #7dd3fc !important; border-color: #0ea5e9 !important; }
+html[data-theme="dark"] .cmod-em { background: rgba(37, 99, 235, 0.26) !important; color: #93c5fd !important; border-color: #3b82f6 !important; }
+html[data-theme="dark"] .cmod-al { background: rgba(22, 163, 74, 0.26) !important; color: #86efac !important; border-color: #22c55e !important; }
+html[data-theme="dark"] .cmod-nv { background: rgba(124, 58, 237, 0.26) !important; color: #c4b5fd !important; border-color: #8b5cf6 !important; }
+html[data-theme="dark"] .cmod-sc { background: rgba(217, 119, 6, 0.26) !important; color: #fcd34d !important; border-color: #f59e0b !important; }
+
+html[data-theme="dark"] .pendiente-item-card.pendiente-recursado {
+  background: rgba(153, 27, 27, 0.24) !important;
+  border-color: #ef4444 !important;
+}
+
+html[data-theme="dark"] .pendiente-item-card.pendiente-acreditada {
+  background: rgba(22, 101, 52, 0.24) !important;
+  border-color: #22c55e !important;
+}
+
+html[data-theme="dark"] .notif-item-card.unread {
+  background: rgba(180, 83, 9, 0.16) !important;
+  border-left-color: #f59e0b !important;
+}
+
+html[data-theme="dark"] .grade-card.card-tachada {
+  background: #172033 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .course-card-item.active-course {
+  background: rgba(37, 99, 235, 0.26) !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .course-edit-btn {
+  background: rgba(37, 99, 235, 0.25) !important;
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .course-delete-btn {
+  background: rgba(153, 27, 27, 0.26) !important;
+  color: #fca5a5 !important;
+  border-color: #334155 !important;
+}
+
+/* Cobertura TOTAL de fondos pastel inline (fix Personal/Docente #fefce8/#fef9c3 en image_98db4f.png y todos los demás) */
+html[data-theme="dark"] [style*="background:#fefce8"],
+html[data-theme="dark"] [style*="background: #fefce8"],
+html[data-theme="dark"] [style*="background-color:#fefce8"],
+html[data-theme="dark"] [style*="background-color: #fefce8"],
+html[data-theme="dark"] [style*="background:#fef9c3"],
+html[data-theme="dark"] [style*="background: #fef9c3"],
+html[data-theme="dark"] [style*="background:#fef3c7"],
+html[data-theme="dark"] [style*="background: #fef3c7"],
+html[data-theme="dark"] [style*="background:#fde68a"],
+html[data-theme="dark"] [style*="background: #fde68a"],
+html[data-theme="dark"] [style*="background:#fffde7"],
+html[data-theme="dark"] [style*="background: #fffde7"],
+html[data-theme="dark"] [style*="background:#fffdf5"],
+html[data-theme="dark"] [style*="background: #fffdf5"] {
+  background: rgba(180, 83, 9, 0.22) !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+}
+
+html[data-theme="dark"] [style*="background:#dbeafe"],
+html[data-theme="dark"] [style*="background: #dbeafe"],
+html[data-theme="dark"] [style*="background:#e0f2fe"],
+html[data-theme="dark"] [style*="background: #e0f2fe"],
+html[data-theme="dark"] [style*="background:#f8fbff"],
+html[data-theme="dark"] [style*="background: #f8fbff"] {
+  background: rgba(30, 58, 138, 0.28) !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+
+html[data-theme="dark"] [style*="background:#ede9fe"],
+html[data-theme="dark"] [style*="background: #ede9fe"],
+html[data-theme="dark"] [style*="background:#faf5ff"],
+html[data-theme="dark"] [style*="background: #faf5ff"] {
+  background: rgba(109, 40, 217, 0.24) !important;
+  border-color: rgba(167, 139, 250, 0.45) !important;
+}
+
+html[data-theme="dark"] [style*="background:#fff5f5"],
+html[data-theme="dark"] [style*="background: #fff5f5"],
+html[data-theme="dark"] [style*="background:#fff1f2"],
+html[data-theme="dark"] [style*="background: #fff1f2"] {
+  background: rgba(153, 27, 27, 0.24) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
+html[data-theme="dark"] [style*="background:#f3f4f6"],
+html[data-theme="dark"] [style*="background: #f3f4f6"],
+html[data-theme="dark"] [style*="background:#e2e8f0"],
+html[data-theme="dark"] [style*="background: #e2e8f0"] {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] [style*="color:#78350f"],
+html[data-theme="dark"] [style*="color: #78350f"],
+html[data-theme="dark"] [style*="color:#c2410c"],
+html[data-theme="dark"] [style*="color: #c2410c"],
+html[data-theme="dark"] [style*="color:#a16207"],
+html[data-theme="dark"] [style*="color: #a16207"] {
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] [style*="color:#dc2626"],
+html[data-theme="dark"] [style*="color: #dc2626"] {
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] [style*="color:#1e40af"],
+html[data-theme="dark"] [style*="color: #1e40af"],
+html[data-theme="dark"] [style*="color:#0369a1"],
+html[data-theme="dark"] [style*="color: #0369a1"] {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .rindex-page,
+html[data-theme="dark"] #printPlanillaRoot {
+  background: #ffffff !important;
+  color: #000000 !important;
+}

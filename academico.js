@@ -665,6 +665,7 @@ function alternarMateriaSinProfesor(nombreMat) {
     materiasSinProfesorActual.splice(idx, 1);
   }
   renderAsistenciaDocenteDia();
+  actualizarResumenOpcionesAsistencia();
   actualizarVistaPreviaWA();
 }
 
@@ -812,6 +813,39 @@ function obtenerEstadoDiaActual() {
 
 function obtenerEtiquetaMotivoDia(codigo) {
   return ETIQUETAS_ESTADO_DIA[codigo] || codigo || "Sin Actividad";
+}
+
+
+function cambiarSubTabAsistencia(tabKey) {
+  const validas = ["tomar", "acumulado", "historial"];
+  const k = validas.includes(tabKey) ? tabKey : "tomar";
+  window._asistSubTabActual = k;
+  validas.forEach(t => {
+    const panel = document.getElementById(`asistPanel-${t}`);
+    const btn = document.getElementById(`asistSubBtn-${t}`);
+    if (panel) panel.classList.toggle("hidden", t !== k);
+    if (btn) {
+      btn.classList.toggle("active", t === k);
+      btn.setAttribute("aria-selected", t === k ? "true" : "false");
+    }
+  });
+  if (k === "acumulado") renderTablaAcumuladoInasistencias();
+  else if (k === "historial") renderHistorialAsistencias();
+}
+
+function actualizarResumenOpcionesAsistencia() {
+  const lbl = document.getElementById("lblResumenOpcionesAsist");
+  if (!lbl) return;
+  const estDia = obtenerEstadoDiaActual();
+  const estTxt = estDia === "NORMAL" ? "Normal" : obtenerEtiquetaMotivoDia(estDia);
+  const valAus = obtenerValorAusenciaActual();
+  const mes = document.getElementById("asistMes")?.value || "";
+  const obs = (document.getElementById("asistObs")?.value || "").trim();
+  const partes = [estTxt];
+  if (estDia === "NORMAL") partes.push(`Aus ${valAus}`);
+  if (mes) partes.push(mes.slice(0, 3));
+  if (obs) partes.push("Con obs.");
+  lbl.textContent = partes.join(" · ");
 }
 
 function alCambiarEstadoDia() {
@@ -1022,6 +1056,7 @@ function cargarParteDesdeFilaHistorial(indexHist) {
 
   cargarParteGuardadoSiExiste();
   renderListaAsistencia();
+  if (typeof cambiarSubTabAsistencia === "function") cambiarSubTabAsistencia("tomar");
   window.scrollTo({ top: 0, behavior: "smooth" });
   mostrarToast(`📂 Parte del ${fechaNorm} cargado`);
 }
@@ -2616,9 +2651,7 @@ function renderVistaMateria() {
   const idxMat = parseInt(document.getElementById("materiaSelect")?.value || "0", 10);
   const esModoDoc = typeof esModoDocenteEnCursoActual === "function" && esModoDocenteEnCursoActual();
   const puedeGestionarCurso = typeof esPreceptorEnCursoActual === "function" ? esPreceptorEnCursoActual() : true;
-  document.querySelectorAll("#vista-materia .panel-title button").forEach(b => {
-    b.style.display = puedeGestionarCurso ? "" : "none";
-  });
+
 
   const mat = (estado.materias || []).find(m => m.indice === idxMat);
   if (!mat) {
@@ -4716,9 +4749,7 @@ function renderTablaCompleta() {
     (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
     (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"))
   );
-  document.querySelectorAll("#vista-planilla .panel-title button").forEach(b => {
-    b.style.display = puedeEditarCurso ? "" : "none";
-  });
+
   const mats = obtenerMateriasOrdenadasVisualmente();
 
   let html = (puedeEditarCurso ? construirBannerMigracionDicFebHTML() : "") + `<table class="app-table"><thead><tr>
@@ -4759,6 +4790,110 @@ function renderTablaCompleta() {
   });
   html += `</tbody></table>`;
   cont.innerHTML = html;
+}
+
+
+function imprimirPlanillaGeneralRindex() {
+  const root = document.getElementById("printPlanillaRoot");
+  if (!root) return;
+
+  const mostrarTachados = Boolean(document.getElementById("chkMostrarTachadosPlanilla")?.checked);
+  const mats = obtenerMateriasOrdenadasVisualmente();
+  const estudiantes = (estado.estudiantes || []).filter(est => mostrarTachados || !esEstudianteTachado(est));
+
+  if (estudiantes.length === 0) {
+    mostrarToast("No hay estudiantes para imprimir con el filtro actual.");
+    return;
+  }
+
+  const hoy = new Date();
+  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  const cicloTxt = estado.cicloActual ? `Ciclo Lectivo ${estado.cicloActual}` : "";
+  const filtroTxt = mostrarTachados ? "Incluye tachados / pases / bajas" : "Solo estudiantes activos";
+
+  // Dividir materias en bloques de máximo 4 materias por hoja A4 horizontal para que sea 100% legible
+  const MATS_POR_HOJA = 4;
+  const bloquesMats = [];
+  for (let i = 0; i < mats.length; i += MATS_POR_HOJA) {
+    bloquesMats.push(mats.slice(i, i + MATS_POR_HOJA));
+  }
+  if (bloquesMats.length === 0) bloquesMats.push([]);
+
+  let pagesHTML = "";
+  bloquesMats.forEach((matsBloque, bIdx) => {
+    let tabla = `<table class="rindex-print-table"><thead><tr>
+      <th rowspan="2" style="width:28px;">Ord</th>
+      <th rowspan="2" style="min-width:155px; text-align:left;">Estudiante</th>
+      <th rowspan="2" style="width:42px;">Grp</th>`;
+    matsBloque.forEach(m => {
+      const esTal = esMateriaDeTaller(m);
+      const bgH = esTal ? "#e8f0fe" : "#f1f5f9";
+      const fgH = esTal ? "#0d47a1" : "#0f172a";
+      tabla += `<th colspan="8" style="background:${bgH}; color:${fgH};">${escHtml(limpiarNombreMateria(m.nombre))}</th>`;
+    });
+    tabla += `</tr><tr>`;
+    matsBloque.forEach(() => {
+      tabla += `<th>1°V</th><th>1°C</th><th>2°V</th><th>2°C</th><th>Int1</th><th>Dic</th><th>Feb</th><th>Fin</th>`;
+    });
+    tabla += `</tr></thead><tbody>`;
+
+    estudiantes.forEach(est => {
+      const tachado = esEstudianteTachado(est);
+      const grpCorto = String(est.grupo || "-").replace(/^GRUPO\s+/i, "");
+      tabla += `<tr class="${tachado ? 'rindex-row-tachado' : ''}">
+        <td><strong>${est.orden}</strong></td>
+        <td style="text-align:left; font-weight:700;">${escHtml(est.nombre)}${tachado ? ' <small>(Baja/Pase)</small>' : ''}</td>
+        <td>${escHtml(grpCorto)}</td>`;
+      matsBloque.forEach(m => {
+        const nm = (est.notas && est.notas[m.indice]) || {};
+        SUB_CAMPOS.forEach(sc => {
+          const valCelda = nm[sc.key] || "";
+          const clColor = obtenerClaseColorNota(valCelda);
+          tabla += `<td class="${clColor}">${valCelda ? escHtml(valCelda) : "-"}</td>`;
+        });
+      });
+      tabla += `</tr>`;
+    });
+    tabla += `</tbody></table>`;
+
+    pagesHTML += `
+      <div class="rindex-page ${bIdx > 0 ? 'pd-page-break' : ''}">
+        <div class="rindex-header">
+          <div class="print-crest-hdr">
+            <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
+            <div>
+              <div style="font-size:12.5px; font-weight:900; text-transform:uppercase;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+              <div style="font-size:10.5px; font-weight:700; color:#334155;">PLANILLA GENERAL DE CALIFICACIONES (RINDEX) — ${escHtml(cursoLimpio)} ${cicloTxt ? '· ' + escHtml(cicloTxt) : ''}</div>
+            </div>
+          </div>
+          <div style="text-align:right; font-size:10px; font-weight:700;">
+            Fecha: ${fechaHoy}<br>
+            ${filtroTxt} · Hoja ${bIdx + 1} de ${bloquesMats.length}
+          </div>
+        </div>
+        ${tabla}
+      </div>
+    `;
+  });
+
+  root.innerHTML = pagesHTML;
+
+  let dynStyle = document.getElementById("dynamicPrintPageStyle");
+  if (!dynStyle) {
+    dynStyle = document.createElement("style");
+    dynStyle.id = "dynamicPrintPageStyle";
+    document.head.appendChild(dynStyle);
+  }
+  dynStyle.textContent = "@media print { @page { size: A4 landscape; margin: 6mm; } }";
+
+  document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda", "print-mode-registro");
+  document.body.classList.add("print-mode-planilla");
+  window.print();
+  setTimeout(() => {
+    document.body.classList.remove("print-mode-planilla");
+    if (dynStyle) dynStyle.textContent = "";
+  }, 700);
 }
 
 const colaGuardadoCeldas = [];
