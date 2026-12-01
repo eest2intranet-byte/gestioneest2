@@ -4250,7 +4250,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v34";
+const APP_VERSION = "v35";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {
