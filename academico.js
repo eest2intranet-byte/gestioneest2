@@ -3339,7 +3339,7 @@ function construirSeccionPendientesAlumnoHTML(est, esFam) {
     badgeTope = `<span class="badge badge-danger">🚨 ${cantActivas} / ${TOPE_MATERIAS_PENDIENTES} pendientes — Supera tope (EDTE / Recursado)</span>`;
     alertaEDTE = `
       <div style="background:#fef2f2; border:1.5px solid #fca5a5; color:#991b1b; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:700; margin-bottom:10px;">
-        🚨 Atención: El estudiante registra <b>${cantActivas} materias pendientes de acreditación</b>, superando el tope general de ${TOPE_MATERIAS_PENDIENTES}. Requiere intervención del Equipo de Definición de Trayectorias Educativas (EDTE) para definir qué materias acredita en Comisión Evaluadora y cuáles recursa.
+        🚨 Supera el tope de ${TOPE_MATERIAS_PENDIENTES} pendientes (<b>${cantActivas}</b>). Requiere definición de EDTE.
       </div>
     `;
   }
@@ -3560,22 +3560,20 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
       <div class="panel-title" style="margin-bottom:6px;">
         <span>Asistencia por Materia (75% mínimo) <button type="button" class="info-norm-btn" onclick="mostrarInfoNormativa('asistencia_75')" title="Ver regla DGCyE de 28 faltas y 75%">ℹ️</button></span>
         <span class="badge ${totFaltas >= 28 ? 'badge-danger' : 'badge-grp'}">
-          ${totFaltas >= 28 ? '🚨 ACTIVO POR SUPERAR 28 FALTAS (Res. 1650/24)' : 'ℹ️ Seguimiento Preventivo por Asignatura'}
+          ${totFaltas >= 28 ? '🚨 Activo (28+ faltas)' : 'Seguimiento 75%'}
         </span>
       </div>
-      <p style="font-size:11.5px; color:#475569; margin-bottom:8px;">
-        Se contabilizan únicamente las <b>clases efectivamente dictadas</b> (partes con estado Normal donde asistió el profesor/a de la materia).
-      </p>
+
       <div class="table-wrap">
         <table class="app-table">
           <thead>
             <tr>
               <th>Materia</th>
-              <th>Clases Dictadas</th>
-              <th>Asistidas (P/T)</th>
-              <th>Ausencias (A/J)</th>
-              <th>% Asistencia</th>
-              <th>Situación (Mín. 75%)</th>
+              <th>Dictadas</th>
+              <th>Asist.</th>
+              <th>Aus.</th>
+              <th>%</th>
+              <th>Estado</th>
             </tr>
           </thead>
           <tbody>${filas75 || '<tr><td colspan="6">Sin materias configuradas.</td></tr>'}</tbody>
@@ -3779,7 +3777,7 @@ function renderVistaAlumno() {
             <strong>Grupo:</strong> ${escHtml(est.grupo)} &nbsp;|&nbsp;
             <strong>Faltas Acumuladas:</strong> <b style="color:#b91c1c;">${totFaltas}</b>
           </div>
-          ${(!esFam && !puedeEditarAlumnoCurso) ? `<div style="margin-top:5px;"><span class="badge badge-warn">👁️ Modo consulta — Podés ver datos y labrar actas, pero solo el preceptor/a a cargo o Secretaría puede modificar el legajo.</span></div>` : ''}
+          ${(!esFam && !puedeEditarAlumnoCurso) ? `<div style="margin-top:5px;"><span class="badge badge-warn">Solo consulta</span></div>` : ''}
         </div>
         ${!esFam ? `
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -3890,21 +3888,37 @@ function renderVistaAlumno() {
       const esResumenTaller = Boolean(mat.esResumenTallerCB);
       const evIntCard = evaluarEstadoIntensificacionMateria(notasMat);
 
-      html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''}">
+      const soloLecturaMat = esFam || (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false);
+      html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''} ${soloLecturaMat ? 'grade-card-ro' : ''}">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <strong style="font-size:13px; color:#1e3a8a;">${escHtml(mat.nombre)} ${esResumenTaller ? ' 🔧 (Promedio)' : ''}</strong>
+          <strong style="font-size:13px; color:#1e3a8a;">${escHtml(limpiarNombreMateria(mat.nombre))}${esResumenTaller ? ' (Promedio)' : ''}</strong>
           <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-            ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Debe intensificar (${escHtml(evIntCard.detalle)})</span>` : ""}
-            <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
+            ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Intensifica (${escHtml(evIntCard.detalle)})</span>` : ""}
+            <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? 'Taller' : 'Teoría'}</span>
           </div>
-        </div>
-        <div class="grade-inputs-grid">`;
-      SUB_CAMPOS.forEach(sc => {
-        const colHoja = obtenerColumnaHojaSubCampo(mat, sc);
-        const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
-        html += `<div class="mini-field"><label>${etiquetaCampo}</label><div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false))}</div></div>`;
-      });
-      html += `</div></div>`;
+        </div>`;
+
+      if (soloLecturaMat) {
+        html += `<div class="ro-grades-grid">`;
+        SUB_CAMPOS.forEach(sc => {
+          const valRaw = String(notasMat[sc.key] || "").trim();
+          const clNota = obtenerClaseColorNota(valRaw);
+          html += `
+            <div class="ro-grade-cell ${clNota ? clNota : 'ro-empty'}">
+              <span class="ro-grade-lbl">${sc.shortLabel}</span>
+              <strong class="ro-grade-val">${valRaw ? escHtml(valRaw) : '—'}</strong>
+            </div>`;
+        });
+        html += `</div></div>`;
+      } else {
+        html += `<div class="grade-inputs-grid">`;
+        SUB_CAMPOS.forEach(sc => {
+          const colHoja = obtenerColumnaHojaSubCampo(mat, sc);
+          const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
+          html += `<div class="mini-field"><label>${etiquetaCampo}</label><div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, false)}</div></div>`;
+        });
+        html += `</div></div>`;
+      }
     });
   } else if (tabActiva === "comunicados") {
     html += construirListaComunicadosSinDuplicarHTML(est, notifsEst, esFam, puedeEditarAlumnoCurso, puedeLabrarActa);

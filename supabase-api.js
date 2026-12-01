@@ -655,10 +655,13 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
   sbContexto.cicloActual = cicloElegido.ciclo;
   sbContexto.estadoCicloActual = cicloElegido.estado;
 
-  // 2. Cursos del ciclo
+  // 2. Cursos del ciclo (columnas mínimas para FAMILIA)
+  const colsCursos = esFam
+    ? "id,ciclo,nombre,ciclo_nivel,anio,modalidad,es_ciclo_basico"
+    : "*";
   const { data: todosCursosRows } = await sb
     .from("cursos")
-    .select("*")
+    .select(colsCursos)
     .eq("ciclo", cicloElegido.ciclo)
     .order("nombre", { ascending: true });
 
@@ -752,10 +755,17 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
 
   // 3. Cargar en paralelo todas las tablas del curso elegido (velocidad < 150ms!)
   //    Para FAMILIA, los partes se consultan vía RPC sanitizado en el servidor (cero datos de terceros).
+  const colsHorarios = esFam
+    ? "id,dia,horario,turno,grupo,materia,modalidad,es_taller,orden_bloque"
+    : "id,dia,horario,turno,grupo,materia,profesor,modalidad,es_taller,orden_bloque";
+  const colsEstudiantes = esFam
+    ? "id,orden,nombre,grupo,estado,dni,domicilio,adulto_responsable,email_familia,telefono_familia,telefono_familia_2,datos_familia_verificados,datos_familia_verificados_en"
+    : "*";
+
   const [resMats, resEsts, resHors, resPartes, resNotifs, resActas] = await Promise.all([
     sb.from("materias").select("id,indice,nombre,es_sub_taller_cb,es_resumen_taller_cb").eq("curso_id", cursoObj.id).order("indice", { ascending: true }),
-    sb.from("estudiantes").select("*").eq("curso_id", cursoObj.id).order("orden", { ascending: true }),
-    sb.from("horarios_parte").select("id,dia,horario,turno,grupo,materia,profesor,modalidad,es_taller,orden_bloque").eq("curso_id", cursoObj.id).order("orden_bloque", { ascending: true }),
+    sb.from("estudiantes").select(colsEstudiantes).eq("curso_id", cursoObj.id).order("orden", { ascending: true }),
+    sb.from("horarios_parte").select(colsHorarios).eq("curso_id", cursoObj.id).order("orden_bloque", { ascending: true }),
     esFam
       ? sb.rpc("obtener_partes_familia_seguro", { p_curso_id: cursoObj.id }).then(r => ({ data: Array.isArray(r.data) ? r.data : [] }))
       : sb.from("asistencias_partes").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(220),
@@ -767,20 +777,34 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
   const estsRows = resEsts.data || [];
   const estIds = estsRows.map(e => e.id);
 
-  // Calificaciones y Asistencia mensual de los estudiantes de este curso
+  // Calificaciones, Asistencia mensual y Materias pendientes filtradas SOLO para los estudiantes cargados
   let calsRows = [];
   let asistMensRows = [];
+  let pendRows = [];
   if (estIds.length > 0) {
-    const [rC, rAM] = await Promise.all([
-      sb.from("calificaciones").select("*").in("estudiante_id", estIds),
-      sb.from("asistencias_mensual").select("*").in("estudiante_id", estIds)
+    const dnisCurso = [...new Set(estsRows.map(e => sbLimpiarDni(e.dni)).filter(Boolean))];
+    const nomsCurso = [...new Set(estsRows.map(e => String(e.nombre || "").trim()).filter(Boolean))];
+    const pendPromise = (dnisCurso.length > 0 || nomsCurso.length > 0)
+      ? (() => {
+          const filtros = [];
+          if (dnisCurso.length > 0) filtros.push(`dni_alumno.in.(${dnisCurso.map(d => `"${d}"`).join(",")})`);
+          if (nomsCurso.length > 0) filtros.push(`nombre_alumno.in.(${nomsCurso.map(n => `"${n.replace(/"/g, "")}"`).join(",")})`);
+          return sb.from("materias_pendientes")
+            .select("id,dni_alumno,nombre_alumno,curso_actual,anio_origen,materia,area,condicion,estado,nota_acreditacion,instancia_fecha,observaciones,cargado_por")
+            .or(filtros.join(","))
+            .order("created_at", { ascending: false });
+        })()
+      : Promise.resolve({ data: [] });
+
+    const [rC, rAM, rP] = await Promise.all([
+      sb.from("calificaciones").select("estudiante_id,materia_id,val1,cal1,val2,cal2,int1,int_dic,int_feb,final").in("estudiante_id", estIds),
+      sb.from("asistencias_mensual").select("estudiante_id,marzo,abril,mayo,junio,julio,agosto,septiembre,octubre,noviembre,diciembre").in("estudiante_id", estIds),
+      pendPromise
     ]);
     calsRows = rC.data || [];
     asistMensRows = rAM.data || [];
+    pendRows = rP.data || [];
   }
-
-  // Materias pendientes para los estudiantes de este curso
-  const { data: pendRows } = await sb.from("materias_pendientes").select("*").order("created_at", { ascending: false });
 
   // Armar estructura de materias (8 columnas virtuales por materia)
   const matIdAIndice = {};
@@ -1123,6 +1147,14 @@ async function sbAutoDetectarCoincidencias(nombreUsuario, roles) {
 async function manejarAccionSupabase(payload) {
   const accion = payload.accion;
   const cursoNom = payload.curso || sbContexto.cursoNombre || "";
+
+  // Bloqueo estricto por rol: cuentas FAMILIA solo pueden ejecutar sus acciones permitidas
+  if (sbContexto.perfil && String(sbContexto.perfil.rol || "").toUpperCase() === "FAMILIA") {
+    const permitidasFamilia = ["obtenerDatos", "confirmarLecturaNotificacion", "confirmarDatosFamiliaPrimeraVez", "actualizarMiNombreVisible"];
+    if (!permitidasFamilia.includes(accion)) {
+      throw new Error("Acción no permitida para cuentas del Portal de Familias.");
+    }
+  }
 
   if (accion === "obtenerDatos") {
     const data = await sbObtenerDatosCurso(payload.curso || "", payload.ciclo || "");

@@ -4770,3 +4770,209 @@ html[data-theme="dark"] .notif-alert-strip {
   border-color: #d97706 !important;
   color: #fde68a !important;
 }
+
+
+/* ============================================================================
+   PESTAÑAS CON ÍCONOS SVG + NOTAS COMPACTAS SOLO LECTURA + MOBILE-FIRST (v39)
+   ============================================================================ */
+.nav-tabs.nav-tabs-flex .nav-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 13px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.tab-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* Tarjetas compactas de calificaciones en modo lectura (Familias / Consulta) */
+.grade-card-ro {
+  padding: 10px 12px;
+}
+
+.ro-grades-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .ro-grades-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.ro-grade-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  min-height: 42px;
+}
+
+.ro-grade-cell.ro-empty {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+}
+
+.ro-grade-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.78;
+  line-height: 1.1;
+}
+
+.ro-grade-val {
+  font-size: 13px;
+  font-weight: 900;
+  margin-top: 2px;
+  line-height: 1.1;
+}
+
+html[data-theme="dark"] .ro-grade-cell.ro-empty {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #64748b !important;
+}
+
+/* ============================================================================
+   OPTIMIZACIÓN REAL PARA CELULARES (360px - 640px)
+   ============================================================================ */
+@media (max-width: 640px) {
+  .app-header {
+    padding: 10px 10px;
+  }
+
+  .header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .brand-mini-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app-title {
+    font-size: 13.5px;
+  }
+
+  .app-subtitle {
+    font-size: 10.5px;
+  }
+
+  /* Barra de acciones en 1 sola fila deslizable (no se apila en 3 pisos) */
+  .header-actions-bar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .header-actions-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-header .btn-icon {
+    padding: 7px 10px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+
+  .user-session-pill {
+    flex-shrink: 0;
+  }
+
+  .header-controls {
+    margin-top: 6px;
+    gap: 6px;
+  }
+
+  .header-controls select {
+    font-size: 13px;
+    padding: 8px 9px;
+    min-width: 110px;
+  }
+
+  .container {
+    padding: 8px;
+  }
+
+  .panel {
+    padding: 11px 10px;
+    border-radius: 10px;
+  }
+
+  /* Evitar zoom automático molesto en iOS al tocar inputs */
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    font-size: 15px;
+  }
+
+  .asist-student-row {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .stu-name {
+    font-size: 13px;
+  }
+
+  .pat-btn-group {
+    grid-template-columns: repeat(2, 42px);
+    gap: 4px;
+  }
+
+  .pat-btn {
+    width: 42px;
+    height: 38px;
+    font-size: 13px;
+  }
+
+  .bars-monthly-wrap {
+    gap: 3px;
+    height: 120px;
+  }
+
+  .bar-month-lbl,
+  .bar-month-val {
+    font-size: 9px;
+  }
+
+  .alu-subtab-btn {
+    padding: 9px 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .modal-box {
+    padding: 14px 12px;
+    max-height: 94vh;
+  }
+
+  .notif-alert-strip {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .notif-alert-strip button {
+    width: 100%;
+  }
+}

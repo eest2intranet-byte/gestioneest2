@@ -59,7 +59,7 @@
       <!-- PASO 1: BIENVENIDA Y ACCESO CON GOOGLE (PERSONAL @abc.gob.ar / FAMILIAS GMAIL) -->
       <div id="loginStepWelcome">
         <p style="font-size:13px; color:#334155; font-weight:700; margin-bottom:12px;">
-          Bienvenido/a. Elegí cómo querés ingresar con Google:
+          Elegí tu perfil para ingresar con Google:
         </p>
 
         <div id="loginErrorBanner" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:12px;"></div>
@@ -69,7 +69,7 @@
             <span class="wr-icon">👨‍👩‍👧</span>
             <span class="wr-text">
               <strong>Portal de Familias</strong>
-              <small>Asistencia, calificaciones y comunicados del estudiante</small>
+              <small>Notas, asistencia y comunicados</small>
             </span>
             <span class="wr-arrow">›</span>
           </button>
@@ -78,7 +78,7 @@
             <span class="wr-icon">🏫</span>
             <span class="wr-text">
               <strong>Personal de la Escuela</strong>
-              <small>Docentes, preceptores, EOE, Secretaría y Dirección (@abc.gob.ar)</small>
+              <small>Docentes, preceptores y equipo (@abc.gob.ar)</small>
             </span>
             <span class="wr-arrow">›</span>
           </button>
@@ -175,7 +175,7 @@
         <button type="button" class="btn-outline btn-login-help" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
           ❓ ¿Cómo ingresar?
         </button>
-        <div class="login-version-foot">Versión <span data-app-version>v38</span></div>
+        <div class="login-version-foot">Versión <span data-app-version>v39</span></div>
       </div>
     </div>
   </div>
@@ -209,7 +209,7 @@
           <div class="app-title">
             E.E.S.T. N° 2 — Gestión Escolar
             <span class="brand-home-pill staff-only-ctrl"><svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg><span>Inicio</span></span>
-            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v38</span>
+            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v39</span>
           </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
@@ -246,14 +246,14 @@
   </header>
 
   <nav class="nav-tabs nav-tabs-flex" id="mainNavTabs">
-    <button class="nav-tab" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')">📋 Asistencia</button>
-    <button class="nav-tab" id="tabBtn-registro" onclick="mostrarVista('registro')">📆 Registro Mensual</button>
-    <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')">🖨️ Parte</button>
-    <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')">📚 Materias</button>
-    <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')">👤 Alumno</button>
-    <button class="nav-tab" id="tabBtn-actas" onclick="mostrarVista('actas')">📄 Actas</button>
-    <button class="nav-tab" id="tabBtn-planilla" onclick="mostrarVista('planilla')">📊 Planilla</button>
-    <button class="nav-tab" id="tabBtn-personal" onclick="mostrarVista('personal')" style="display:none;">👔 Personal</button>
+    <button class="nav-tab" id="tabBtn-asistencia" onclick="mostrarVista('asistencia')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Asistencia</span></button>
+    <button class="nav-tab" id="tabBtn-registro" onclick="mostrarVista('registro')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Registro</span></button>
+    <button class="nav-tab" id="tabBtn-parte" onclick="mostrarVista('parte')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Parte</span></button>
+    <button class="nav-tab" id="tabBtn-materia" onclick="mostrarVista('materia')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Materias</span></button>
+    <button class="nav-tab" id="tabBtn-alumno" onclick="mostrarVista('alumno')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Alumno</span></button>
+    <button class="nav-tab" id="tabBtn-actas" onclick="mostrarVista('actas')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Actas</span></button>
+    <button class="nav-tab" id="tabBtn-planilla" onclick="mostrarVista('planilla')"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg><span>Planilla</span></button>
+    <button class="nav-tab" id="tabBtn-personal" onclick="mostrarVista('personal')" style="display:none;"><svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Personal</span></button>
   </nav>
 
   <main class="container">
@@ -312,21 +312,21 @@
           <div class="form-group">
             <label>📌 Estado del Turno / Día</label>
             <select id="asistEstadoDia" onchange="alCambiarEstadoDia()">
-              <option value="NORMAL" selected>✅ Clases Normales (Computa asistencia)</option>
-              <option value="SIN_DOCENTES">👩‍🏫 Sin Docentes (No computa inasistencia)</option>
-              <option value="SUSPENSION">⚠️ Suspensión de Clases (No computa inasistencia)</option>
-              <option value="FERIADO">🎌 Feriado / Asueto (No computa inasistencia)</option>
-              <option value="PARO">📢 Paro Docente / Transporte (No computa inasistencia)</option>
-              <option value="JORNADA">📚 Jornada Institucional (No computa inasistencia)</option>
+              <option value="NORMAL" selected>✅ Clases Normales</option>
+              <option value="SIN_DOCENTES">Sin Docentes (0 faltas)</option>
+              <option value="SUSPENSION">Suspensión de Clases (0 faltas)</option>
+              <option value="FERIADO">Feriado / Asueto (0 faltas)</option>
+              <option value="PARO">Paro (0 faltas)</option>
+              <option value="JORNADA">Jornada Institucional (0 faltas)</option>
             </select>
           </div>
 
           <div class="form-group">
             <label>Modalidad del Día (Valor de Falta)</label>
             <select id="asistModalidad" onchange="renderListaAsistencia()">
-              <option value="DOBLE" selected>Doble Turno: Teoría + Taller/Ed.Fís (Aus = 0.50 | Tarde = 0.25)</option>
-              <option value="TRIPLE">Triple Turno: Teo + Tal + Ed.Fís (Aus = 0.33 | Tarde = 0.25)</option>
-              <option value="SIMPLE">Turno Único en el día (Aus = 1.00 | Tarde = 0.25)</option>
+              <option value="DOBLE" selected>Doble Turno (Aus: 0.50 | Tarde: 0.25)</option>
+              <option value="TRIPLE">Triple Turno (Aus: 0.33 | Tarde: 0.25)</option>
+              <option value="SIMPLE">Turno Único (Aus: 1.00 | Tarde: 0.25)</option>
             </select>
           </div>
 
@@ -1328,7 +1328,7 @@
       <div class="cfg-section-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <span class="cfg-section-title" style="margin-bottom:2px;">📦 Versión de la WebApp</span>
-          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v38</strong></small>
+          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v39</strong></small>
         </div>
         <button type="button" id="btnForzarActPWA" class="btn-outline" onclick="forzarActualizacionPWA()">🔄 Actualizar App ahora</button>
       </div>
