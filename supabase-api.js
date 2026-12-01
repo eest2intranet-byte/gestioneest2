@@ -1253,6 +1253,141 @@ async function manejarAccionSupabase(payload) {
     return { ok: true, resultado: { fila: payload.filaHoja, columna: payload.columnaHoja, valor: payload.valor, notasActualizadasFila: notasPorFila[Number(payload.filaHoja)] || null } };
   }
 
+  if (accion === "recalcularNotasCurso") {
+    const cursoId = sbContexto.cursoId;
+    if (!cursoId) throw new Error("No hay un curso seleccionado.");
+    if (
+      typeof calcularCalificacionFinalMateria !== "function" ||
+      typeof calcularResumenSubModulosTallerCB !== "function" ||
+      typeof calcularResumenIntensificacionTallerCB !== "function"
+    ) {
+      throw new Error("Funciones de cálculo no disponibles.");
+    }
+
+    const estIds = Object.keys(sbContexto.estIdObj || {});
+    if (estIds.length === 0) {
+      return { ok: true, resultado: { actualizadas: 0, tallerRecalculados: 0 }, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
+    }
+
+    const { data: calsAll, error: errCals } = await sb
+      .from("calificaciones")
+      .select("*")
+      .in("estudiante_id", estIds);
+    if (errCals) throw errCals;
+
+    // Mapear calificaciones actuales por estudiante_id -> materia_id
+    const mapaActual = {};
+    (calsAll || []).forEach(c => {
+      if (!mapaActual[c.estudiante_id]) mapaActual[c.estudiante_id] = {};
+      mapaActual[c.estudiante_id][c.materia_id] = c;
+    });
+
+    const modulosSub = (sbContexto.materias || []).filter(m => m.esSubTallerCB).slice(0, 3);
+    const matResumen = (sbContexto.materias || []).find(m => m.esResumenTallerCB);
+    const tieneTallerCB = (modulosSub.length === 3 && Boolean(matResumen));
+
+    const upserts = [];
+    let tallerRecalculados = 0;
+
+    estIds.forEach(estId => {
+      const calsEst = mapaActual[estId] || {};
+
+      // 1) Recalcular Calif. Final de cada materia individual (excluyendo Taller General que se calcula aparte)
+      (sbContexto.materias || []).forEach(m => {
+        if (tieneTallerCB && m.id === matResumen.id) return;
+        const r = calsEst[m.id];
+        if (!r) return;
+
+        const nuevoFinal = calcularCalificacionFinalMateria({
+          val1: r.val1 || "", cal1: r.cal1 || "", val2: r.val2 || "", cal2: r.cal2 || "",
+          int1: r.int1 || "", intDic: r.int_dic || "", intFeb: r.int_feb || ""
+        });
+        if (String(r.final || "") !== String(nuevoFinal || "")) {
+          upserts.push({
+            estudiante_id: estId,
+            materia_id: m.id,
+            val1: r.val1 || "",
+            cal1: r.cal1 || "",
+            val2: r.val2 || "",
+            cal2: r.cal2 || "",
+            int1: r.int1 || "",
+            int_dic: r.int_dic || "",
+            int_feb: r.int_feb || "",
+            final: nuevoFinal
+          });
+        }
+      });
+
+      // 2) Recalcular TALLER (Calificación General) completo desde los 3 sub-módulos
+      if (tieneTallerCB) {
+        const listaNotasSub = modulosSub.map(m => {
+          const r = calsEst[m.id] || {};
+          return {
+            val1: r.val1 || "", cal1: r.cal1 || "", val2: r.val2 || "", cal2: r.cal2 || "",
+            int1: r.int1 || "", intDic: r.int_dic || "", intFeb: r.int_feb || "", final: r.final || ""
+          };
+        });
+
+        const val1 = calcularResumenSubModulosTallerCB(listaNotasSub.map(n => n.val1), true, 7);
+        const val2 = calcularResumenSubModulosTallerCB(listaNotasSub.map(n => n.val2), true, 7);
+        const cal1 = calcularResumenSubModulosTallerCB(listaNotasSub.map(n => n.cal1), false, 7);
+        const cal2 = calcularResumenSubModulosTallerCB(listaNotasSub.map(n => n.cal2), false, 7);
+
+        let int1 = "";
+        if (listaNotasSub.some(n => String(n.int1 || "").trim() !== "")) {
+          const calsInt1 = listaNotasSub.map(n => {
+            const vInt = String(n.int1 || "").trim();
+            if (vInt !== "") return vInt;
+            const nC1 = parsearNotaNumerica(n.cal1);
+            return (!isNaN(nC1) && nC1 >= 7) ? String(n.cal1) : "";
+          });
+          int1 = calcularResumenSubModulosTallerCB(calsInt1, false, 7);
+        }
+
+        const intDic = calcularResumenIntensificacionTallerCB(listaNotasSub, "DICIEMBRE");
+        const intFeb = calcularResumenIntensificacionTallerCB(listaNotasSub, "FEBRERO");
+        const finalRes = calcularCalificacionFinalMateria({ val1, cal1, val2, cal2, int1, intDic, intFeb });
+
+        const prevRes = calsEst[matResumen.id] || {};
+        const tieneAlgunValor = Boolean(val1 || cal1 || val2 || cal2 || int1 || intDic || intFeb || finalRes);
+        const cambioRes = (
+          String(prevRes.val1 || "") !== val1 ||
+          String(prevRes.cal1 || "") !== cal1 ||
+          String(prevRes.val2 || "") !== val2 ||
+          String(prevRes.cal2 || "") !== cal2 ||
+          String(prevRes.int1 || "") !== int1 ||
+          String(prevRes.int_dic || "") !== intDic ||
+          String(prevRes.int_feb || "") !== intFeb ||
+          String(prevRes.final || "") !== finalRes
+        );
+
+        if (cambioRes && (tieneAlgunValor || Boolean(prevRes.id))) {
+          tallerRecalculados++;
+          upserts.push({
+            estudiante_id: estId,
+            materia_id: matResumen.id,
+            val1, cal1, val2, cal2, int1,
+            int_dic: intDic,
+            int_feb: intFeb,
+            final: finalRes
+          });
+        }
+      }
+    });
+
+    if (upserts.length > 0) {
+      const { error: errUp } = await sb.from("calificaciones").upsert(upserts, { onConflict: "estudiante_id,materia_id" });
+      if (errUp) throw errUp;
+      await sbRegistrarAuditoria("RECALCULAR_NOTAS", cursoNom, `${upserts.length} calif. actualizadas (${tallerRecalculados} Taller Gral.)`);
+    }
+
+    return {
+      ok: true,
+      resultado: { actualizadas: upserts.length, tallerRecalculados },
+      data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual)
+    };
+  }
+
   if (accion === "actualizarCeldasLote") {
     const cambios = payload.cambios || [];
     const filasT = new Set();

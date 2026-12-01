@@ -2796,6 +2796,11 @@ function renderVistaMateria() {
   const idxMat = parseInt(document.getElementById("materiaSelect")?.value || "0", 10);
   const esModoDoc = typeof esModoDocenteEnCursoActual === "function" && esModoDocenteEnCursoActual();
   const puedeGestionarCurso = typeof esPreceptorEnCursoActual === "function" ? esPreceptorEnCursoActual() : true;
+  const btnRecMat = document.getElementById("btnRecalcularNotasMateria");
+  if (btnRecMat) {
+    const permRec = puedeGestionarCurso || (typeof tieneRolActual === "function" && tieneRolActual("SECRETARIA"));
+    btnRecMat.style.display = permRec ? "inline-flex" : "none";
+  }
 
   const mat = (estado.materias || []).find(m => m.indice === idxMat);
   if (!mat) {
@@ -6318,6 +6323,59 @@ function guardarCeldaRemota(filaHoja, columnaHoja, selectElem) {
   timerDebounceCeldas = setTimeout(() => {
     procesarColaGuardadoCeldas();
   }, 1200);
+}
+
+async function recalcularNotasCursoActualUI() {
+  if (typeof esRolFamiliaActual === "function" && esRolFamiliaActual()) return;
+  const puedeRecalc = (typeof esPreceptorEnCursoActual === "function" && esPreceptorEnCursoActual()) ||
+                      (typeof tieneAlgunRolActual === "function" && tieneAlgunRolActual(["ADMIN", "DIRECTIVO", "JEFE_PR", "SECRETARIA"]));
+  if (!puedeRecalc) {
+    mostrarToast("⚠️ Solo Preceptoría, Secretaría o Equipo Directivo puede recalcular el curso completo.", 4000);
+    return;
+  }
+
+  const btns = [
+    document.getElementById("btnRecalcularNotasMateria"),
+    document.getElementById("btnRecalcularNotasPlanilla")
+  ].filter(Boolean);
+
+  try {
+    btns.forEach(b => { b.disabled = true; b.dataset.origTxt = b.textContent; b.textContent = "⏳ Recalculando..."; });
+
+    // Si había notas en cola esperando el debounce, enviarlas primero
+    if (colaGuardadoCeldas.length > 0) {
+      clearTimeout(timerDebounceCeldas);
+      await procesarColaGuardadoCeldas();
+    }
+
+    mostrarToast("⏳ Recalculando calificaciones finales y Taller General...", 4000);
+    const resp = await fetch(scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        accion: "recalcularNotasCurso",
+        curso: estado.cursoActual
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error);
+
+    aplicarDatosRecibidos(json.data, true);
+    const r = json.resultado || {};
+    if (r.actualizadas > 0) {
+      const detTal = r.tallerRecalculados > 0 ? ` (${r.tallerRecalculados} de Taller General)` : "";
+      mostrarToast(`✅ Notas actualizadas: ${r.actualizadas} registro(s)${detTal}`, 4200);
+    } else {
+      mostrarToast("✅ Todas las notas del curso ya estaban sincronizadas y al día", 3500);
+    }
+  } catch (err) {
+    mostrarToast("⚠️ Error al recalcular: " + err.message, 4500);
+  } finally {
+    btns.forEach(b => {
+      b.disabled = false;
+      b.textContent = b.dataset.origTxt || "🔄 Recalcular Notas";
+    });
+  }
 }
 
 async function procesarColaGuardadoCeldas() {
