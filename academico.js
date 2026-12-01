@@ -516,8 +516,26 @@ function obtenerDiaSemanaDesdeFechaDDMMYYYY(fechaStr) {
 }
 
 function normalizarLetraGrupo(grpRaw) {
-  const s = String(grpRaw || "").toUpperCase().trim();
-  if (!s || s === "TEO" || s === "ALL" || s.indexOf("COMPLETO") !== -1) return "ALL";
+  const s = String(grpRaw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .trim();
+  if (
+    !s ||
+    s === "TEO" ||
+    s === "TEORIA" ||
+    s === "CURSO" ||
+    s === "AMBOS" ||
+    s === "TODOS" ||
+    s === "ALL" ||
+    s === "SIN ASIGNAR" ||
+    s === "SIN GRUPO" ||
+    s === "-" ||
+    s.indexOf("COMPLETO") !== -1
+  ) {
+    return "ALL";
+  }
   const m = s.match(/(?:GRUPO|GR\.?)\s*([A-Z0-9]+)/i);
   if (m && m[1]) return m[1].toUpperCase();
   return s;
@@ -577,10 +595,11 @@ function bloqueTieneHorarioYProfesor(b) {
 function obtenerBloquesDelDiaYTurno(fechaDDMMYYYY, turnoGrupoStr, soloConHorarioYProfe = false) {
   const diaSemana = obtenerDiaSemanaDesdeFechaDDMMYYYY(fechaDDMMYYYY);
   if (!diaSemana) return [];
+  const normDia = (d) => String(d || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+  const diaBuscado = normDia(diaSemana);
   const bloques = (estado.horarioParte && estado.horarioParte.bloques) || [];
   return bloques.filter(b => {
-    const diaB = String(b.dia || "").trim().toUpperCase();
-    if (diaB !== diaSemana || !bloqueCoincideConTurnoParte(b, turnoGrupoStr)) return false;
+    if (normDia(b.dia) !== diaBuscado || !bloqueCoincideConTurnoParte(b, turnoGrupoStr)) return false;
     if (soloConHorarioYProfe && !bloqueTieneHorarioYProfesor(b)) return false;
     return true;
   });
@@ -746,8 +765,11 @@ function calcularAsistenciaPorMateriaEstudiante(est) {
 
     const matsDelParte = [];
     bloquesDiaTurno.forEach(b => {
-      const grpB = normalizarLetraGrupo(b.grupo);
-      if (grpB !== "ALL" && grpAluNorm !== "ALL" && grpB !== grpAluNorm) return;
+      const esTalB = !esBloqueEdFisica(b) && (String(b.modalidad || "").toUpperCase() === "TALLER" || Boolean(b.esTaller));
+      if (esTalB) {
+        const grpB = normalizarLetraGrupo(b.grupo);
+        if (grpB !== "ALL" && grpAluNorm !== "ALL" && grpB !== grpAluNorm) return;
+      }
       const nomMat = String(b.materia || "").trim();
       if (nomMat && !matsDelParte.includes(nomMat)) matsDelParte.push(nomMat);
     });
@@ -1505,6 +1527,7 @@ function renderListaAsistencia() {
   if (elCountJ) elCountJ.textContent = j;
   document.getElementById("countT").textContent = t;
 
+  actualizarResumenOpcionesAsistencia();
   actualizarVistaPreviaWA();
 }
 
