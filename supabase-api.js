@@ -579,10 +579,19 @@ async function cancelarOnboardingGoogle() {
 window.cerrarSesionActual = async function() {
   if (!confirm("¿Querés cerrar tu sesión actual?")) return;
   if (typeof resetearEstadoGuiaSesion === "function") resetearEstadoGuiaSesion();
+  try {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      window.google.accounts.id.disableAutoSelect();
+    }
+  } catch (e) {}
   await sb.auth.signOut();
   sbContexto.perfil = null;
   sesionAuth = { usuario: "", token: "" };
   localStorage.removeItem("eest2_login_intent");
+  ["contenedorFichaAlumno", "contenedorVistaHome", "listaAsistenciaContainer", "contenedorTarjetasMateria", "contenedorTablaCompleta"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = "";
+  });
   mostrarPantallaLogin("");
 };
 
@@ -742,12 +751,15 @@ async function sbObtenerDatosCurso(nombreCursoReq, cicloReq) {
   sbContexto.cursoNombre = cursoObj.nombre;
 
   // 3. Cargar en paralelo todas las tablas del curso elegido (velocidad < 150ms!)
+  //    Para FAMILIA, los partes se consultan vía RPC sanitizado en el servidor (cero datos de terceros).
   const [resMats, resEsts, resHors, resPartes, resNotifs, resActas] = await Promise.all([
-    sb.from("materias").select("*").eq("curso_id", cursoObj.id).order("indice", { ascending: true }),
+    sb.from("materias").select("id,indice,nombre,es_sub_taller_cb,es_resumen_taller_cb").eq("curso_id", cursoObj.id).order("indice", { ascending: true }),
     sb.from("estudiantes").select("*").eq("curso_id", cursoObj.id).order("orden", { ascending: true }),
-    sb.from("horarios_parte").select("*").eq("curso_id", cursoObj.id).order("orden_bloque", { ascending: true }),
-    sb.from("asistencias_partes").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(220),
-    sb.from("notificaciones").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(150),
+    sb.from("horarios_parte").select("id,dia,horario,turno,grupo,materia,profesor,modalidad,es_taller,orden_bloque").eq("curso_id", cursoObj.id).order("orden_bloque", { ascending: true }),
+    esFam
+      ? sb.rpc("obtener_partes_familia_seguro", { p_curso_id: cursoObj.id }).then(r => ({ data: Array.isArray(r.data) ? r.data : [] }))
+      : sb.from("asistencias_partes").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(220),
+    sb.from("notificaciones").select("id,created_at,orden_alumno,nombre_alumno,dni_alumno,tipo,asunto,mensaje,fecha_citacion,hora_citacion,estado_lectura,fecha_lectura,emitido_por").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(150),
     esFam ? Promise.resolve({ data: [] }) : sb.from("actas").select("*").eq("curso_id", cursoObj.id).order("created_at", { ascending: false }).limit(100)
   ]);
 
@@ -2478,7 +2490,7 @@ window.addEventListener("DOMContentLoaded", () => {
   if (btnCfgUrl) btnCfgUrl.style.display = "none";
 
   sb.auth.onAuthStateChange((event, session) => {
-    if (event === "SIGNED_IN" && session && !sbContexto.perfil) {
+    if (event === "SIGNED_IN" && session && !sbContexto.perfil && !sbVerificandoSesion) {
       sbVerificarSesionInicial();
     }
   });

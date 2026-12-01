@@ -2979,12 +2979,15 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (btnOtroHijo) btnOtroHijo.style.display = esFam ? "inline-flex" : "none";
   if (esFam) {
     mostrarVista("alumno");
-    if (typeof renderVistaAlumno === "function") renderVistaAlumno();
     const estFamVerif = (estado.estudiantes || [])[0];
-    if (estFamVerif && !estFamVerif.datosFamiliaVerificados && !esAdminRealActual() && typeof abrirModalVerificacionDatosFamilia === "function") {
+    const requiereVerif = Boolean(estFamVerif && !estFamVerif.datosFamiliaVerificados && !esAdminRealActual());
+    if (requiereVerif && typeof abrirModalVerificacionDatosFamilia === "function") {
+      const contF = document.getElementById("contenedorFichaAlumno");
+      if (contF) contF.innerHTML = "";
       abrirModalVerificacionDatosFamilia(estFamVerif);
-    } else if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") {
-      mostrarGuiaBienvenidaSiCorresponde();
+    } else {
+      if (typeof renderVistaAlumno === "function") renderVistaAlumno();
+      if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
     }
     return;
   }
@@ -4250,7 +4253,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v35";
+const APP_VERSION = "v36";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {

@@ -4444,3 +4444,15 @@ html[data-theme="dark"] .login-card-box .btn-login-help {
 html[data-theme="dark"] .login-version-foot {
   color: #94a3b8 !important;
 }
+
+
+/* ============================================================================
+   FONDOS 100% OPACOS EN LOGIN Y VERIFICACIÓN OBLIGATORIA (SIN FILTRAR FONDO)
+   ============================================================================ */
+.login-overlay-screen {
+  background: linear-gradient(135deg, #0f172a, #1e3a8a) !important;
+}
+
+#modalVerificacionDatosFamilia.modal-backdrop {
+  background: linear-gradient(135deg, #0f172a, #1e3a8a) !important;
+}
