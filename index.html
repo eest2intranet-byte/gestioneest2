@@ -176,7 +176,7 @@
         <button type="button" class="btn-outline btn-login-help" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
           ❓ ¿Cómo ingresar?
         </button>
-        <div class="login-version-foot">Versión <span data-app-version>v44</span></div>
+        <div class="login-version-foot">Versión <span data-app-version>v45</span></div>
       </div>
     </div>
   </div>
@@ -210,7 +210,7 @@
           <div class="app-title">
             E.E.S.T. N° 2 — Gestión Escolar
             <span class="brand-home-pill staff-only-ctrl"><svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg><span>Inicio</span></span>
-            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v44</span>
+            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v45</span>
           </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
@@ -583,6 +583,10 @@
               <input type="checkbox" id="chkMostrarTachadosPlanilla" checked onchange="renderTablaCompleta()">
               Mostrar tachados
             </label>
+            <button type="button" class="pd-btn-modern pd-btn-img" style="padding:7px 12px; font-size:12px;" onclick="enviarPlanillaGeneralImagen()">
+              <svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Imagen</span>
+            </button>
             <button type="button" class="pd-btn-modern pd-btn-primary" style="padding:7px 12px; font-size:12px;" onclick="imprimirPlanillaGeneralRindex()">
               <svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               <span>Imprimir / PDF (Rindex)</span>
@@ -602,10 +606,16 @@
       <div id="planillaPanel-intensificacion" class="panel hidden">
         <div class="panel-title">
           <span>Resumen de Intensificación del Curso <button type="button" class="info-norm-btn" onclick="mostrarInfoNormativa('calificaciones_ra')" title="Ver regla DGCyE de intensificación y acreditación">ℹ️</button></span>
-          <button type="button" class="pd-btn-modern pd-btn-primary" style="padding:7px 12px; font-size:12px;" onclick="imprimirResumenIntensificacionCurso()">
-            <svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            <span>Imprimir / PDF</span>
-          </button>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="pd-btn-modern pd-btn-img" style="padding:7px 12px; font-size:12px;" onclick="enviarResumenIntensificacionImagen()">
+              <svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Imagen</span>
+            </button>
+            <button type="button" class="pd-btn-modern pd-btn-primary" style="padding:7px 12px; font-size:12px;" onclick="imprimirResumenIntensificacionCurso()">
+              <svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Imprimir / PDF</span>
+            </button>
+          </div>
         </div>
         <div id="contenedorResumenIntensificacion"></div>
       </div>
@@ -1345,7 +1355,7 @@
       <div class="cfg-section-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <span class="cfg-section-title" style="margin-bottom:2px;">📦 Versión de la WebApp</span>
-          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v44</strong></small>
+          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v45</strong></small>
         </div>
       </div>
 

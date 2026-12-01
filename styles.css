@@ -6448,3 +6448,121 @@ html[data-theme="dark"] .intensif-previas-foot {
   border-top-color: #334155 !important;
   color: #fdba74 !important;
 }
+
+
+/* ============================================================================
+   V45: AUTO-A4, BOTÓN DE IMAGEN Y FIX DE IMPRESIÓN EN TEMA OSCURO
+   ============================================================================ */
+@page {
+  size: 210mm 297mm;
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+.pd-btn-img {
+  background: linear-gradient(135deg, #0d9488, #0f766e) !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+}
+
+.pd-btn-img:hover {
+  filter: brightness(1.07);
+}
+
+.rindex-hdr-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #000000 !important;
+}
+
+.rindex-hdr-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #1e293b !important;
+  margin-top: 1px;
+}
+
+.rindex-hdr-meta {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #334155 !important;
+}
+
+.rindex-hdr-right {
+  text-align: right;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f172a !important;
+}
+
+/* Fix definitivo: en Tema Oscuro los documentos de impresión SIEMPRE mantienen texto oscuro sobre papel blanco */
+html[data-theme="dark"] #printPlanillaRoot,
+html[data-theme="dark"] #printPlanillaRoot .rindex-page,
+html[data-theme="dark"] #printComunicadosRoot,
+html[data-theme="dark"] #printActasRoot,
+html[data-theme="dark"] #printRegistroRoot,
+html[data-theme="dark"] #printAyudaRoot {
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .rindex-hdr-title,
+html[data-theme="dark"] #printPlanillaRoot .rindex-hdr-sub,
+html[data-theme="dark"] #printPlanillaRoot .rindex-hdr-meta,
+html[data-theme="dark"] #printPlanillaRoot .rindex-hdr-right,
+html[data-theme="dark"] #printPlanillaRoot th,
+html[data-theme="dark"] #printPlanillaRoot td,
+html[data-theme="dark"] #printPlanillaRoot strong,
+html[data-theme="dark"] #printPlanillaRoot em,
+html[data-theme="dark"] #printPlanillaRoot div,
+html[data-theme="dark"] #printComunicadosRoot th,
+html[data-theme="dark"] #printComunicadosRoot td,
+html[data-theme="dark"] #printComunicadosRoot div,
+html[data-theme="dark"] #printRegistroRoot th,
+html[data-theme="dark"] #printRegistroRoot td,
+html[data-theme="dark"] #printRegistroRoot div {
+  color: #0f172a !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .rindex-print-table th {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .val-TEA,
+html[data-theme="dark"] #printPlanillaRoot .cal-azul,
+html[data-theme="dark"] #printComunicadosRoot .val-TEA,
+html[data-theme="dark"] #printComunicadosRoot .cal-azul {
+  background-color: #dbeafe !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .val-TEP,
+html[data-theme="dark"] #printPlanillaRoot .cal-verde,
+html[data-theme="dark"] #printComunicadosRoot .val-TEP,
+html[data-theme="dark"] #printComunicadosRoot .cal-verde {
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .val-TED,
+html[data-theme="dark"] #printPlanillaRoot .cal-rojo,
+html[data-theme="dark"] #printComunicadosRoot .val-TED,
+html[data-theme="dark"] #printComunicadosRoot .cal-rojo {
+  background-color: #fee2e2 !important;
+  color: #dc2626 !important;
+}
+
+html[data-theme="dark"] #printPlanillaRoot .val-CI,
+html[data-theme="dark"] #printComunicadosRoot .val-CI {
+  background-color: #fef3c7 !important;
+  color: #b45309 !important;
+}
+
+@media print {
+  body.print-mode-planilla #vista-parte {
+    display: none !important;
+  }
+}

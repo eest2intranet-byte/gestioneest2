@@ -1782,6 +1782,42 @@ async function compartirODescargarImagenPNG(blob, nombreArchivo, titulo, textoAc
   }
 }
 
+function obtenerMetadatosEncabezadoImpresion(grupoEspecifico = "") {
+  const curso = (estado.cursoActual || "Curso").replace(/_/g, " ");
+  const cicloNum = estado.cicloActual || String(new Date().getFullYear());
+  const ciclo = `Ciclo Lectivo ${cicloNum}`;
+  let grupoTaller = "";
+  if (grupoEspecifico) {
+    const gNorm = typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(grupoEspecifico) : String(grupoEspecifico).trim().toUpperCase();
+    if (gNorm && gNorm !== "SIN ASIGNAR") grupoTaller = gNorm;
+  } else {
+    const grpsSet = new Set();
+    (estado.estudiantes || []).forEach(e => {
+      if (!esEstudianteTachado(e) && e.grupo && (typeof esGrupoSinAsignar !== "function" || !esGrupoSinAsignar(e.grupo))) {
+        grpsSet.add(typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(e.grupo) : e.grupo.trim().toUpperCase());
+      }
+    });
+    const grpsOrdenados = Array.from(grpsSet).sort(compararNombresGrupoAlfabeticamente);
+    if (grpsOrdenados.length > 0) {
+      grupoTaller = grpsOrdenados.join(" / ");
+    }
+  }
+  return { curso, ciclo, cicloNum, grupoTaller };
+}
+
+function configurarPaginaImpresionA4(orientacion = "portrait", margen = "8mm") {
+  let dynStyle = document.getElementById("dynamicPrintPageStyle");
+  if (!dynStyle) {
+    dynStyle = document.createElement("style");
+    dynStyle.id = "dynamicPrintPageStyle";
+    document.head.appendChild(dynStyle);
+  }
+  const orient = orientacion === "landscape" ? "landscape" : "portrait";
+  const dims = orient === "landscape" ? "297mm 210mm" : "210mm 297mm";
+  dynStyle.textContent = `@page { size: ${dims}; size: A4 ${orient}; margin: ${margen}; }`;
+  return dynStyle;
+}
+
 function generarImagenParteDiarioBlobSync() {
   const lista = obtenerEstudiantesFiltradosAsistencia();
   const fechaStr = formatearFechaInput();
@@ -1879,9 +1915,10 @@ function generarImagenParteDiarioBlobSync() {
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 14px Arial, sans-serif";
   ctx.fillText(truncarTextoCanvas(ctx, 'E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', CW - 205), xTitPD, y + 21);
+  const cicloPDTxt = estado.cicloActual ? ` · Ciclo ${estado.cicloActual}` : "";
   ctx.font = "bold 11.5px Arial, sans-serif";
   ctx.fillStyle = "#bfdbfe";
-  ctx.fillText(truncarTextoCanvas(ctx, `PARTE DIARIO DE ASISTENCIA  |  ${cursoLimpio} — ${turnoRaw}`, CW - 240), xTitPD, y + 40);
+  ctx.fillText(truncarTextoCanvas(ctx, `PARTE DIARIO  |  ${cursoLimpio}${cicloPDTxt} — ${turnoRaw}`, CW - 240), xTitPD, y + 40);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
@@ -2145,11 +2182,12 @@ function generarImagenInformeAlumnoBlobSync(est) {
   ctx.font = "bold 11px Arial, sans-serif";
   ctx.fillText(`COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})`, xTitInf, y + 33);
 
+  const metaInf = obtenerMetadatosEncabezadoImpresion(est.grupo);
   ctx.textAlign = "right";
   ctx.fillStyle = "#0f172a";
-  ctx.font = "bold 11.5px Arial, sans-serif";
-  ctx.fillText(`Fecha: ${fechaHoy}`, PAD + CW, y + 16);
-  ctx.fillText(`Curso: ${cursoLimpio}`, PAD + CW, y + 33);
+  ctx.font = "bold 11px Arial, sans-serif";
+  ctx.fillText(`Fecha: ${fechaHoy}  ·  ${metaInf.ciclo}`, PAD + CW, y + 16);
+  ctx.fillText(`Curso: ${metaInf.curso}${metaInf.grupoTaller ? "  ·  " + metaInf.grupoTaller : ""}`, PAD + CW, y + 33);
   ctx.textAlign = "left";
 
   ctx.strokeStyle = "#111827";
@@ -3039,7 +3077,7 @@ function construirTalonComunicadoHTML(est) {
             <div class="com-subtitle">COMUNICADO ACADÉMICO Y DE ASISTENCIA (${etiquetaAmbito})</div>
           </div>
         </div>
-        <div style="text-align:right; font-size:9.5px; font-weight:bold;">Fecha: ${fechaHoy}<br>Curso: ${cursoLimpio}</div>
+        <div style="text-align:right; font-size:9.2px; font-weight:bold;">Fecha: ${fechaHoy} · ${obtenerMetadatosEncabezadoImpresion(est.grupo).ciclo}<br>Curso: ${cursoLimpio}${est.grupo && (typeof esGrupoSinAsignar !== "function" || !esGrupoSinAsignar(est.grupo)) ? " · " + escHtml(est.grupo) : ""}</div>
       </div>
       <div class="com-student-strip">
         <div><strong>ESTUDIANTE:</strong> ${est.orden}. ${est.nombre}</div>
@@ -3089,13 +3127,14 @@ function imprimirComunicadoAlumnoActual() {
   const root = document.getElementById("printComunicadosRoot");
   root.classList.add("comunicado-single");
   root.innerHTML = construirTalonComunicadoHTML(est);
-  document.body.classList.remove("print-mode-acta");
+  configurarPaginaImpresionA4("portrait", "6mm");
+  document.body.classList.remove("print-mode-acta", "print-mode-planilla", "print-mode-registro", "print-mode-ayuda");
   document.body.classList.add("print-mode-comunicado");
   window.print();
   setTimeout(() => {
     document.body.classList.remove("print-mode-comunicado");
     root.classList.remove("comunicado-single");
-  }, 600);
+  }, 700);
 }
 
 function imprimirComunicadosCursoCompleto() {
@@ -3104,10 +3143,11 @@ function imprimirComunicadosCursoCompleto() {
   const root = document.getElementById("printComunicadosRoot");
   root.classList.remove("comunicado-single");
   root.innerHTML = activos.map(est => construirTalonComunicadoHTML(est)).join("");
-  document.body.classList.remove("print-mode-acta");
+  configurarPaginaImpresionA4("portrait", "6mm");
+  document.body.classList.remove("print-mode-acta", "print-mode-planilla", "print-mode-registro", "print-mode-ayuda");
   document.body.classList.add("print-mode-comunicado");
   window.print();
-  setTimeout(() => document.body.classList.remove("print-mode-comunicado"), 600);
+  setTimeout(() => document.body.classList.remove("print-mode-comunicado"), 700);
 }
 
 async function guardarDatosFamiliaUI(filaHoja) {
@@ -4623,10 +4663,10 @@ function construirDocumentoActaOficialHTML() {
             <div style="font-size:11.5px;">Estados Administrativos Escolares — Registro de Actas Institucionales</div>
           </div>
         </div>
-        <div style="text-align:right; font-size:12px; font-weight:bold;">
-          Fecha: ${fechaMostrar}<br>
-          Hora: ${horaMostrar} hs.<br>
-          Curso: ${cursoLimpio}
+        <div style="text-align:right; font-size:11.5px; font-weight:bold;">
+          Fecha: ${fechaMostrar} · ${horaMostrar} hs.<br>
+          ${enBlanco ? "Ciclo Lectivo: 202___" : escHtml(obtenerMetadatosEncabezadoImpresion().ciclo)}<br>
+          Curso: ${cursoLimpio}${(!enBlanco && est && est.grupo && (typeof esGrupoSinAsignar !== "function" || !esGrupoSinAsignar(est.grupo))) ? " · " + escHtml(est.grupo) : ""}
         </div>
       </div>
 
@@ -4744,11 +4784,14 @@ function renderVistaActas() {
     </div>` : ""}
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-      <button type="button" class="btn-main btn-print-blue" style="flex:1;" onclick="imprimirActaActualA4()">
-        🖨️ Imprimir Acta Oficial A4 / Guardar PDF
+      <button type="button" class="btn-main btn-print-blue" style="flex:1; min-width:190px;" onclick="imprimirActaActualA4()">
+        🖨️ Imprimir Acta Oficial A4 / PDF
+      </button>
+      <button type="button" class="btn-main pd-btn-img" style="flex:1; min-width:165px;" onclick="enviarActaActualImagen()">
+        🖼️ Generar Imagen
       </button>
       ${!enBlanco ? `
-      <button type="button" class="btn-main btn-w4b" style="flex:1;" onclick="guardarActaActualEnSheet()">
+      <button type="button" class="btn-main btn-w4b" style="flex:1; min-width:190px;" onclick="guardarActaActualEnSheet()">
         💾 Registrar Acta en Libro Digital
       </button>` : ''}
     </div>
@@ -4789,10 +4832,180 @@ function imprimirActaActualA4() {
   const root = document.getElementById("printActasRoot");
   if (!root) return;
   root.innerHTML = construirDocumentoActaOficialHTML();
-  document.body.classList.remove("print-mode-comunicado");
+  configurarPaginaImpresionA4("portrait", "8mm");
+  document.body.classList.remove("print-mode-comunicado", "print-mode-planilla", "print-mode-registro", "print-mode-ayuda");
   document.body.classList.add("print-mode-acta");
   window.print();
-  setTimeout(() => document.body.classList.remove("print-mode-acta"), 600);
+  setTimeout(() => document.body.classList.remove("print-mode-acta"), 700);
+}
+
+function generarImagenActaActualBlobSync() {
+  sincronizarCamposActaDesdeDOM();
+  const enBlanco = esModoActaEnBlanco();
+  const est = !enBlanco
+    ? ((estado.estudiantes || []).find(e => e.filaHoja === Number(estadoGeneradorActa.filaHojaAlumno)) || (estado.estudiantes || [])[0])
+    : null;
+
+  const meta = obtenerMetadatosEncabezadoImpresion(est ? est.grupo : "");
+  const cursoLimpio = enBlanco ? "____________________" : meta.curso;
+  const cicloTxt = enBlanco ? "Ciclo Lectivo: 202___" : meta.ciclo;
+  const grpTxt = (!enBlanco && est && est.grupo) ? est.grupo : (enBlanco ? "________" : "-");
+  const totFaltas = (!enBlanco && est && est.inasistencias) ? est.inasistencias.total : "________";
+  const escalon = determinarEscalonInasistencias(Number(totFaltas) || 0);
+
+  let tituloActa = "";
+  if (estadoGeneradorActa.tipoActa === "INCOMPARECENCIA") {
+    tituloActa = "ACTA DE INCOMPARECENCIA DE ADULTO RESPONSABLE";
+  } else if (enBlanco && estadoGeneradorActa.escalonForzado === "AUTO") {
+    tituloActa = "ACTA DE NOTIFICACIÓN DE INASISTENCIAS ACUMULADAS";
+  } else {
+    tituloActa = `ACTA DE NOTIFICACIÓN DE INASISTENCIAS (${escalon === 28 ? "28 FALTAS — RIGE 75%" : escalon + " INASISTENCIAS"})`;
+  }
+
+  const fechaMostrar = enBlanco ? "____/____/202___" : estadoGeneradorActa.fechaActa;
+  const horaMostrar = enBlanco ? "____:____" : estadoGeneradorActa.horaActa;
+
+  const W = 900;
+  const PAD = 22;
+  const CW = W - PAD * 2;
+  const SCALE = 1.6;
+
+  const tmp = document.createElement("canvas");
+  const mctx = tmp.getContext("2d");
+  mctx.font = "13px Georgia, 'Times New Roman', serif";
+
+  const parrafos = String(estadoGeneradorActa.cuerpoEditable || "").split(/\r?\n/);
+  const lineasCuerpo = [];
+  parrafos.forEach(p => {
+    if (!p.trim()) {
+      lineasCuerpo.push("");
+    } else {
+      lineasCuerpo.push(...envolverTextoCanvas(mctx, p, CW - 12));
+    }
+  });
+
+  const stripTxt = enBlanco
+    ? "ESTUDIANTE: __________________________________  |  DNI: ________________  |  GRUPO: ______"
+    : `ESTUDIANTE: ${est ? est.orden + ". " + est.nombre : "-"}  |  DNI: ${(est && est.dni) || "-"}  |  GRUPO: ${grpTxt}  |  FALTAS: ${totFaltas}`;
+
+  const LINE_H = 19;
+  const cuerpoH = lineasCuerpo.length * LINE_H;
+  const H = PAD + 52 + 10 + 28 + 32 + 12 + cuerpoH + 20 + 70 + PAD;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(SCALE, SCALE);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(PAD - 8, PAD - 8, CW + 16, H - (PAD - 8) * 2);
+
+  let y = PAD;
+  const imgEscudo = typeof obtenerEscudoCanvasSync === "function" ? obtenerEscudoCanvasSync() : null;
+  if (typeof dibujarEscudoHeaderCanvas === "function") {
+    dibujarEscudoHeaderCanvas(ctx, PAD, y + 2, 42, imgEscudo, false);
+  }
+  const xTit = imgEscudo ? (PAD + 50) : PAD;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 12px Georgia, serif";
+  ctx.fillText("DIRECCIÓN GENERAL DE CULTURA Y EDUCACIÓN — PROVINCIA DE BUENOS AIRES", xTit, y + 14);
+  ctx.font = "bold 14.5px Georgia, serif";
+  ctx.fillText('E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — Distrito San Fernando', xTit, y + 31);
+  ctx.font = "11px Georgia, serif";
+  ctx.fillStyle = "#334155";
+  ctx.fillText("Estados Administrativos Escolares — Registro de Actas Institucionales", xTit, y + 46);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 11.5px Georgia, serif";
+  ctx.fillText(`Fecha: ${fechaMostrar} · ${horaMostrar} hs.`, PAD + CW, y + 14);
+  ctx.fillText(cicloTxt, PAD + CW, y + 30);
+  ctx.fillText(`Curso: ${cursoLimpio}`, PAD + CW, y + 46);
+  ctx.textAlign = "left";
+
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(PAD, y + 52);
+  ctx.lineTo(PAD + CW, y + 52);
+  ctx.stroke();
+  y += 64;
+
+  // Título centrado
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#000000";
+  ctx.font = "bold 13.5px Georgia, serif";
+  ctx.fillText(tituloActa, W / 2, y + 14);
+  ctx.textAlign = "left";
+  y += 28;
+
+  // Franja del estudiante
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(PAD, y, CW, 28);
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(PAD, y, CW, 28);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 11.5px Georgia, serif";
+  ctx.fillText(truncarTextoCanvas(ctx, stripTxt, CW - 14), PAD + 8, y + 18);
+  y += 40;
+
+  // Cuerpo
+  ctx.fillStyle = "#111827";
+  ctx.font = "13px Georgia, 'Times New Roman', serif";
+  lineasCuerpo.forEach(ln => {
+    if (ln) ctx.fillText(ln, PAD + 4, y + 13);
+    y += LINE_H;
+  });
+
+  // Firmas
+  y += 24;
+  const colsFirmas = estadoGeneradorActa.tipoActa === "INCOMPARECENCIA"
+    ? ["Firma y Aclaración — Preceptor/a", "Firma y Aclaración — Equipo Directivo / E.O.E."]
+    : ["Firma Adulto Responsable (DNI)", "Firma y Aclaración — Preceptor/a", "Firma y Aclaración — Equipo Directivo / E.O.E."];
+  const gapF = 24;
+  const fw = (CW - gapF * (colsFirmas.length - 1)) / colsFirmas.length;
+  colsFirmas.forEach((lbl, idx) => {
+    const fx = PAD + idx * (fw + gapF);
+    ctx.strokeStyle = "#111827";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(fx, y + 26);
+    ctx.lineTo(fx + fw, y + 26);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 10.5px Georgia, serif";
+    ctx.fillText(lbl, fx + fw / 2, y + 42);
+    ctx.textAlign = "left";
+  });
+
+  if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.05);
+  }
+
+  return canvasABlobPNGSync(canvas);
+}
+
+async function enviarActaActualImagen() {
+  try {
+    const blob = generarImagenActaActualBlobSync();
+    const meta = obtenerMetadatosEncabezadoImpresion();
+    const cursoSlug = meta.curso.replace(/\s+/g, "_");
+    const est = !esModoActaEnBlanco()
+      ? (estado.estudiantes || []).find(e => e.filaHoja === Number(estadoGeneradorActa.filaHojaAlumno))
+      : null;
+    const aluSlug = est ? String(est.nombre || "").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 24) : "En_Blanco";
+    const nombreArchivo = `Acta_${cursoSlug}_${aluSlug}.png`;
+    await compartirODescargarImagenPNG(blob, nombreArchivo, `Acta Oficial — ${meta.curso}`, `E.E.S.T. N° 2 — Acta (${meta.curso} · ${meta.ciclo})`);
+  } catch (err) {
+    mostrarToast("⚠️ Error al generar imagen del acta: " + err.message, 4000);
+  }
 }
 
 async function guardarActaActualEnSheet() {
@@ -5298,29 +5511,80 @@ function renderResumenIntensificacionCurso() {
   cont.innerHTML = html;
 }
 
+function obtenerIntensificacionFiltradaParaExportar() {
+  const res = obtenerResumenIntensificacionCurso();
+  const busqNorm = filtroIntensifCurso.busqueda
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+  const filtrados = [];
+  const gruposPresentes = new Set();
+
+  res.estudiantesConIntensif.forEach(item => {
+    const nomNorm = `${item.est.orden} ${item.est.nombre} ${item.est.grupo || ""}`
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const coincideAlu = !busqNorm || nomNorm.indexOf(busqNorm) !== -1;
+
+    const matsFilt = item.materias.filter(m => {
+      if (filtroIntensifCurso.area === "TEORIA" && m.esTaller) return false;
+      if (filtroIntensifCurso.area === "TALLER" && !m.esTaller) return false;
+      if (filtroIntensifCurso.materiaIdx !== "TODAS" && String(m.indice) !== String(filtroIntensifCurso.materiaIdx)) return false;
+      if (busqNorm && !coincideAlu) {
+        const matNorm = `${m.nombre} ${m.docente || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (matNorm.indexOf(busqNorm) === -1) return false;
+      }
+      return true;
+    });
+
+    if (matsFilt.length > 0) {
+      filtrados.push({ est: item.est, materias: matsFilt, previas: item.previas });
+      if (item.est.grupo && (typeof esGrupoSinAsignar !== "function" || !esGrupoSinAsignar(item.est.grupo))) {
+        gruposPresentes.add(typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(item.est.grupo) : item.est.grupo.trim().toUpperCase());
+      }
+    }
+  });
+
+  const gruposOrdenados = Array.from(gruposPresentes).sort(compararNombresGrupoAlfabeticamente);
+  const tieneTaller = filtrados.some(f => f.materias.some(m => m.esTaller));
+  const areaLbl = filtroIntensifCurso.area === "TALLER"
+    ? "Solo Taller"
+    : (filtroIntensifCurso.area === "TEORIA" ? "Solo Teoría" : "Teoría y Taller");
+
+  return {
+    res,
+    filtrados,
+    gruposTallerTxt: (tieneTaller || filtroIntensifCurso.area === "TALLER") && gruposOrdenados.length > 0
+      ? gruposOrdenados.join(" / ")
+      : "",
+    areaLbl
+  };
+}
+
 function imprimirResumenIntensificacionCurso() {
   const root = document.getElementById("printPlanillaRoot");
   if (!root) return;
 
-  const res = obtenerResumenIntensificacionCurso();
-  if (res.totalConIntensif === 0) {
-    mostrarToast("No hay estudiantes para intensificar en este curso.");
+  const { res, filtrados, gruposTallerTxt, areaLbl } = obtenerIntensificacionFiltradaParaExportar();
+  if (filtrados.length === 0) {
+    mostrarToast("No hay estudiantes para intensificar con el filtro actual.");
     return;
   }
 
   const hoy = new Date();
   const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
-  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
-  const cicloTxt = estado.cicloActual ? `Ciclo Lectivo ${estado.cicloActual}` : "";
+  const meta = obtenerMetadatosEncabezadoImpresion();
+  const grupoLinea = gruposTallerTxt ? ` · Taller: ${gruposTallerTxt}` : (meta.grupoTaller ? ` · Grupos: ${meta.grupoTaller}` : "");
 
   let filas = "";
-  res.estudiantesConIntensif.forEach(({ est, materias, previas }) => {
+  filtrados.forEach(({ est, materias, previas }) => {
     const grpCorto = String(est.grupo || "-").replace(/^GRUPO\s+/i, "");
     const detMats = materias.map(m =>
       `<strong>${escHtml(m.nombre)}</strong> (${escHtml(m.tramo)} · ${escHtml(m.instancia)}${m.docente ? ` — ${escHtml(m.docente)}` : ""})`
     ).join("<br>");
     const detPrev = previas.length > 0
-      ? `<div style="margin-top:3px; font-size:8.5px; color:#475569;"><em>Pendientes años ant.: ${previas.map(p => escHtml(p.materia)).join(", ")}</em></div>`
+      ? `<div style="margin-top:3px; font-size:8.5px; color:#334155;"><em>Pendientes años ant.: ${previas.map(p => escHtml(p.materia)).join(", ")}</em></div>`
       : "";
     filas += `
       <tr>
@@ -5339,13 +5603,14 @@ function imprimirResumenIntensificacionCurso() {
         <div class="print-crest-hdr">
           <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
           <div>
-            <div style="font-size:12.5px; font-weight:900; text-transform:uppercase;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-            <div style="font-size:10.5px; font-weight:700; color:#334155;">RESUMEN DE INTENSIFICACIÓN — ${escHtml(cursoLimpio)} ${cicloTxt ? '· ' + escHtml(cicloTxt) : ''}</div>
+            <div class="rindex-hdr-title">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+            <div class="rindex-hdr-sub">RESUMEN DE INTENSIFICACIÓN — ${escHtml(meta.curso)} · ${escHtml(meta.ciclo)}${escHtml(grupoLinea)}</div>
+            <div class="rindex-hdr-meta">Área: ${escHtml(areaLbl)}</div>
           </div>
         </div>
-        <div style="text-align:right; font-size:10px; font-weight:700;">
+        <div class="rindex-hdr-right">
           Fecha: ${fechaHoy}<br>
-          Intensifican: ${res.totalConIntensif} de ${res.totalActivos} activos
+          Intensifican: ${filtrados.length} de ${res.totalActivos} activos
         </div>
       </div>
       <table class="rindex-print-table" style="font-size:10px;">
@@ -5363,21 +5628,411 @@ function imprimirResumenIntensificacionCurso() {
     </div>
   `;
 
-  let dynStyle = document.getElementById("dynamicPrintPageStyle");
-  if (!dynStyle) {
-    dynStyle = document.createElement("style");
-    dynStyle.id = "dynamicPrintPageStyle";
-    document.head.appendChild(dynStyle);
-  }
-  dynStyle.textContent = "@media print { @page { size: A4 portrait; margin: 8mm; } }";
-
+  configurarPaginaImpresionA4("portrait", "8mm");
   document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda", "print-mode-registro");
   document.body.classList.add("print-mode-planilla");
   window.print();
   setTimeout(() => {
     document.body.classList.remove("print-mode-planilla");
-    if (dynStyle) dynStyle.textContent = "";
   }, 700);
+}
+
+function generarImagenResumenIntensificacionBlobSync() {
+  const { res, filtrados, gruposTallerTxt, areaLbl } = obtenerIntensificacionFiltradaParaExportar();
+  if (filtrados.length === 0) throw new Error("No hay estudiantes para intensificar con el filtro actual.");
+
+  const hoy = new Date();
+  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  const meta = obtenerMetadatosEncabezadoImpresion();
+  const grupoLinea = gruposTallerTxt ? `  ·  Taller: ${gruposTallerTxt}` : (meta.grupoTaller ? `  ·  Grupos: ${meta.grupoTaller}` : "");
+
+  const W = 940;
+  const PAD = 18;
+  const CW = W - PAD * 2;
+  const SCALE = 1.6;
+
+  const colW = { ord: 42, alu: 225, grp: 48, cant: 48, mats: CW - 42 - 225 - 48 - 48 };
+  const tmp = document.createElement("canvas");
+  const mctx = tmp.getContext("2d");
+
+  const filasCalculadas = filtrados.map(({ est, materias, previas }) => {
+    const grpCorto = String(est.grupo || "-").replace(/^GRUPO\s+/i, "");
+    mctx.font = "bold 11.5px Arial, sans-serif";
+    const nomLines = envolverTextoCanvas(mctx, est.nombre, colW.alu - 12);
+
+    const matLines = [];
+    mctx.font = "11px Arial, sans-serif";
+    materias.forEach(m => {
+      const txt = `• ${m.nombre} (${m.tramo} · ${m.instancia}${m.docente ? ` — ${m.docente}` : ""})`;
+      const wrapped = envolverTextoCanvas(mctx, txt, colW.mats - 14);
+      wrapped.forEach((ln, i) => matLines.push({ txt: ln, esFeb: m.instancia === "Febrero", esPrev: false, first: i === 0 }));
+    });
+    if (previas.length > 0) {
+      const pTxt = `Pendientes ant.: ${previas.map(p => p.materia).join(", ")}`;
+      envolverTextoCanvas(mctx, pTxt, colW.mats - 14).forEach(ln => matLines.push({ txt: ln, esFeb: false, esPrev: true, first: false }));
+    }
+
+    const rowH = Math.max(26, Math.max(nomLines.length * 15, matLines.length * 16) + 10);
+    return { est, grpCorto, cant: materias.length, nomLines, matLines, rowH };
+  });
+
+  const tablaH = 26 + filasCalculadas.reduce((acc, r) => acc + r.rowH, 0);
+  const H = PAD + 56 + 10 + tablaH + 28 + PAD;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(SCALE, SCALE);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(PAD - 8, PAD - 8, CW + 16, H - (PAD - 8) * 2);
+
+  let y = PAD;
+  const imgEscudo = typeof obtenerEscudoCanvasSync === "function" ? obtenerEscudoCanvasSync() : null;
+
+  // Header azul institucional compacto
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(PAD, y, CW, 54);
+  if (typeof dibujarEscudoHeaderCanvas === "function") {
+    dibujarEscudoHeaderCanvas(ctx, PAD + 8, y + 7, 40, imgEscudo, true);
+  }
+  const xTit = imgEscudo ? (PAD + 56) : (PAD + 12);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 14px Arial, sans-serif";
+  ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', xTit, y + 20);
+  ctx.fillStyle = "#dbeafe";
+  ctx.font = "bold 11.5px Arial, sans-serif";
+  ctx.fillText(truncarTextoCanvas(ctx, `RESUMEN DE INTENSIFICACIÓN  ·  ${meta.curso}  ·  ${meta.ciclo}${grupoLinea}`, CW - 250), xTit, y + 40);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 11.5px Arial, sans-serif";
+  ctx.fillText(`Fecha: ${fechaHoy}`, PAD + CW - 10, y + 20);
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText(`Intensifican: ${filtrados.length} de ${res.totalActivos} activos`, PAD + CW - 10, y + 40);
+  ctx.textAlign = "left";
+  y += 64;
+
+  // Encabezado tabla
+  const headers = [
+    { lbl: "ORD", w: colW.ord, align: "center" },
+    { lbl: "ESTUDIANTE", w: colW.alu, align: "left" },
+    { lbl: "GRP", w: colW.grp, align: "center" },
+    { lbl: "CANT", w: colW.cant, align: "center" },
+    { lbl: `MATERIAS A INTENSIFICAR (${areaLbl.toUpperCase()})`, w: colW.mats, align: "left" }
+  ];
+  let cx = PAD;
+  headers.forEach(h => {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(cx, y, h.w, 26);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx, y, h.w, 26);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 10.5px Arial, sans-serif";
+    if (h.align === "left") ctx.fillText(h.lbl, cx + 6, y + 17);
+    else {
+      ctx.textAlign = "center";
+      ctx.fillText(h.lbl, cx + h.w / 2, y + 17);
+      ctx.textAlign = "left";
+    }
+    cx += h.w;
+  });
+  y += 26;
+
+  // Filas
+  filasCalculadas.forEach((row, rIdx) => {
+    const bgRow = rIdx % 2 === 1 ? "#f8fafc" : "#ffffff";
+    cx = PAD;
+
+    // Ord
+    ctx.fillStyle = bgRow;
+    ctx.fillRect(cx, y, colW.ord, row.rowH);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(cx, y, colW.ord, row.rowH);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 11.5px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(row.est.orden), cx + colW.ord / 2, y + 17);
+    ctx.textAlign = "left";
+    cx += colW.ord;
+
+    // Estudiante
+    ctx.fillStyle = bgRow;
+    ctx.fillRect(cx, y, colW.alu, row.rowH);
+    ctx.strokeRect(cx, y, colW.alu, row.rowH);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 11.5px Arial, sans-serif";
+    row.nomLines.forEach((ln, i) => ctx.fillText(ln, cx + 6, y + 16 + i * 15));
+    cx += colW.alu;
+
+    // Grupo
+    ctx.fillStyle = bgRow;
+    ctx.fillRect(cx, y, colW.grp, row.rowH);
+    ctx.strokeRect(cx, y, colW.grp, row.rowH);
+    ctx.fillStyle = "#1e40af";
+    ctx.font = "bold 11px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(row.grpCorto, cx + colW.grp / 2, y + 17);
+    ctx.textAlign = "left";
+    cx += colW.grp;
+
+    // Cantidad
+    ctx.fillStyle = row.cant >= 3 ? "#fee2e2" : "#fef3c7";
+    ctx.fillRect(cx, y, colW.cant, row.rowH);
+    ctx.strokeRect(cx, y, colW.cant, row.rowH);
+    ctx.fillStyle = row.cant >= 3 ? "#b91c1c" : "#92400e";
+    ctx.font = "bold 12px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(row.cant), cx + colW.cant / 2, y + 17);
+    ctx.textAlign = "left";
+    cx += colW.cant;
+
+    // Materias
+    ctx.fillStyle = bgRow;
+    ctx.fillRect(cx, y, colW.mats, row.rowH);
+    ctx.strokeRect(cx, y, colW.mats, row.rowH);
+    row.matLines.forEach((ml, i) => {
+      ctx.fillStyle = ml.esPrev ? "#9a3412" : (ml.esFeb ? "#b91c1c" : "#0f172a");
+      ctx.font = ml.esPrev ? "italic 10.5px Arial, sans-serif" : (ml.first ? "bold 11px Arial, sans-serif" : "11px Arial, sans-serif");
+      ctx.fillText(ml.txt, cx + 7, y + 16 + i * 16);
+    });
+
+    y += row.rowH;
+  });
+
+  // Pie compacto
+  ctx.fillStyle = "#475569";
+  ctx.font = "bold 10.5px Arial, sans-serif";
+  ctx.fillText(`E.E.S.T. N° 2 San Fernando  ·  ${meta.curso}  ·  ${meta.ciclo}`, PAD, y + 18);
+  ctx.textAlign = "right";
+  ctx.fillText(`Total materias a intensificar: ${filtrados.reduce((s, x) => s + x.materias.length, 0)}`, PAD + CW, y + 18);
+  ctx.textAlign = "left";
+
+  if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 64, 0.05);
+  }
+
+  return canvasABlobPNGSync(canvas);
+}
+
+async function enviarResumenIntensificacionImagen() {
+  try {
+    const blob = generarImagenResumenIntensificacionBlobSync();
+    const meta = obtenerMetadatosEncabezadoImpresion();
+    const cursoSlug = meta.curso.replace(/\s+/g, "_");
+    const nombreArchivo = `Intensificacion_${cursoSlug}_${meta.cicloNum}.png`;
+    await compartirODescargarImagenPNG(blob, nombreArchivo, `Intensificación — ${meta.curso}`, `Resumen de Intensificación — ${meta.curso} (${meta.ciclo})`);
+  } catch (err) {
+    mostrarToast("⚠️ " + err.message, 4000);
+  }
+}
+
+function obtenerCeldaCompactaPlanillaImagen(nm) {
+  if (!nm) return { txt: "-", bg: "#ffffff", fg: "#94a3b8", bold: false };
+  const fin = String(nm.final || "").trim();
+  if (fin) {
+    const st = obtenerColoresCeldaCanvas(fin);
+    return { txt: fin, bg: st.bg, fg: st.fg, bold: true };
+  }
+  const c1 = String(nm.cal1 || "").trim();
+  const c2 = String(nm.cal2 || "").trim();
+  if (c1 || c2) {
+    const ev = evaluarEstadoIntensificacionMateria(nm);
+    if (ev.debeIntensificar) {
+      return { txt: `${c1 || "-"}/${c2 || "-"}`, bg: "#fef3c7", fg: "#b45309", bold: true };
+    }
+    const refVal = c2 || c1;
+    const st = obtenerColoresCeldaCanvas(refVal);
+    return { txt: c2 ? `${c1 || "-"}/${c2}` : c1, bg: st.bg, fg: st.fg, bold: true };
+  }
+  const v1 = String(nm.val1 || "").trim();
+  const v2 = String(nm.val2 || "").trim();
+  if (v1 || v2) {
+    const refV = v2 || v1;
+    const st = obtenerColoresCeldaCanvas(refV);
+    return { txt: v2 ? `${v1 || "-"}/${v2}` : v1, bg: st.bg, fg: st.fg, bold: true };
+  }
+  return { txt: "-", bg: "#ffffff", fg: "#94a3b8", bold: false };
+}
+
+function generarImagenPlanillaGeneralBlobSync() {
+  const mostrarTachados = Boolean(document.getElementById("chkMostrarTachadosPlanilla")?.checked);
+  const matsAll = obtenerMateriasOrdenadasVisualmente();
+  const tieneSubTaller = matsAll.some(m => m.esSubTallerCB);
+  const mats = matsAll.filter(m => !(tieneSubTaller && m.esResumenTallerCB));
+  const estudiantes = (estado.estudiantes || []).filter(est => mostrarTachados || !esEstudianteTachado(est));
+  if (estudiantes.length === 0) throw new Error("No hay estudiantes para generar la imagen.");
+
+  const hoy = new Date();
+  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  const meta = obtenerMetadatosEncabezadoImpresion();
+  const grupoLinea = meta.grupoTaller ? `  ·  Grupos: ${meta.grupoTaller}` : "";
+
+  const PAD = 18;
+  const ORD_W = 34;
+  const ALU_W = 195;
+  const GRP_W = 38;
+  const MAT_W = Math.max(58, Math.min(82, Math.floor(820 / Math.max(1, mats.length))));
+  const CW = ORD_W + ALU_W + GRP_W + mats.length * MAT_W;
+  const W = Math.max(880, CW + PAD * 2);
+  const SCALE = 1.5;
+  const HDR_H = 44;
+  const ROW_H = 22;
+  const H = PAD + 52 + 10 + HDR_H + estudiantes.length * ROW_H + 26 + PAD;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(SCALE, SCALE);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(PAD - 8, PAD - 8, W - (PAD - 8) * 2, H - (PAD - 8) * 2);
+
+  let y = PAD;
+  const imgEscudo = typeof obtenerEscudoCanvasSync === "function" ? obtenerEscudoCanvasSync() : null;
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(PAD, y, W - PAD * 2, 50);
+  if (typeof dibujarEscudoHeaderCanvas === "function") {
+    dibujarEscudoHeaderCanvas(ctx, PAD + 8, y + 6, 38, imgEscudo, true);
+  }
+  const xTit = imgEscudo ? (PAD + 54) : (PAD + 12);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 14px Arial, sans-serif";
+  ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', xTit, y + 20);
+  ctx.fillStyle = "#dbeafe";
+  ctx.font = "bold 11.5px Arial, sans-serif";
+  ctx.fillText(`PLANILLA DE CALIFICACIONES  ·  ${meta.curso}  ·  ${meta.ciclo}${grupoLinea}`, xTit, y + 38);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 11px Arial, sans-serif";
+  ctx.fillText(`Fecha: ${fechaHoy}`, W - PAD - 10, y + 20);
+  ctx.fillStyle = "#bfdbfe";
+  ctx.fillText(`${estudiantes.length} estudiantes`, W - PAD - 10, y + 38);
+  ctx.textAlign = "left";
+  y += 60;
+
+  // Encabezado tabla
+  let cx = PAD;
+  const drawHdrCell = (txt, w, bg, fg, align = "center") => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(cx, y, w, HDR_H);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(cx, y, w, HDR_H);
+    ctx.fillStyle = fg;
+    ctx.font = "bold 9.5px Arial, sans-serif";
+    const lines = envolverTextoCanvas(ctx, txt, w - 6).slice(0, 3);
+    const startY = y + Math.max(13, (HDR_H - lines.length * 11) / 2 + 9);
+    lines.forEach((ln, idx) => {
+      if (align === "left") ctx.fillText(truncarTextoCanvas(ctx, ln, w - 6), cx + 4, startY + idx * 11);
+      else {
+        ctx.textAlign = "center";
+        ctx.fillText(truncarTextoCanvas(ctx, ln, w - 4), cx + w / 2, startY + idx * 11);
+        ctx.textAlign = "left";
+      }
+    });
+    cx += w;
+  };
+
+  drawHdrCell("ORD", ORD_W, "#e2e8f0", "#0f172a");
+  drawHdrCell("ESTUDIANTE", ALU_W, "#e2e8f0", "#0f172a", "left");
+  drawHdrCell("GRP", GRP_W, "#e2e8f0", "#0f172a");
+  mats.forEach(m => {
+    const esTal = esMateriaDeTaller(m);
+    drawHdrCell(limpiarNombreMateria(m.nombre), MAT_W, esTal ? "#dbeafe" : "#f1f5f9", esTal ? "#0d47a1" : "#0f172a");
+  });
+  y += HDR_H;
+
+  // Filas estudiantes
+  estudiantes.forEach((est, rIdx) => {
+    const tachado = esEstudianteTachado(est);
+    const bgBase = tachado ? "#f1f5f9" : (rIdx % 2 === 1 ? "#f8fafc" : "#ffffff");
+    const grpCorto = String(est.grupo || "-").replace(/^GRUPO\s+/i, "");
+    cx = PAD;
+
+    // Ord
+    ctx.fillStyle = bgBase;
+    ctx.fillRect(cx, y, ORD_W, ROW_H);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(cx, y, ORD_W, ROW_H);
+    ctx.fillStyle = tachado ? "#64748b" : "#0f172a";
+    ctx.font = "bold 10.5px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(est.orden), cx + ORD_W / 2, y + 15);
+    ctx.textAlign = "left";
+    cx += ORD_W;
+
+    // Nombre
+    ctx.fillStyle = bgBase;
+    ctx.fillRect(cx, y, ALU_W, ROW_H);
+    ctx.strokeRect(cx, y, ALU_W, ROW_H);
+    ctx.fillStyle = tachado ? "#64748b" : "#0f172a";
+    ctx.font = "bold 10.5px Arial, sans-serif";
+    ctx.fillText(truncarTextoCanvas(ctx, est.nombre + (tachado ? " (Baja)" : ""), ALU_W - 8), cx + 4, y + 15);
+    cx += ALU_W;
+
+    // Grupo
+    ctx.fillStyle = bgBase;
+    ctx.fillRect(cx, y, GRP_W, ROW_H);
+    ctx.strokeRect(cx, y, GRP_W, ROW_H);
+    ctx.fillStyle = "#1e40af";
+    ctx.font = "bold 10px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(grpCorto, cx + GRP_W / 2, y + 15);
+    ctx.textAlign = "left";
+    cx += GRP_W;
+
+    // Materias
+    mats.forEach(m => {
+      const nm = (est.notas && est.notas[m.indice]) || {};
+      const cell = obtenerCeldaCompactaPlanillaImagen(nm);
+      ctx.fillStyle = cell.bg;
+      ctx.fillRect(cx, y, MAT_W, ROW_H);
+      ctx.strokeRect(cx, y, MAT_W, ROW_H);
+      ctx.fillStyle = cell.fg;
+      ctx.font = `${cell.bold ? "bold " : ""}10px Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(truncarTextoCanvas(ctx, cell.txt, MAT_W - 4), cx + MAT_W / 2, y + 15);
+      ctx.textAlign = "left";
+      cx += MAT_W;
+    });
+
+    y += ROW_H;
+  });
+
+  ctx.fillStyle = "#475569";
+  ctx.font = "bold 10px Arial, sans-serif";
+  ctx.fillText("Referencia: Muestra Calif. Final si está cerrada, o 1°C/2°C (en amarillo si debe intensificar), o 1°V/2°V.", PAD, y + 16);
+
+  if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.045);
+  }
+
+  return canvasABlobPNGSync(canvas);
+}
+
+async function enviarPlanillaGeneralImagen() {
+  try {
+    const blob = generarImagenPlanillaGeneralBlobSync();
+    const meta = obtenerMetadatosEncabezadoImpresion();
+    const cursoSlug = meta.curso.replace(/\s+/g, "_");
+    const nombreArchivo = `Planilla_${cursoSlug}_${meta.cicloNum}.png`;
+    await compartirODescargarImagenPNG(blob, nombreArchivo, `Planilla — ${meta.curso}`, `Planilla de Calificaciones — ${meta.curso} (${meta.ciclo})`);
+  } catch (err) {
+    mostrarToast("⚠️ " + err.message, 4000);
+  }
 }
 
 function imprimirPlanillaGeneralRindex() {
@@ -5395,11 +6050,10 @@ function imprimirPlanillaGeneralRindex() {
 
   const hoy = new Date();
   const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
-  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
-  const cicloTxt = estado.cicloActual ? `Ciclo Lectivo ${estado.cicloActual}` : "";
+  const meta = obtenerMetadatosEncabezadoImpresion();
+  const grupoLinea = meta.grupoTaller ? ` · Grupos: ${meta.grupoTaller}` : "";
   const filtroTxt = mostrarTachados ? "Incluye tachados / pases / bajas" : "Solo estudiantes activos";
 
-  // Dividir materias en bloques de máximo 4 materias por hoja A4 horizontal para que sea 100% legible
   const MATS_POR_HOJA = 4;
   const bloquesMats = [];
   for (let i = 0; i < mats.length; i += MATS_POR_HOJA) {
@@ -5450,11 +6104,11 @@ function imprimirPlanillaGeneralRindex() {
           <div class="print-crest-hdr">
             <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
             <div>
-              <div style="font-size:12.5px; font-weight:900; text-transform:uppercase;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-              <div style="font-size:10.5px; font-weight:700; color:#334155;">PLANILLA GENERAL DE CALIFICACIONES (RINDEX) — ${escHtml(cursoLimpio)} ${cicloTxt ? '· ' + escHtml(cicloTxt) : ''}</div>
+              <div class="rindex-hdr-title">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+              <div class="rindex-hdr-sub">PLANILLA GENERAL DE CALIFICACIONES (RINDEX) — ${escHtml(meta.curso)} · ${escHtml(meta.ciclo)}${escHtml(grupoLinea)}</div>
             </div>
           </div>
-          <div style="text-align:right; font-size:10px; font-weight:700;">
+          <div class="rindex-hdr-right">
             Fecha: ${fechaHoy}<br>
             ${filtroTxt} · Hoja ${bIdx + 1} de ${bloquesMats.length}
           </div>
@@ -5466,20 +6120,12 @@ function imprimirPlanillaGeneralRindex() {
 
   root.innerHTML = pagesHTML;
 
-  let dynStyle = document.getElementById("dynamicPrintPageStyle");
-  if (!dynStyle) {
-    dynStyle = document.createElement("style");
-    dynStyle.id = "dynamicPrintPageStyle";
-    document.head.appendChild(dynStyle);
-  }
-  dynStyle.textContent = "@media print { @page { size: A4 landscape; margin: 6mm; } }";
-
+  configurarPaginaImpresionA4("landscape", "6mm");
   document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda", "print-mode-registro");
   document.body.classList.add("print-mode-planilla");
   window.print();
   setTimeout(() => {
     document.body.classList.remove("print-mode-planilla");
-    if (dynStyle) dynStyle.textContent = "";
   }, 700);
 }
 

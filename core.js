@@ -2590,9 +2590,10 @@ async function exportarGrillaHorarioImagen() {
     ctx.fillRect(PAD, PAD, CW, 48);
     dibujarEscudoHeaderCanvas(ctx, PAD + 8, PAD + 5, 38, imgEscudo, true);
     const xTitGrilla = imgEscudo ? (PAD + 54) : (PAD + 14);
+    const cicloGrilla = estado.cicloActual ? `  ·  CICLO ${estado.cicloActual}` : "";
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 16px Arial, sans-serif";
-    ctx.fillText(`HORARIO SEMANAL — CURSO: ${cursoLimpio.toUpperCase()}`, xTitGrilla, PAD + 22);
+    ctx.fillText(`HORARIO SEMANAL — ${cursoLimpio.toUpperCase()}${cicloGrilla}`, xTitGrilla, PAD + 22);
     ctx.fillStyle = "#bfdbfe";
     ctx.font = "bold 11.5px Arial, sans-serif";
     ctx.fillText('E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando', xTitGrilla, PAD + 39);
@@ -4219,7 +4220,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v44";
+const APP_VERSION = "v45";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {
