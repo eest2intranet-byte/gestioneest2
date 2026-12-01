@@ -255,15 +255,22 @@ function calcularCalificacionFinalMateria(objNotas) {
     return String(prom);
   }
 
-  // En Diciembre y Febrero se aprueba con 4 o más
+  // En Diciembre se aprueba con 4 o más
   const nDic = parsearNotaNumerica(objNotas.intDic);
   if (!isNaN(nDic) && nDic >= 4) {
     return String(nDic);
   }
 
-  const nFeb = parsearNotaNumerica(objNotas.intFeb);
+  // En Febrero se aprueba con 4 o más
+  const rawFeb = String(objNotas.intFeb || "").trim().toUpperCase();
+  const nFeb = parsearNotaNumerica(rawFeb);
   if (!isNaN(nFeb) && nFeb >= 4) {
     return String(nFeb);
+  }
+
+  // Si rindió/cerró Febrero sin aprobar (< 4, CI o AUS) -> pendiente de acreditación con 1
+  if (rawFeb !== "" && rawFeb !== "-") {
+    return "1";
   }
 
   return "";
@@ -314,6 +321,59 @@ function calcularResumenSubModulosTallerCB(valoresTresModulos, esValoracion, umb
   return "";
 }
 
+function calcularResumenIntensificacionTallerCB(listaNotasModulos, instancia) {
+  const esFeb = instancia === "FEBRERO";
+  const keyCampo = esFeb ? "intFeb" : "intDic";
+
+  const pendientes = (listaNotasModulos || []).filter(nM => {
+    const finReg = parsearNotaNumerica(calcularCalificacionFinalMateria({ ...nM, intDic: "", intFeb: "" }));
+    const aproboReg = !isNaN(finReg) && finReg >= 7;
+    if (aproboReg) return false;
+    if (esFeb) {
+      const nDic = parsearNotaNumerica(nM.intDic);
+      if (!isNaN(nDic) && nDic >= 4) return false;
+    }
+    return true;
+  });
+
+  if (pendientes.length === 0) return "";
+
+  const aprobadas = [];
+  let huboDesaprobada = false;
+  let algunaCargada = false;
+
+  pendientes.forEach(nM => {
+    const raw = String(nM[keyCampo] || "").trim().toUpperCase();
+    if (!raw || raw === "-") return;
+    algunaCargada = true;
+    const num = parsearNotaNumerica(raw);
+    if (!isNaN(num) && num >= 4) {
+      aprobadas.push(num);
+    } else {
+      huboDesaprobada = true;
+    }
+  });
+
+  if (!algunaCargada) return "";
+  if (huboDesaprobada) return "CI";
+
+  // Si todavía falta cargar alguno de los módulos pendientes, esperar sin marcar CI ni nota final prematura
+  if (aprobadas.length < pendientes.length) return "";
+
+  // Todos los módulos que debía intensificar en esta instancia fueron aprobados (>= 4):
+  // - 1 módulo: queda la nota de esa última materia aprobada
+  // - 2 módulos: queda la mayor nota
+  // - 3 módulos: ponderación (promedio redondeado a número entero, sin decimales)
+  if (pendientes.length === 1) {
+    return String(aprobadas[0]);
+  }
+  if (pendientes.length === 2) {
+    return String(Math.max(aprobadas[0], aprobadas[1]));
+  }
+  const suma = aprobadas.reduce((acc, v) => acc + v, 0);
+  return String(Math.round(suma / aprobadas.length));
+}
+
 function recalcularNotasEstudianteLocal(est, matEditada, keyEditada) {
   if (!est || !est.notas || !matEditada) return;
   const notasMat = est.notas[matEditada.indice] || {};
@@ -329,21 +389,21 @@ function recalcularNotasEstudianteLocal(est, matEditada, keyEditada) {
     if (modulosSub.length === 3 && matResumen) {
       if (!est.notas[matResumen.indice]) est.notas[matResumen.indice] = {};
       const notasResumen = est.notas[matResumen.indice];
+      const listaNotasSub = modulosSub.map(m => (est.notas[m.indice] || {}));
 
       ["val1", "val2"].forEach(kVal => {
-        const vals = modulosSub.map(m => (est.notas[m.indice] && est.notas[m.indice][kVal]) || "");
+        const vals = listaNotasSub.map(nM => nM[kVal] || "");
         notasResumen[kVal] = calcularResumenSubModulosTallerCB(vals, true, 7);
       });
 
       ["cal1", "cal2"].forEach(kCal => {
-        const cals = modulosSub.map(m => (est.notas[m.indice] && est.notas[m.indice][kCal]) || "");
+        const cals = listaNotasSub.map(nM => nM[kCal] || "");
         notasResumen[kCal] = calcularResumenSubModulosTallerCB(cals, false, 7);
       });
 
-      const tieneAlgunInt1 = modulosSub.some(m => String((est.notas[m.indice] && est.notas[m.indice].int1) || "").trim() !== "");
+      const tieneAlgunInt1 = listaNotasSub.some(nM => String(nM.int1 || "").trim() !== "");
       if (tieneAlgunInt1) {
-        const calsInt1Efectivas = modulosSub.map(m => {
-          const nM = est.notas[m.indice] || {};
+        const calsInt1Efectivas = listaNotasSub.map(nM => {
           const vInt = String(nM.int1 || "").trim();
           if (vInt !== "") return vInt;
           const nCal1 = parsearNotaNumerica(nM.cal1);
@@ -354,38 +414,10 @@ function recalcularNotasEstudianteLocal(est, matEditada, keyEditada) {
         notasResumen.int1 = "";
       }
 
-      // Intensificación Diciembre para Taller CB (umbral 4)
-      const tieneAlgunDic = modulosSub.some(m => String((est.notas[m.indice] && est.notas[m.indice].intDic) || "").trim() !== "");
-      if (tieneAlgunDic) {
-        const valsDic = modulosSub.map(m => {
-          const nM = est.notas[m.indice] || {};
-          const vDic = String(nM.intDic || "").trim();
-          if (vDic !== "") return vDic;
-          const nFin = parsearNotaNumerica(calcularCalificacionFinalMateria({ ...nM, intDic: "", intFeb: "" }));
-          return (!isNaN(nFin) && nFin >= 7) ? String(nFin) : "";
-        });
-        notasResumen.intDic = calcularResumenSubModulosTallerCB(valsDic, false, 4);
-      } else {
-        notasResumen.intDic = "";
-      }
-
-      // Intensificación Febrero para Taller CB (umbral 4)
-      const tieneAlgunFeb = modulosSub.some(m => String((est.notas[m.indice] && est.notas[m.indice].intFeb) || "").trim() !== "");
-      if (tieneAlgunFeb) {
-        const valsFeb = modulosSub.map(m => {
-          const nM = est.notas[m.indice] || {};
-          const vFeb = String(nM.intFeb || "").trim();
-          if (vFeb !== "") return vFeb;
-          const nDic = parsearNotaNumerica(nM.intDic);
-          if (!isNaN(nDic) && nDic >= 4) return String(nDic);
-          const nFin = parsearNotaNumerica(calcularCalificacionFinalMateria({ ...nM, intDic: "", intFeb: "" }));
-          return (!isNaN(nFin) && nFin >= 7) ? String(nFin) : "";
-        });
-        notasResumen.intFeb = calcularResumenSubModulosTallerCB(valsFeb, false, 4);
-      } else {
-        notasResumen.intFeb = "";
-      }
-
+      // Intensificación Diciembre y Febrero para Taller General CB
+      // (1 módulo -> nota de ese módulo | 2 módulos -> mayor nota | 3 módulos -> entero redondeado | si falta aprobar -> CI)
+      notasResumen.intDic = calcularResumenIntensificacionTallerCB(listaNotasSub, "DICIEMBRE");
+      notasResumen.intFeb = calcularResumenIntensificacionTallerCB(listaNotasSub, "FEBRERO");
       notasResumen.final = calcularCalificacionFinalMateria(notasResumen);
     }
   }
@@ -5198,9 +5230,12 @@ function evaluarIntensificacionDetalladaMateria(objNotas) {
   const desaprobo2C = !aprobo2C && ((!isNaN(c2) && c2 < 7) || c2Up === "AUS");
   if (!desaprobo1C && !desaprobo2C) return null;
 
+  const febUp = String(objNotas.intFeb || "").trim().toUpperCase();
   const tramo = (desaprobo1C && desaprobo2C) ? "1°C y 2°C" : (desaprobo1C ? "1°C" : "2°C");
   let instancia = "Dic. / Feb.";
-  if ((!isNaN(nDic) && nDic < 4) || dicUp === "CI" || dicUp === "AUS") {
+  if (febUp && febUp !== "-") {
+    instancia = "Pendiente (1)";
+  } else if ((!isNaN(nDic) && nDic < 4) || dicUp === "CI" || dicUp === "AUS") {
     instancia = "Febrero";
   } else if (!c2Raw || c2Raw === "-") {
     instancia = "Int. 1°C";
@@ -5210,6 +5245,7 @@ function evaluarIntensificacionDetalladaMateria(objNotas) {
   if (c1Up && c1Up !== "-") notasRef.push(`1°C:${c1Up}`);
   if (c2Up && c2Up !== "-") notasRef.push(`2°C:${c2Up}`);
   if (dicUp && dicUp !== "-") notasRef.push(`Dic:${dicUp}`);
+  if (febUp && febUp !== "-") notasRef.push(`Feb:${febUp}`);
 
   return {
     tramo,
@@ -5418,7 +5454,7 @@ function renderResumenIntensificacionCurso() {
         <div class="intensif-mat-pill ${m.esTaller ? "imp-taller" : "imp-teoria"}">
           <div class="imp-top">
             <span class="imp-name">${m.esTaller ? obtenerIconoTallerCurso() : "📘"} ${escHtml(m.nombre)}</span>
-            <span class="imp-tag ${m.instancia === "Febrero" ? "imp-tag-feb" : ""}">${escHtml(m.tramo)} · ${escHtml(m.instancia)}</span>
+            <span class="imp-tag ${(m.instancia === "Febrero" || m.instancia === "Pendiente (1)") ? "imp-tag-feb" : ""}">${escHtml(m.tramo)} · ${escHtml(m.instancia)}</span>
           </div>
           <div class="imp-sub">
             ${m.notasTxt ? `<span>${escHtml(m.notasTxt)}</span>` : ""}
@@ -5484,7 +5520,7 @@ function renderResumenIntensificacionCurso() {
             </div>
             <div class="imar-right">
               ${matInfo.notasTxt ? `<small class="imar-notas">${escHtml(matInfo.notasTxt)}</small>` : ""}
-              <span class="imp-tag ${matInfo.instancia === "Febrero" ? "imp-tag-feb" : ""}">${escHtml(matInfo.tramo)} · ${escHtml(matInfo.instancia)}</span>
+              <span class="imp-tag ${(matInfo.instancia === "Febrero" || matInfo.instancia === "Pendiente (1)") ? "imp-tag-feb" : ""}">${escHtml(matInfo.tramo)} · ${escHtml(matInfo.instancia)}</span>
             </div>
           </div>
         `;
@@ -5665,7 +5701,7 @@ function generarImagenResumenIntensificacionBlobSync() {
     materias.forEach(m => {
       const txt = `• ${m.nombre} (${m.tramo} · ${m.instancia}${m.docente ? ` — ${m.docente}` : ""})`;
       const wrapped = envolverTextoCanvas(mctx, txt, colW.mats - 14);
-      wrapped.forEach((ln, i) => matLines.push({ txt: ln, esFeb: m.instancia === "Febrero", esPrev: false, first: i === 0 }));
+      wrapped.forEach((ln, i) => matLines.push({ txt: ln, esFeb: (m.instancia === "Febrero" || m.instancia === "Pendiente (1)"), esPrev: false, first: i === 0 }));
     });
     if (previas.length > 0) {
       const pTxt = `Pendientes ant.: ${previas.map(p => p.materia).join(", ")}`;
