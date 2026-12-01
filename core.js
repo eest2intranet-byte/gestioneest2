@@ -1184,12 +1184,15 @@ function actualizarEtiquetaBotonPWA() {
   const btn = document.getElementById("btnInstalarPWA");
   if (!btn) return;
   const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  const lbl = btn.querySelector(".btn-pwa-lbl");
   if (esMovil) {
     btn.title = "Instalar App en el Celular";
-    btn.textContent = "📲 Instalar App";
+    if (lbl) lbl.textContent = "Instalar App";
+    else btn.textContent = "Instalar App";
   } else {
     btn.title = "Instalar App en la PC";
-    btn.textContent = "💻 Instalar en PC";
+    if (lbl) lbl.textContent = "Instalar en PC";
+    else btn.textContent = "Instalar en PC";
   }
 }
 
@@ -4253,7 +4256,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v36";
+const APP_VERSION = "v37";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {

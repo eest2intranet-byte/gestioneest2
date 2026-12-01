@@ -4456,3 +4456,152 @@ html[data-theme="dark"] .login-version-foot {
 #modalVerificacionDatosFamilia.modal-backdrop {
   background: linear-gradient(135deg, #0f172a, #1e3a8a) !important;
 }
+
+
+/* ============================================================================
+   BOTONES MODERNOS DEL ENCABEZADO CON ÍCONOS VECTORIALES (SIN BORDES 3D)
+   ============================================================================ */
+.header-actions-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hdr-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.brand-home-pill .hdr-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pill-gear-ico {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.85;
+  margin-left: 2px;
+}
+
+.user-session-pill {
+  padding: 5px 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.10) !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.user-session-pill:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.app-header .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.app-header .btn-icon:hover {
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
+}
+
+.app-header .btn-icon:active {
+  transform: translateY(0);
+}
+
+.app-header .btn-hdr-square {
+  padding: 6px 8px;
+}
+
+.app-header .btn-hdr-glass .hdr-svg {
+  color: #cbd5e1;
+}
+
+.app-header .btn-hdr-sky {
+  background: rgba(14, 165, 233, 0.20);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+.app-header .btn-hdr-sky:hover {
+  background: rgba(14, 165, 233, 0.34);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+.app-header .btn-hdr-sky .hdr-svg {
+  color: #7dd3fc;
+}
+
+.app-header .btn-hdr-teal {
+  background: rgba(20, 184, 166, 0.20);
+  border-color: rgba(45, 212, 191, 0.38);
+}
+.app-header .btn-hdr-teal:hover {
+  background: rgba(20, 184, 166, 0.34);
+  border-color: rgba(94, 234, 212, 0.65);
+}
+.app-header .btn-hdr-teal .hdr-svg {
+  color: #5eead4;
+}
+
+.app-header .btn-hdr-indigo {
+  background: rgba(99, 102, 241, 0.24);
+  border-color: rgba(129, 140, 248, 0.42);
+}
+.app-header .btn-hdr-indigo:hover {
+  background: rgba(99, 102, 241, 0.38);
+  border-color: rgba(165, 180, 252, 0.68);
+}
+.app-header .btn-hdr-indigo .hdr-svg {
+  color: #a5b4fc;
+}
+
+.app-header .btn-hdr-green {
+  background: rgba(34, 197, 94, 0.20);
+  border-color: rgba(74, 222, 128, 0.40);
+}
+.app-header .btn-hdr-green:hover {
+  background: rgba(34, 197, 94, 0.34);
+  border-color: rgba(134, 239, 172, 0.65);
+}
+.app-header .btn-hdr-green .hdr-svg {
+  color: #86efac;
+}
+
+.app-header .btn-hdr-danger {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fee2e2;
+}
+.app-header .btn-hdr-danger:hover {
+  background: rgba(220, 38, 38, 0.85);
+  border-color: #f87171;
+  color: #ffffff;
+}
+.app-header .btn-hdr-danger .hdr-svg {
+  color: #fca5a5;
+}
+.app-header .btn-hdr-danger:hover .hdr-svg {
+  color: #ffffff;
+}
