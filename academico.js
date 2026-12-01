@@ -2436,6 +2436,10 @@ function renderTablaAcumuladoInasistencias() {
   });
   html += `</tbody></table>`;
   cont.innerHTML = html;
+  actualizarBadgePlanillaIntensificacion();
+  if (window._planillaSubTabActual === "intensificacion") {
+    renderResumenIntensificacionCurso();
+  }
 }
 
 function renderHistorialAsistencias() {
@@ -4931,6 +4935,450 @@ function renderTablaCompleta() {
   cont.innerHTML = html;
 }
 
+
+
+const filtroIntensifCurso = {
+  vista: "ESTUDIANTE", // ESTUDIANTE | MATERIA
+  area: "TODAS",       // TODAS | TEORIA | TALLER
+  materiaIdx: "TODAS",
+  busqueda: ""
+};
+
+function cambiarSubTabPlanilla(tabKey) {
+  const validas = ["general", "intensificacion"];
+  const k = validas.includes(tabKey) ? tabKey : "general";
+  window._planillaSubTabActual = k;
+  validas.forEach(t => {
+    const panel = document.getElementById(`planillaPanel-${t}`);
+    const btn = document.getElementById(`planillaSubBtn-${t}`);
+    if (panel) panel.classList.toggle("hidden", t !== k);
+    if (btn) {
+      btn.classList.toggle("active", t === k);
+      btn.setAttribute("aria-selected", t === k ? "true" : "false");
+    }
+  });
+  if (k === "intensificacion") renderResumenIntensificacionCurso();
+}
+
+function evaluarIntensificacionDetalladaMateria(objNotas) {
+  if (!objNotas) return null;
+  const finNum = parsearNotaNumerica(objNotas.final);
+  const nDic = parsearNotaNumerica(objNotas.intDic);
+  const nFeb = parsearNotaNumerica(objNotas.intFeb);
+  if ((!isNaN(finNum) && finNum >= 4) || (!isNaN(nDic) && nDic >= 4) || (!isNaN(nFeb) && nFeb >= 4)) {
+    return null;
+  }
+
+  const c1 = parsearNotaNumerica(objNotas.cal1);
+  const c2 = parsearNotaNumerica(objNotas.cal2);
+  const i1 = parsearNotaNumerica(objNotas.int1);
+  const c1Up = String(objNotas.cal1 || "").trim().toUpperCase();
+  const c2Raw = String(objNotas.cal2 || "").trim();
+  const c2Up = c2Raw.toUpperCase();
+  const dicUp = String(objNotas.intDic || "").trim().toUpperCase();
+
+  const aprobo1C = (!isNaN(c1) && c1 >= 7) || (!isNaN(i1) && i1 >= 7);
+  const aprobo2C = (!isNaN(c2) && c2 >= 7);
+  if (aprobo1C && aprobo2C) return null;
+
+  const desaprobo1C = !aprobo1C && ((!isNaN(c1) && c1 < 7) || c1Up === "AUS");
+  const desaprobo2C = !aprobo2C && ((!isNaN(c2) && c2 < 7) || c2Up === "AUS");
+  if (!desaprobo1C && !desaprobo2C) return null;
+
+  const tramo = (desaprobo1C && desaprobo2C) ? "1°C y 2°C" : (desaprobo1C ? "1°C" : "2°C");
+  let instancia = "Dic. / Feb.";
+  if ((!isNaN(nDic) && nDic < 4) || dicUp === "CI" || dicUp === "AUS") {
+    instancia = "Febrero";
+  } else if (!c2Raw || c2Raw === "-") {
+    instancia = "Int. 1°C";
+  }
+
+  const notasRef = [];
+  if (c1Up && c1Up !== "-") notasRef.push(`1°C:${c1Up}`);
+  if (c2Up && c2Up !== "-") notasRef.push(`2°C:${c2Up}`);
+  if (dicUp && dicUp !== "-") notasRef.push(`Dic:${dicUp}`);
+
+  return {
+    tramo,
+    instancia,
+    notasTxt: notasRef.join(" · ")
+  };
+}
+
+function obtenerResumenIntensificacionCurso() {
+  const matsAll = obtenerMateriasOrdenadasVisualmente();
+  const tieneSubTaller = matsAll.some(m => m.esSubTallerCB);
+  const matsEvaluar = matsAll.filter(m => !(tieneSubTaller && m.esResumenTallerCB));
+  const activos = (estado.estudiantes || []).filter(e => !esEstudianteTachado(e));
+
+  const estudiantesConIntensif = [];
+  let totalSinIntensif = 0;
+  let totalMateriasAcum = 0;
+
+  activos.forEach(est => {
+    const listaMats = [];
+    matsEvaluar.forEach(mat => {
+      const nm = (est.notas && est.notas[mat.indice]) || {};
+      const det = evaluarIntensificacionDetalladaMateria(nm);
+      if (det) {
+        const esTal = esMateriaDeTaller(mat);
+        const docs = typeof obtenerDocentesDeMateria === "function"
+          ? obtenerDocentesDeMateria(mat, esTal ? est.grupo : "")
+          : [];
+        listaMats.push({
+          indice: mat.indice,
+          nombre: limpiarNombreMateria(mat.nombre),
+          esTaller: esTal,
+          tramo: det.tramo,
+          instancia: det.instancia,
+          notasTxt: det.notasTxt,
+          docente: docs.join(" / ")
+        });
+      }
+    });
+
+    const previasAct = obtenerPendientesDeEstudiante(est).filter(p => p.estado !== "ACREDITADA");
+
+    if (listaMats.length > 0) {
+      totalMateriasAcum += listaMats.length;
+      estudiantesConIntensif.push({
+        est,
+        materias: listaMats,
+        previas: previasAct
+      });
+    } else {
+      totalSinIntensif++;
+    }
+  });
+
+  return {
+    totalActivos: activos.length,
+    totalSinIntensif,
+    totalConIntensif: estudiantesConIntensif.length,
+    totalMateriasAcum,
+    matsEvaluar,
+    estudiantesConIntensif
+  };
+}
+
+function actualizarBadgePlanillaIntensificacion() {
+  const badge = document.getElementById("badgePlanillaIntensif");
+  if (!badge) return;
+  const res = obtenerResumenIntensificacionCurso();
+  if (res.totalConIntensif > 0) {
+    badge.textContent = String(res.totalConIntensif);
+    badge.className = "alu-tab-badge badge-warn-dot";
+    badge.style.display = "inline-flex";
+  } else {
+    badge.textContent = "0";
+    badge.style.display = "none";
+  }
+}
+
+function cambiarFiltroIntensif(campo, valor) {
+  filtroIntensifCurso[campo] = valor;
+  renderResumenIntensificacionCurso();
+}
+
+function abrirLegajoDesdeIntensificacion(filaHoja) {
+  const selAlu = document.getElementById("alumnoSelect");
+  if (selAlu) selAlu.value = String(filaHoja);
+  window._aluSubTabActual = "calificaciones";
+  mostrarVista("alumno");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderResumenIntensificacionCurso() {
+  const cont = document.getElementById("contenedorResumenIntensificacion");
+  if (!cont) return;
+
+  const res = obtenerResumenIntensificacionCurso();
+  actualizarBadgePlanillaIntensificacion();
+
+  const busqNorm = filtroIntensifCurso.busqueda
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+  // Filtrar estudiantes y sus materias según área / materia / búsqueda
+  const filtrados = [];
+  res.estudiantesConIntensif.forEach(item => {
+    const nomNorm = `${item.est.orden} ${item.est.nombre} ${item.est.grupo || ""}`
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const coincideAlu = !busqNorm || nomNorm.indexOf(busqNorm) !== -1;
+
+    const matsFilt = item.materias.filter(m => {
+      if (filtroIntensifCurso.area === "TEORIA" && m.esTaller) return false;
+      if (filtroIntensifCurso.area === "TALLER" && !m.esTaller) return false;
+      if (filtroIntensifCurso.materiaIdx !== "TODAS" && String(m.indice) !== String(filtroIntensifCurso.materiaIdx)) return false;
+      if (busqNorm && !coincideAlu) {
+        const matNorm = `${m.nombre} ${m.docente || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (matNorm.indexOf(busqNorm) === -1) return false;
+      }
+      return true;
+    });
+
+    if (matsFilt.length > 0) {
+      filtrados.push({ est: item.est, materias: matsFilt, previas: item.previas });
+    }
+  });
+
+  // Construir selector de materias (solo las que tienen al menos 1 estudiante intensificando)
+  const conteoPorMat = new Map();
+  res.estudiantesConIntensif.forEach(item => {
+    item.materias.forEach(m => {
+      conteoPorMat.set(m.indice, (conteoPorMat.get(m.indice) || 0) + 1);
+    });
+  });
+
+  let optsMat = `<option value="TODAS">Todas las materias</option>`;
+  res.matsEvaluar.forEach(m => {
+    const cnt = conteoPorMat.get(m.indice) || 0;
+    if (cnt === 0) return;
+    const sel = String(filtroIntensifCurso.materiaIdx) === String(m.indice) ? "selected" : "";
+    optsMat += `<option value="${m.indice}" ${sel}>${escHtml(limpiarNombreMateria(m.nombre))} (${cnt})</option>`;
+  });
+
+  let html = `
+    <div class="intensif-kpi-grid">
+      <div class="intensif-kpi kpi-neutral">
+        <strong>${res.totalActivos}</strong>
+        <small>Activos</small>
+      </div>
+      <div class="intensif-kpi kpi-ok">
+        <strong>${res.totalSinIntensif}</strong>
+        <small>Sin intensificar</small>
+      </div>
+      <div class="intensif-kpi kpi-warn">
+        <strong>${res.totalConIntensif}</strong>
+        <small>Intensifican</small>
+      </div>
+      <div class="intensif-kpi kpi-info">
+        <strong>${res.totalMateriasAcum}</strong>
+        <small>Materias en total</small>
+      </div>
+    </div>
+
+    <div class="intensif-filters-bar">
+      <input type="text" class="intensif-search-inp" placeholder="🔎 Buscar estudiante, materia o docente..." value="${escHtml(filtroIntensifCurso.busqueda)}" oninput="cambiarFiltroIntensif('busqueda', this.value)">
+      <div class="intensif-filter-controls">
+        <select onchange="cambiarFiltroIntensif('area', this.value)" title="Filtrar por área">
+          <option value="TODAS" ${filtroIntensifCurso.area === "TODAS" ? "selected" : ""}>Todas las áreas</option>
+          <option value="TEORIA" ${filtroIntensifCurso.area === "TEORIA" ? "selected" : ""}>📘 Solo Teoría</option>
+          <option value="TALLER" ${filtroIntensifCurso.area === "TALLER" ? "selected" : ""}>${obtenerIconoTallerCurso()} Solo Taller</option>
+        </select>
+        <select onchange="cambiarFiltroIntensif('materiaIdx', this.value)" title="Filtrar por materia">
+          ${optsMat}
+        </select>
+        <div class="intensif-view-toggle">
+          <button type="button" class="intensif-vt-btn ${filtroIntensifCurso.vista === "ESTUDIANTE" ? "active" : ""}" onclick="cambiarFiltroIntensif('vista', 'ESTUDIANTE')">👤 Por Alumno</button>
+          <button type="button" class="intensif-vt-btn ${filtroIntensifCurso.vista === "MATERIA" ? "active" : ""}" onclick="cambiarFiltroIntensif('vista', 'MATERIA')">📚 Por Materia</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (res.totalConIntensif === 0) {
+    html += `
+      <div class="intensif-empty-ok">
+        ✅ ¡Excelente! Ningún estudiante activo registra materias para intensificar con las calificaciones cargadas hasta el momento.
+      </div>
+    `;
+    cont.innerHTML = html;
+    return;
+  }
+
+  if (filtrados.length === 0) {
+    html += `<p style="padding:14px; text-align:center; color:var(--muted); font-size:13px;">No hay estudiantes que coincidan con el filtro aplicado.</p>`;
+    cont.innerHTML = html;
+    return;
+  }
+
+  if (filtroIntensifCurso.vista === "ESTUDIANTE") {
+    html += `<div class="intensif-cards-list">`;
+    filtrados.forEach(({ est, materias, previas }) => {
+      const grpMostrar = typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(est.grupo) : (est.grupo || "-");
+      const clCount = materias.length >= 3 ? "badge-danger" : "badge-warn";
+
+      const chipsMats = materias.map(m => `
+        <div class="intensif-mat-pill ${m.esTaller ? "imp-taller" : "imp-teoria"}">
+          <div class="imp-top">
+            <span class="imp-name">${m.esTaller ? obtenerIconoTallerCurso() : "📘"} ${escHtml(m.nombre)}</span>
+            <span class="imp-tag ${m.instancia === "Febrero" ? "imp-tag-feb" : ""}">${escHtml(m.tramo)} · ${escHtml(m.instancia)}</span>
+          </div>
+          <div class="imp-sub">
+            ${m.notasTxt ? `<span>${escHtml(m.notasTxt)}</span>` : ""}
+            ${m.docente ? `<span>👩‍🏫 ${escHtml(m.docente)}</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      const previasHTML = previas.length > 0
+        ? `<div class="intensif-previas-foot">📚 <strong>Pendientes de años anteriores (${previas.length}):</strong> ${previas.map(p => escHtml(p.materia)).join(", ")}</div>`
+        : "";
+
+      html += `
+        <div class="intensif-stu-card">
+          <div class="intensif-stu-hdr">
+            <div class="intensif-stu-ident">
+              <strong class="intensif-stu-name">${est.orden}. ${escHtml(est.nombre)}</strong>
+              <span class="badge badge-grp">${escHtml(grpMostrar)}</span>
+              <span class="badge ${clCount}">${materias.length} materia${materias.length === 1 ? "" : "s"}</span>
+            </div>
+            <button type="button" class="btn-outline intensif-legajo-btn" onclick="abrirLegajoDesdeIntensificacion(${est.filaHoja})">👤 Legajo</button>
+          </div>
+          <div class="intensif-mats-grid">
+            ${chipsMats}
+          </div>
+          ${previasHTML}
+        </div>
+      `;
+    });
+    html += `</div>`;
+  } else {
+    // Vista agrupada POR MATERIA
+    const porMateria = new Map();
+    filtrados.forEach(({ est, materias }) => {
+      materias.forEach(m => {
+        if (!porMateria.has(m.indice)) {
+          porMateria.set(m.indice, {
+            indice: m.indice,
+            nombre: m.nombre,
+            esTaller: m.esTaller,
+            estudiantes: []
+          });
+        }
+        porMateria.get(m.indice).estudiantes.push({ est, matInfo: m });
+      });
+    });
+
+    html += `<div class="intensif-cards-list">`;
+    res.matsEvaluar.forEach(matObj => {
+      const grp = porMateria.get(matObj.indice);
+      if (!grp || grp.estudiantes.length === 0) return;
+
+      const docsUnicos = [...new Set(grp.estudiantes.map(x => x.matInfo.docente).filter(Boolean))];
+      const docTxt = docsUnicos.length > 0 ? docsUnicos.join(" / ") : "Sin docente cargado en Horarios";
+
+      const filasAlu = grp.estudiantes.map(({ est, matInfo }) => {
+        const grpMostrar = typeof normalizarGrupoLetra === "function" ? normalizarGrupoLetra(est.grupo) : (est.grupo || "-");
+        return `
+          <div class="intensif-mat-alu-row" onclick="abrirLegajoDesdeIntensificacion(${est.filaHoja})" title="Tocar para abrir legajo">
+            <div class="imar-left">
+              <strong>${est.orden}. ${escHtml(est.nombre)}</strong>
+              <span class="badge badge-grp">${escHtml(grpMostrar)}</span>
+            </div>
+            <div class="imar-right">
+              ${matInfo.notasTxt ? `<small class="imar-notas">${escHtml(matInfo.notasTxt)}</small>` : ""}
+              <span class="imp-tag ${matInfo.instancia === "Febrero" ? "imp-tag-feb" : ""}">${escHtml(matInfo.tramo)} · ${escHtml(matInfo.instancia)}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      html += `
+        <div class="intensif-stu-card ${grp.esTaller ? "isc-taller" : ""}">
+          <div class="intensif-stu-hdr">
+            <div class="intensif-stu-ident" style="flex-direction:column; align-items:flex-start; gap:2px;">
+              <strong class="intensif-stu-name">${grp.esTaller ? obtenerIconoTallerCurso() : "📘"} ${escHtml(grp.nombre)}</strong>
+              <span class="mat-docente-inline">👩‍🏫 ${escHtml(docTxt)}</span>
+            </div>
+            <span class="badge badge-warn">${grp.estudiantes.length} estudiante${grp.estudiantes.length === 1 ? "" : "s"}</span>
+          </div>
+          <div class="intensif-mat-alu-list">
+            ${filasAlu}
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  cont.innerHTML = html;
+}
+
+function imprimirResumenIntensificacionCurso() {
+  const root = document.getElementById("printPlanillaRoot");
+  if (!root) return;
+
+  const res = obtenerResumenIntensificacionCurso();
+  if (res.totalConIntensif === 0) {
+    mostrarToast("No hay estudiantes para intensificar en este curso.");
+    return;
+  }
+
+  const hoy = new Date();
+  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
+  const cicloTxt = estado.cicloActual ? `Ciclo Lectivo ${estado.cicloActual}` : "";
+
+  let filas = "";
+  res.estudiantesConIntensif.forEach(({ est, materias, previas }) => {
+    const grpCorto = String(est.grupo || "-").replace(/^GRUPO\s+/i, "");
+    const detMats = materias.map(m =>
+      `<strong>${escHtml(m.nombre)}</strong> (${escHtml(m.tramo)} · ${escHtml(m.instancia)}${m.docente ? ` — ${escHtml(m.docente)}` : ""})`
+    ).join("<br>");
+    const detPrev = previas.length > 0
+      ? `<div style="margin-top:3px; font-size:8.5px; color:#475569;"><em>Pendientes años ant.: ${previas.map(p => escHtml(p.materia)).join(", ")}</em></div>`
+      : "";
+    filas += `
+      <tr>
+        <td><strong>${est.orden}</strong></td>
+        <td style="text-align:left; font-weight:700;">${escHtml(est.nombre)}</td>
+        <td>${escHtml(grpCorto)}</td>
+        <td><strong>${materias.length}</strong></td>
+        <td style="text-align:left;">${detMats}${detPrev}</td>
+      </tr>
+    `;
+  });
+
+  root.innerHTML = `
+    <div class="rindex-page">
+      <div class="rindex-header">
+        <div class="print-crest-hdr">
+          <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
+          <div>
+            <div style="font-size:12.5px; font-weight:900; text-transform:uppercase;">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
+            <div style="font-size:10.5px; font-weight:700; color:#334155;">RESUMEN DE INTENSIFICACIÓN — ${escHtml(cursoLimpio)} ${cicloTxt ? '· ' + escHtml(cicloTxt) : ''}</div>
+          </div>
+        </div>
+        <div style="text-align:right; font-size:10px; font-weight:700;">
+          Fecha: ${fechaHoy}<br>
+          Intensifican: ${res.totalConIntensif} de ${res.totalActivos} activos
+        </div>
+      </div>
+      <table class="rindex-print-table" style="font-size:10px;">
+        <thead>
+          <tr>
+            <th style="width:32px;">Ord</th>
+            <th style="width:180px; text-align:left;">Estudiante</th>
+            <th style="width:40px;">Grp</th>
+            <th style="width:40px;">Cant.</th>
+            <th style="text-align:left;">Materias a Intensificar (Tramo · Instancia · Docente)</th>
+          </tr>
+        </thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>
+  `;
+
+  let dynStyle = document.getElementById("dynamicPrintPageStyle");
+  if (!dynStyle) {
+    dynStyle = document.createElement("style");
+    dynStyle.id = "dynamicPrintPageStyle";
+    document.head.appendChild(dynStyle);
+  }
+  dynStyle.textContent = "@media print { @page { size: A4 portrait; margin: 8mm; } }";
+
+  document.body.classList.remove("print-mode-comunicado", "print-mode-acta", "print-mode-ayuda", "print-mode-registro");
+  document.body.classList.add("print-mode-planilla");
+  window.print();
+  setTimeout(() => {
+    document.body.classList.remove("print-mode-planilla");
+    if (dynStyle) dynStyle.textContent = "";
+  }, 700);
+}
 
 function imprimirPlanillaGeneralRindex() {
   const root = document.getElementById("printPlanillaRoot");

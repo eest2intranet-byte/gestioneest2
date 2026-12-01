@@ -6017,3 +6017,434 @@ html[data-theme="dark"] .taller-grupo-docente.taller-doc-warn {
   border-color: #f59e0b !important;
   color: #fde68a !important;
 }
+
+
+/* ============================================================================
+   V44: RESUMEN DE INTENSIFICACIÓN EN PLANILLA (MOBILE + PC + DARK MODE)
+   ============================================================================ */
+.planilla-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.intensif-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 640px) {
+  .intensif-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.intensif-kpi {
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  border: 1px solid transparent;
+}
+
+.intensif-kpi strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.intensif-kpi small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.intensif-kpi.kpi-neutral { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
+.intensif-kpi.kpi-ok      { background: #dcfce7; color: #15803d; border-color: #86efac; }
+.intensif-kpi.kpi-warn    { background: #fef3c7; color: #b45309; border-color: #fcd34d; }
+.intensif-kpi.kpi-info    { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+
+.intensif-filters-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.intensif-search-inp {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.intensif-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.intensif-filter-controls select {
+  flex: 1 1 160px;
+  padding: 7px 28px 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background-color: #ffffff;
+  color: #0f172a;
+  min-height: 36px;
+}
+
+.intensif-view-toggle {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: #e2e8f0;
+  border-radius: 8px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .intensif-search-inp,
+  .intensif-filter-controls select {
+    font-size: 15px !important;
+  }
+  .intensif-view-toggle {
+    width: 100%;
+  }
+}
+
+.intensif-vt-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.intensif-vt-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(30, 58, 138, 0.25);
+}
+
+.intensif-empty-ok {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  color: #166534;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.intensif-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intensif-stu-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #f59e0b;
+  border-radius: 10px;
+  padding: 11px 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.intensif-stu-card.isc-taller {
+  border-left-color: #2563eb;
+}
+
+.intensif-stu-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.intensif-stu-ident {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.intensif-stu-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.intensif-legajo-btn {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  flex-shrink: 0;
+}
+
+.intensif-mats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 640px) {
+  .intensif-mats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.intensif-mat-pill {
+  border-radius: 8px;
+  padding: 7px 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.intensif-mat-pill.imp-taller {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.imp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.imp-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.imp-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.imp-tag.imp-tag-feb {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.imp-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.intensif-previas-foot {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 11.5px;
+  color: #9a3412;
+}
+
+.intensif-mat-alu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intensif-mat-alu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.intensif-mat-alu-row:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.imar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.imar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.imar-notas {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+/* Dark Mode para Resumen de Intensificación */
+html[data-theme="dark"] .planilla-subtabs-bar {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .intensif-kpi.kpi-neutral {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .intensif-kpi.kpi-ok {
+  background: rgba(22, 163, 74, 0.22) !important;
+  color: #86efac !important;
+  border-color: rgba(34, 197, 94, 0.45) !important;
+}
+
+html[data-theme="dark"] .intensif-kpi.kpi-warn {
+  background: rgba(217, 119, 6, 0.24) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+html[data-theme="dark"] .intensif-kpi.kpi-info {
+  background: rgba(37, 99, 235, 0.24) !important;
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+html[data-theme="dark"] .intensif-filters-bar {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .intensif-search-inp {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] .intensif-view-toggle {
+  background: #0f172a !important;
+}
+
+html[data-theme="dark"] .intensif-vt-btn {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .intensif-vt-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .intensif-empty-ok {
+  background: rgba(22, 101, 52, 0.24) !important;
+  border-color: rgba(34, 197, 94, 0.45) !important;
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .intensif-stu-card {
+  background: #111827 !important;
+  border-color: #334155 !important;
+  border-left-color: #f59e0b !important;
+}
+
+html[data-theme="dark"] .intensif-stu-card.isc-taller {
+  border-left-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .intensif-stu-name,
+html[data-theme="dark"] .imp-name,
+html[data-theme="dark"] .imar-left {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .intensif-mat-pill,
+html[data-theme="dark"] .intensif-mat-alu-row {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .intensif-mat-pill.imp-taller {
+  background: rgba(30, 64, 175, 0.22) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+html[data-theme="dark"] .intensif-mat-alu-row:hover {
+  background: rgba(30, 64, 175, 0.28) !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .imp-tag {
+  background: rgba(217, 119, 6, 0.28) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+}
+
+html[data-theme="dark"] .imp-tag.imp-tag-feb {
+  background: rgba(220, 38, 38, 0.28) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+}
+
+html[data-theme="dark"] .imp-sub,
+html[data-theme="dark"] .imar-notas {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .intensif-previas-foot {
+  border-top-color: #334155 !important;
+  color: #fdba74 !important;
+}
