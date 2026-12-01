@@ -4605,3 +4605,168 @@ html[data-theme="dark"] .login-version-foot {
 .app-header .btn-hdr-danger:hover .hdr-svg {
   color: #ffffff;
 }
+
+
+/* ============================================================================
+   COMUNICADOS CON LÍMITE DE 3 + "VER MÁS" + SCROLL INTERNO
+   ============================================================================ */
+.notif-banner-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.notif-list-scroll.expanded {
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.notif-toggle-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.notif-toggle-btn {
+  width: 100%;
+  max-width: 340px;
+  padding: 7px 14px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  border-radius: 8px !important;
+  text-align: center;
+}
+
+
+/* ============================================================================
+   SECCIONES INTERNAS DE ALUMNO / PORTAL DE FAMILIAS (SIN SCROLL INFINITO)
+   ============================================================================ */
+.alu-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 5px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+@media (max-width: 600px) {
+  .alu-subtabs-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.alu-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alu-subtab-btn:hover {
+  background: rgba(30, 58, 138, 0.08);
+  color: #1e3a8a;
+}
+
+.alu-subtab-btn.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.28);
+}
+
+.subtab-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.alu-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.alu-subtab-btn.active .alu-tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.alu-tab-badge.badge-alert {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.alu-tab-badge.badge-warn-dot {
+  background: #d97706 !important;
+  color: #ffffff !important;
+}
+
+.notif-alert-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+html[data-theme="dark"] .alu-subtabs-bar {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .alu-subtab-btn {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .alu-subtab-btn:hover {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .alu-subtab-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .alu-tab-badge {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .notif-alert-strip {
+  background: rgba(180, 83, 9, 0.22) !important;
+  border-color: #d97706 !important;
+  color: #fde68a !important;
+}

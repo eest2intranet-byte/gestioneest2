@@ -3585,6 +3585,137 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
   `;
 }
 
+function cambiarSubTabAlumno(tabKey) {
+  window._aluSubTabActual = tabKey;
+  renderVistaAlumno();
+}
+
+function toggleListaNotifsAlumno(seccion) {
+  if (seccion === "pend") {
+    window._notifPendExpandido = !window._notifPendExpandido;
+  } else if (seccion === "hist") {
+    window._notifHistExpandido = !window._notifHistExpandido;
+  }
+  renderVistaAlumno();
+}
+
+function construirListaComunicadosSinDuplicarHTML(est, notifsEst, esFam, puedeEditarAlumnoCurso, puedeLabrarActa) {
+  const LIMITE_NOTIFS_INICIAL = 3;
+  const pendientesLectura = notifsEst.filter(n => n.estadoLectura !== "NOTIFICADO");
+  const confirmadosLectura = notifsEst.filter(n => n.estadoLectura === "NOTIFICADO");
+
+  let html = "";
+
+  // 1) BLOQUE DE PENDIENTES (SOLO LOS NO CONFIRMADOS — SIN DUPLICAR ABAJO)
+  if (pendientesLectura.length > 0) {
+    const mostrarTodasPend = Boolean(window._notifPendExpandido) || pendientesLectura.length <= LIMITE_NOTIFS_INICIAL;
+    const pendVisibles = mostrarTodasPend ? pendientesLectura : pendientesLectura.slice(0, LIMITE_NOTIFS_INICIAL);
+    const restantesPend = pendientesLectura.length - pendVisibles.length;
+
+    html += `
+      <div class="notif-banner-pending">
+        <div class="notif-banner-hdr">
+          <strong style="font-size:13.5px; color:#b45309;">
+            🔔 Pendientes de confirmación (${pendientesLectura.length})
+          </strong>
+          ${pendientesLectura.length > LIMITE_NOTIFS_INICIAL ? `<span class="badge badge-warn">Mostrando ${pendVisibles.length} de ${pendientesLectura.length}</span>` : ''}
+        </div>
+        <div class="notif-list-scroll ${mostrarTodasPend && pendientesLectura.length > LIMITE_NOTIFS_INICIAL ? 'expanded' : ''}">
+    `;
+    pendVisibles.forEach(n => {
+      html += `
+        <div class="notif-item-card unread" style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong style="color:#0f172a; font-size:13px;">📌 ${escHtml(n.asunto)}</strong>
+            <span class="badge badge-warn">${escHtml(n.fechaHora)}</span>
+          </div>
+          <p style="font-size:12.5px; color:#1e293b; white-space:pre-wrap; margin:6px 0;">${escHtml(n.mensaje)}</p>
+          ${n.fechaCitacion ? `<div style="font-size:12px; font-weight:800; color:#b45309; margin-bottom:6px;">📅 Fecha de Citación en la Escuela: ${escHtml(n.fechaCitacion)} ${n.horaCitacion ? 'a las ' + escHtml(n.horaCitacion) + ' hs' : ''}</div>` : ''}
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:6px;">
+            <small style="color:#64748b; font-weight:700;">Emitido por: ${escHtml(n.emitidoPor)}</small>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-main btn-w4b" style="padding:6px 13px; font-size:12px;" onclick="confirmarLecturaNotificacionUI('${escHtml(n.id)}')">
+                ✅ Confirmar Recepción y Lectura
+              </button>
+              ${puedeLabrarActa && n.fechaCitacion ? `<button type="button" class="btn-outline" style="padding:5px 8px; font-size:11px;" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA', '${escHtml(n.fechaCitacion)}', '${escHtml(n.horaCitacion || '')}')">📄 Acta Incomparecencia</button>` : ''}
+              ${puedeEditarAlumnoCurso ? `<button type="button" class="btn-danger-outline" style="padding:5px 8px; font-size:11px;" onclick="eliminarNotificacionUI('${escHtml(n.id)}')">🗑️</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    if (pendientesLectura.length > LIMITE_NOTIFS_INICIAL) {
+      html += `
+        <div class="notif-toggle-wrap">
+          <button type="button" class="btn-outline notif-toggle-btn" onclick="toggleListaNotifsAlumno('pend')">
+            ${mostrarTodasPend ? '▴ Mostrar solo las últimas 3' : `▾ Ver ${restantesPend} comunicado(s) pendiente(s) más`}
+          </button>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  } else {
+    html += `
+      <div style="background:#f0fdf4; border:1px solid #86efac; color:#166534; border-radius:9px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; font-weight:700;">
+        ✅ No hay comunicados pendientes de confirmación.
+      </div>
+    `;
+  }
+
+  // 2) BLOQUE DE CONFIRMADOS / HISTORIAL (SOLO LOS YA LEÍDOS — CERO DUPLICADOS)
+  html += `
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="panel-title">
+        <span>✅ Comunicados Confirmados (${confirmadosLectura.length})</span>
+        ${confirmadosLectura.length > LIMITE_NOTIFS_INICIAL ? `<span class="badge badge-ok">Mostrando ${Boolean(window._notifHistExpandido) ? confirmadosLectura.length : LIMITE_NOTIFS_INICIAL} de ${confirmadosLectura.length}</span>` : ''}
+      </div>
+  `;
+  if (confirmadosLectura.length === 0) {
+    html += `<p style="font-size:12px; color:#64748b;">Todavía no hay comunicados confirmados en el historial.</p>`;
+  } else {
+    const mostrarTodasHist = Boolean(window._notifHistExpandido) || confirmadosLectura.length <= LIMITE_NOTIFS_INICIAL;
+    const histVisibles = mostrarTodasHist ? confirmadosLectura : confirmadosLectura.slice(0, LIMITE_NOTIFS_INICIAL);
+    const restantesHist = confirmadosLectura.length - histVisibles.length;
+
+    html += `<div class="notif-list-scroll ${mostrarTodasHist && confirmadosLectura.length > LIMITE_NOTIFS_INICIAL ? 'expanded' : ''}">`;
+    histVisibles.forEach(n => {
+      html += `
+        <div class="notif-item-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <div>
+              <span class="badge badge-ok">✅ NOTIFICADO: ${escHtml(n.fechaLectura)}</span>
+              <strong style="font-size:13px; margin-left:6px;">${escHtml(n.asunto)}</strong>
+            </div>
+            <small style="color:#64748b; font-weight:700;">${escHtml(n.fechaHora)}</small>
+          </div>
+          <p style="font-size:12px; color:#1e293b; white-space:pre-wrap; margin:6px 0;">${escHtml(n.mensaje)}</p>
+          ${n.fechaCitacion ? `<div style="font-size:11.5px; font-weight:800; color:#b45309;">📅 Citación: ${escHtml(n.fechaCitacion)} ${escHtml(n.horaCitacion || '')}</div>` : ''}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; flex-wrap:wrap; gap:6px;">
+            <small style="color:#64748b;">Emitido por: ${escHtml(n.emitidoPor)}</small>
+            <div style="display:flex; gap:6px;">
+              ${puedeLabrarActa && n.fechaCitacion ? `<button type="button" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA', '${escHtml(n.fechaCitacion)}', '${escHtml(n.horaCitacion || '')}')">📄 Acta Incomparecencia</button>` : ''}
+              ${puedeEditarAlumnoCurso ? `<button type="button" class="btn-danger-outline" style="padding:4px 8px; font-size:11px;" onclick="eliminarNotificacionUI('${escHtml(n.id)}')">🗑️</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    if (confirmadosLectura.length > LIMITE_NOTIFS_INICIAL) {
+      html += `
+        <div class="notif-toggle-wrap">
+          <button type="button" class="btn-outline notif-toggle-btn" onclick="toggleListaNotifsAlumno('hist')">
+            ${mostrarTodasHist ? '▴ Mostrar solo los últimos 3' : `▾ Ver ${restantesHist} comunicado(s) confirmado(s) anterior(es)`}
+          </button>
+        </div>
+      `;
+    }
+  }
+  html += `</div>`;
+  return html;
+}
+
 function renderVistaAlumno() {
   const cont = document.getElementById("contenedorFichaAlumno");
   if (!cont) return;
@@ -3618,45 +3749,34 @@ function renderVistaAlumno() {
   });
   const pendientesLectura = notifsEst.filter(n => n.estadoLectura !== "NOTIFICADO");
 
-  let html = "";
-
-  if (pendientesLectura.length > 0) {
-    html += `
-      <div class="notif-banner-pending">
-        <strong style="font-size:14px; color:#b45309; display:block; margin-bottom:6px;">
-          🔔 Tenés ${pendientesLectura.length} comunicado(s) o citación(es) oficial(es) pendiente(s) de confirmación
-        </strong>
-    `;
-    pendientesLectura.forEach(n => {
-      html += `
-        <div class="notif-item-card unread" style="margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <strong style="color:#0f172a; font-size:13px;">📌 ${n.asunto}</strong>
-            <span class="badge badge-warn">${n.fechaHora}</span>
-          </div>
-          <p style="font-size:12.5px; color:#1e293b; white-space:pre-wrap; margin:6px 0;">${n.mensaje}</p>
-          ${n.fechaCitacion ? `<div style="font-size:12px; font-weight:800; color:#b45309; margin-bottom:6px;">📅 Fecha de Citación en la Escuela: ${n.fechaCitacion} ${n.horaCitacion ? 'a las ' + n.horaCitacion + ' hs' : ''}</div>` : ''}
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:6px;">
-            <small style="color:#64748b; font-weight:700;">Emitido por: ${n.emitidoPor}</small>
-            <button type="button" class="btn-main btn-w4b" style="padding:7px 14px; font-size:12px;" onclick="confirmarLecturaNotificacionUI('${n.id}')">
-              ✅ Confirmar Recepción y Lectura
-            </button>
-          </div>
-        </div>
-      `;
-    });
-    html += `</div>`;
+  if (window._notifAlumnoIdActual !== String(est.filaHoja)) {
+    window._notifAlumnoIdActual = String(est.filaHoja);
+    window._notifPendExpandido = false;
+    window._notifHistExpandido = false;
   }
 
+  const subTabsValidas = ["asistencia", "calificaciones", "comunicados", "datos"];
+  if (!subTabsValidas.includes(window._aluSubTabActual)) {
+    window._aluSubTabActual = (esFam && pendientesLectura.length > 0) ? "comunicados" : "asistencia";
+  }
+  const tabActiva = window._aluSubTabActual;
+
+  const matsIntPortal = obtenerMateriasAIntensificarInforme(est, obtenerMateriasOrdenadasVisualmente());
+  const pendPreviasAct = obtenerPendientesDeEstudiante(est).filter(p => p.estado !== "ACREDITADA");
+  const alertasNotasCount = matsIntPortal.length + pendPreviasAct.length;
+
+  let html = "";
+
+  // 1) CABECERA COMPACTA DEL ESTUDIANTE (SIEMPRE VISIBLE)
   html += `
     <div class="student-admin-bar">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
-          <div class="stu-name ${tachado ? 'tachado-text' : ''}" style="font-size:15.5px;">${est.orden}. ${est.nombre}</div>
+          <div class="stu-name ${tachado ? 'tachado-text' : ''}" style="font-size:15.5px;">${est.orden}. ${escHtml(est.nombre)}</div>
           <div style="font-size:12px; color:#475569; margin-top:3px;">
-            <strong>Curso:</strong> ${(estado.cursoActual || "").replace(/_/g, " ")} &nbsp;|&nbsp;
-            <strong>DNI:</strong> ${est.dni || "Sin cargar"} &nbsp;|&nbsp;
-            <strong>Grupo:</strong> ${est.grupo} &nbsp;|&nbsp;
+            <strong>Curso:</strong> ${escHtml((estado.cursoActual || "").replace(/_/g, " "))} &nbsp;|&nbsp;
+            <strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")} &nbsp;|&nbsp;
+            <strong>Grupo:</strong> ${escHtml(est.grupo)} &nbsp;|&nbsp;
             <strong>Faltas Acumuladas:</strong> <b style="color:#b91c1c;">${totFaltas}</b>
           </div>
           ${(!esFam && !puedeEditarAlumnoCurso) ? `<div style="margin-top:5px;"><span class="badge badge-warn">👁️ Modo consulta — Podés ver datos y labrar actas, pero solo el preceptor/a a cargo o Secretaría puede modificar el legajo.</span></div>` : ''}
@@ -3673,269 +3793,298 @@ function renderVistaAlumno() {
     </div>
   `;
 
-  const matsIntPortal = obtenerMateriasAIntensificarInforme(est, obtenerMateriasOrdenadasVisualmente());
-  if (matsIntPortal.length > 0) {
+  // 2) AVISO COMPACTO DE 1 LÍNEA SI HAY COMUNICADOS PENDIENTES Y ESTÁ EN OTRA PESTAÑA
+  if (pendientesLectura.length > 0 && tabActiva !== "comunicados") {
     html += `
-      <div style="background:#fffbeb; border:1px solid #f59e0b; border-left:5px solid #d97706; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#92400e; font-size:12.5px; line-height:1.45;">
-        <strong>Debe intensificar (${matsIntPortal.length}):</strong>
-        ${matsIntPortal.map(m => `${m.nombre} (${m.detalle})`).join(", ")}.
+      <div class="notif-alert-strip">
+        <span>🔔 Tenés <strong>${pendientesLectura.length}</strong> comunicado(s) o citación(es) pendiente(s) de confirmación.</span>
+        <button type="button" class="btn-main btn-w4b" style="padding:5px 12px; font-size:11.5px;" onclick="cambiarSubTabAlumno('comunicados')">
+          Ver comunicados →
+        </button>
       </div>
     `;
   }
 
-  html += construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria);
-  html += construirSeccionPendientesAlumnoHTML(est, !puedeEditarAlumnoCurso);
+  // 3) BARRA DE SECCIONES (PESTAÑAS LIMPIAS PARA EVITAR SCROLL INFINITO)
+  const svgAsist = '<svg class="subtab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>';
+  const svgNotas = '<svg class="subtab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+  const svgCom = '<svg class="subtab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+  const svgDatos = '<svg class="subtab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
 
-  if (!esFam && !puedeEditarAlumnoCurso) {
+  const badgePendTab = pendientesLectura.length > 0
+    ? `<span class="alu-tab-badge badge-alert">${pendientesLectura.length}</span>`
+    : (notifsEst.length > 0 ? `<span class="alu-tab-badge">${notifsEst.length}</span>` : '');
+  const badgeNotasTab = alertasNotasCount > 0
+    ? `<span class="alu-tab-badge badge-warn-dot">${alertasNotasCount}</span>`
+    : '';
+
+  const ordenTabs = esFam
+    ? [
+        { key: "comunicados", label: "Comunicados", svg: svgCom, badge: badgePendTab },
+        { key: "asistencia", label: "Asistencia", svg: svgAsist, badge: "" },
+        { key: "calificaciones", label: "Calificaciones", svg: svgNotas, badge: badgeNotasTab },
+        { key: "datos", label: "Datos", svg: svgDatos, badge: "" }
+      ]
+    : [
+        { key: "asistencia", label: "Asistencia", svg: svgAsist, badge: "" },
+        { key: "calificaciones", label: "Calificaciones", svg: svgNotas, badge: badgeNotasTab },
+        { key: "comunicados", label: "Comunicados", svg: svgCom, badge: badgePendTab },
+        { key: "datos", label: "Datos de Familia", svg: svgDatos, badge: "" }
+      ];
+
+  html += `<div class="alu-subtabs-bar" role="tablist">`;
+  ordenTabs.forEach(t => {
     html += `
-      <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
-        <div class="panel-title" style="margin-bottom:6px;">
-          <span>📞 Datos de Familia (Solo lectura)</span>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
-          <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
-          <div><strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")}</div>
-          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}</div>
-          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}</div>
-          <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
-        </div>
-      </div>
+      <button type="button" role="tab" aria-selected="${tabActiva === t.key ? 'true' : 'false'}" class="alu-subtab-btn ${tabActiva === t.key ? 'active' : ''}" onclick="cambiarSubTabAlumno('${t.key}')">
+        ${t.svg}
+        <span>${t.label}</span>
+        ${t.badge}
+      </button>
     `;
-  }
+  });
+  html += `</div>`;
 
-  if (esFam) {
-    html += `
-      <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
-        <div class="panel-title" style="margin-bottom:6px;">
-          <span>📞 Datos de Contacto Registrados</span>
-          ${est.datosFamiliaVerificados
-            ? `<span class="badge badge-ok">🔒 Verificados${est.datosFamiliaVerificadosEn ? ' el ' + escHtml(est.datosFamiliaVerificadosEn) : ''}</span>`
-            : `<button type="button" class="btn-outline" style="padding:3px 9px; font-size:11.5px; border-color:#16a34a; color:#15803d;" onclick="abrirModalVerificacionDatosFamilia(estado.estudiantes[0])">✏️ Verificar por única vez</button>`}
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:#1e293b;">
-          <div><strong>Adulto Responsable:</strong> ${escHtml(est.adultoResponsable || "Sin cargar")}</div>
-          <div><strong>Domicilio:</strong> ${escHtml(est.domicilio || "Sin cargar")}</div>
-          <div><strong>Tel. Madre / Tutor 1:</strong> ${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
-          <div><strong>Tel. Padre / Tutor 2:</strong> ${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
-          <div><strong>Email:</strong> ${escHtml(est.emailFamilia || "Sin cargar")}</div>
-        </div>
-        <small style="display:block; margin-top:6px; color:#64748b; font-size:11px;">
-          Si necesitás actualizar alguno de estos datos más adelante, solicitalo en Preceptoría o Secretaría.
-        </small>
-      </div>
-    `;
-  }
-
-  if (puedeEditarAlumnoCurso) {
-    html += `
-      <div class="panel" style="background:#f8fafc; border:1px solid #93c5fd; margin-bottom:14px;">
-        <div class="panel-title">
-          <span>Datos de Familia y Acceso</span>
-          ${est.datosFamiliaVerificados
-            ? `<span class="badge badge-ok">✅ Verificado por la familia${est.datosFamiliaVerificadosEn ? ' (' + escHtml(est.datosFamiliaVerificadosEn) + ')' : ''}</span>`
-            : `<span class="badge" style="background:#f1f5f9; color:#64748b;">⏳ Pendiente de verificación familiar</span>`}
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>DNI del Estudiante</label>
-            <input type="text" id="famInputDni" placeholder="Solo números, ej: 47839104" value="${est.dni || ''}">
-          </div>
-          <div class="form-group">
-            <label>Adulto Responsable (Apellido y Nombre)</label>
-            <input type="text" id="famInputAdulto" placeholder="Ej: FERREYRA, VALERIA" value="${est.adultoResponsable || ''}">
-          </div>
-          <div class="form-group">
-            <label>Email de la Familia</label>
-            <input type="email" id="famInputEmail" placeholder="familia@email.com" value="${est.emailFamilia || ''}">
-          </div>
-          <div class="form-group">
-            <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
-            <div class="dp-tel-wrap">
-              <input type="tel" id="famInputTel" placeholder="Ej: 1154829301" value="${est.telefonoFamilia || ''}" style="flex:1; min-width:0;">
-              ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
-            <div class="dp-tel-wrap">
-              <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${est.telefonoFamilia2 || ''}" style="flex:1; min-width:0;">
-              ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}
-            </div>
-          </div>
-        </div>
-        <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
-          <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="guardarDatosFamiliaUI(${est.filaHoja})">
-            💾 Guardar Datos de Familia
-          </button>
-        </div>
-      </div>
-
-      <div class="panel" style="background:#eff6ff; border:1px solid #bfdbfe; margin-bottom:14px;">
-        <div class="panel-title">
-          <span>Notificaciones y Citaciones (Portal + WhatsApp)</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('10_FALTAS', ${est.filaHoja})">🔔 Plantilla 10 Faltas</button>
-          <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('20_FALTAS', ${est.filaHoja})">⚠️ Plantilla 20 Faltas</button>
-          <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('28_FALTAS', ${est.filaHoja})">🚨 Plantilla 28 Faltas (75%)</button>
-          <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('CITACION_GRAL', ${est.filaHoja})">📅 Citación de Familia</button>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Tipo de Aviso</label>
-            <select id="notifInputTipo">
-              <option value="COMUNICADO">Comunicado Institucional</option>
-              <option value="CITACION_10">1° Citación (10 Inasistencias)</option>
-              <option value="CITACION_20">2° Citación (20 Inasistencias)</option>
-              <option value="CITACION_28">3° Citación (28 Inasistencias - 75%)</option>
-              <option value="CITACION_FAMILIA">Citación Presencial de Familia</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>WhatsApp Destino ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia)}';">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia2)}';">Tel 2</a>)</span>` : ""}</label>
-            <input type="tel" id="notifInputTelDest" value="${escHtml(est.telefonoFamilia || est.telefonoFamilia2 || '')}" placeholder="Ej: 1154829301">
-          </div>
-          <div class="form-group">
-            <label>Fecha de Citación (Si aplica)</label>
-            <input type="date" id="notifInputFechaCit">
-          </div>
-          <div class="form-group">
-            <label>Hora de Citación (Si aplica)</label>
-            <input type="time" id="notifInputHoraCit" value="14:00">
-          </div>
-        </div>
-        <div class="form-group" style="margin-top:8px;">
-          <label>Asunto de la Notificación</label>
-          <input type="text" id="notifInputAsunto" placeholder="Ej: Citación por Inasistencias Acumuladas">
-        </div>
-        <div class="form-group" style="margin-top:8px;">
-          <label>Mensaje Oficial</label>
-          <textarea id="notifInputMensaje" rows="4" placeholder="Escribí el mensaje o tocá una de las plantillas rápidas de arriba..."></textarea>
-        </div>
-        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:10px;">
-          <button type="button" class="btn-main btn-print-blue" style="padding:9px 15px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, false)">
-            📢 Publicar en el Portal
-          </button>
-          <button type="button" class="btn-main btn-w4b" style="padding:9px 16px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, true)">
-            💬 Publicar + Enviar por WhatsApp
-          </button>
-        </div>
-      </div>
-
-      <div class="report-config-card">
-        <strong style="font-size:13.5px; color:#15803d;">Comunicado Individual (WhatsApp / Cuaderno)</strong>
-        <div class="scope-pill-bar">
-          <button type="button" class="scope-pill ${amb === 'TODO' ? 'active-TODO' : ''}" onclick="cambiarAmbitoInformeAlumno('TODO')">📋 Todo</button>
-          <button type="button" class="scope-pill ${amb === 'TALLER' ? 'active-TALLER' : ''}" onclick="cambiarAmbitoInformeAlumno('TALLER')">${obtenerIconoTallerCurso()} Solo Taller</button>
-          <button type="button" class="scope-pill ${amb === 'TEORIA' ? 'active-TEORIA' : ''}" onclick="cambiarAmbitoInformeAlumno('TEORIA')">📘 Solo Teoría</button>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>WhatsApp Familiar ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia)}'; actualizarConfigInformeDesdeInputs();">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia2)}'; actualizarConfigInformeDesdeInputs();">Tel 2</a>)</span>` : ""}</label>
-            <input type="tel" id="infTelefonoPadre" placeholder="Ej: 1154829301" value="${configInformeAlumno.telefonoPadre || est.telefonoFamilia || est.telefonoFamilia2 || ""}" oninput="actualizarConfigInformeDesdeInputs()">
-          </div>
-          <div class="form-group">
-            <label>📲 App de WhatsApp</label>
-            <select id="infTipoAppWA" onchange="cambiarPreferenciaAppWA(this.value)">
-              <option value="W4B" ${preferenciaAppWA === "W4B" ? "selected" : ""}>WhatsApp Business</option>
-              <option value="PERSONAL" ${preferenciaAppWA === "PERSONAL" ? "selected" : ""}>WhatsApp Personal (Común)</option>
-            </select>
-          </div>
-          <div class="form-group"><label>Fechas Teoría Extra</label><input type="text" id="infFechasExtraTeo" value="${configInformeAlumno.fechasExtraTeo || ""}" oninput="actualizarConfigInformeDesdeInputs()"></div>
-          <div class="form-group"><label>Fechas Taller Extra</label><input type="text" id="infFechasExtraTal" value="${configInformeAlumno.fechasExtraTal || ""}" oninput="actualizarConfigInformeDesdeInputs()"></div>
-          <div class="form-group"><label>Nota Opcional</label><input type="text" id="infNotaAdicional" value="${configInformeAlumno.notaAdicional || ""}" oninput="actualizarConfigInformeDesdeInputs()"></div>
-        </div>
-        <div class="action-buttons" style="margin-top:10px;">
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
-            <button type="button" class="btn-main btn-w4b" onclick="enviarInformeAlumnoImagenWhatsApp()">🖼️ Enviar Imagen por WhatsApp</button>
-            <button type="button" class="btn-main btn-print-blue" onclick="imprimirComunicadoAlumnoActual()">🖨️ Imprimir / PDF</button>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="btnEnviarWAAlumno" class="btn-outline" style="flex:1;" onclick="enviarInformeAlumnoWhatsApp()">💬 Enviar texto por ${nombreApp}</button>
-            <button type="button" class="btn-outline" style="flex:1;" onclick="copiarInformeAlumnoPortapapeles()">📋 Copiar Texto</button>
-            <button type="button" class="btn-outline" style="flex:1;" onclick="imprimirComunicadosCursoCompleto()">🖨️ Lote Todo el Curso</button>
-          </div>
-        </div>
-        <div class="wa-preview-box" id="waAlumnoPreviewBox">${construirMensajeWhatsAppAlumno(est)}</div>
-      </div>
-    `;
-  }
-
-  html += `
-    <div class="panel" style="margin-bottom:14px;">
-      <div class="panel-title">
-        <span>Historial de Comunicados (${notifsEst.length})</span>
-      </div>
-  `;
-  if (notifsEst.length === 0) {
-    html += `<p style="font-size:12px; color:#64748b;">No hay notificaciones registradas para este estudiante.</p>`;
-  } else {
-    notifsEst.forEach(n => {
-      const leido = n.estadoLectura === "NOTIFICADO";
+  // 4) CONTENIDO DE LA SECCIÓN ACTIVA
+  if (tabActiva === "asistencia") {
+    html += construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria);
+  } else if (tabActiva === "calificaciones") {
+    if (matsIntPortal.length > 0) {
       html += `
-        <div class="notif-item-card ${leido ? '' : 'unread'}">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <div>
-              <span class="badge ${leido ? 'badge-ok' : 'badge-warn'}">${leido ? '✅ NOTIFICADO: ' + n.fechaLectura : '⏳ PENDIENTE DE LECTURA'}</span>
-              <strong style="font-size:13px; margin-left:6px;">${n.asunto}</strong>
-            </div>
-            <small style="color:#64748b; font-weight:700;">${n.fechaHora}</small>
+        <div style="background:#fffbeb; border:1px solid #f59e0b; border-left:5px solid #d97706; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#92400e; font-size:12.5px; line-height:1.45;">
+          <strong>Debe intensificar (${matsIntPortal.length}):</strong>
+          ${matsIntPortal.map(m => `${escHtml(m.nombre)} (${escHtml(m.detalle)})`).join(", ")}.
+        </div>
+      `;
+    }
+
+    html += construirSeccionPendientesAlumnoHTML(est, !puedeEditarAlumnoCurso);
+
+    html += `
+      <div class="scope-pill-bar" style="margin-top:4px;">
+        <button type="button" class="scope-pill ${amb === 'TODO' ? 'active-TODO' : ''}" onclick="cambiarAmbitoInformeAlumno('TODO')">📋 Todas las materias</button>
+        <button type="button" class="scope-pill ${amb === 'TEORIA' ? 'active-TEORIA' : ''}" onclick="cambiarAmbitoInformeAlumno('TEORIA')">📘 Solo Teoría</button>
+        <button type="button" class="scope-pill ${amb === 'TALLER' ? 'active-TALLER' : ''}" onclick="cambiarAmbitoInformeAlumno('TALLER')">${obtenerIconoTallerCurso()} Solo Taller</button>
+      </div>
+    `;
+
+    if (puedeEditarAlumnoCurso) html += construirBannerMigracionDicFebHTML();
+    const materiasOrdenadas = obtenerMateriasOrdenadasVisualmente();
+    let mostroBannerTeoria = false;
+    let mostroBannerTaller = false;
+
+    materiasOrdenadas.forEach(mat => {
+      const esTal = esMateriaDeTaller(mat);
+      if (amb === "TALLER" && !esTal) return;
+      if (amb === "TEORIA" && esTal) return;
+
+      if (!esTal && !mostroBannerTeoria) {
+        html += `<div class="section-divider-banner divider-teoria">📘 Calificaciones — Materias de Teoría</div>`;
+        mostroBannerTeoria = true;
+      }
+      if (esTal && !mostroBannerTaller) {
+        html += `<div class="section-divider-banner divider-taller">${obtenerIconoTallerCurso()} Calificaciones — Materias de Taller</div>`;
+        mostroBannerTaller = true;
+      }
+
+      const notasMat = (est.notas && est.notas[mat.indice]) || {};
+      const esResumenTaller = Boolean(mat.esResumenTallerCB);
+      const evIntCard = evaluarEstadoIntensificacionMateria(notasMat);
+
+      html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong style="font-size:13px; color:#1e3a8a;">${escHtml(mat.nombre)} ${esResumenTaller ? ' 🔧 (Promedio)' : ''}</strong>
+          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Debe intensificar (${escHtml(evIntCard.detalle)})</span>` : ""}
+            <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
           </div>
-          <p style="font-size:12px; color:#1e293b; white-space:pre-wrap; margin:6px 0;">${n.mensaje}</p>
-          ${n.fechaCitacion ? `<div style="font-size:11.5px; font-weight:800; color:#b45309;">📅 Citación: ${n.fechaCitacion} ${n.horaCitacion || ''}</div>` : ''}
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; flex-wrap:wrap; gap:6px;">
-            <small style="color:#64748b;">Emitido por: ${n.emitidoPor}</small>
-            <div style="display:flex; gap:6px;">
-              ${!leido ? `<button type="button" class="btn-success-outline" onclick="confirmarLecturaNotificacionUI('${n.id}')">✅ Confirmar Recepción</button>` : ''}
-              ${puedeLabrarActa && n.fechaCitacion ? `<button type="button" class="btn-outline" style="padding:4px 8px; font-size:11px;" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INCOMPARECENCIA', '${n.fechaCitacion}', '${n.horaCitacion || ''}')">📄 Acta Incomparecencia</button>` : ''}
-              ${puedeEditarAlumnoCurso ? `<button type="button" class="btn-danger-outline" style="padding:4px 8px; font-size:11px;" onclick="eliminarNotificacionUI('${n.id}')">🗑️</button>` : ''}
+        </div>
+        <div class="grade-inputs-grid">`;
+      SUB_CAMPOS.forEach(sc => {
+        const colHoja = obtenerColumnaHojaSubCampo(mat, sc);
+        const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
+        html += `<div class="mini-field"><label>${etiquetaCampo}</label><div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false))}</div></div>`;
+      });
+      html += `</div></div>`;
+    });
+  } else if (tabActiva === "comunicados") {
+    html += construirListaComunicadosSinDuplicarHTML(est, notifsEst, esFam, puedeEditarAlumnoCurso, puedeLabrarActa);
+
+    if (puedeEditarAlumnoCurso) {
+      html += `
+        <div class="panel" style="background:#eff6ff; border:1px solid #bfdbfe; margin-bottom:14px;">
+          <div class="panel-title">
+            <span>Nueva Notificación o Citación (Portal + WhatsApp)</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('10_FALTAS', ${est.filaHoja})">🔔 Plantilla 10 Faltas</button>
+            <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('20_FALTAS', ${est.filaHoja})">⚠️ Plantilla 20 Faltas</button>
+            <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('28_FALTAS', ${est.filaHoja})">🚨 Plantilla 28 Faltas (75%)</button>
+            <button type="button" class="btn-outline" onclick="aplicarPlantillaNotificacionAlumno('CITACION_GRAL', ${est.filaHoja})">📅 Citación de Familia</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Tipo de Aviso</label>
+              <select id="notifInputTipo">
+                <option value="COMUNICADO">Comunicado Institucional</option>
+                <option value="CITACION_10">1° Citación (10 Inasistencias)</option>
+                <option value="CITACION_20">2° Citación (20 Inasistencias)</option>
+                <option value="CITACION_28">3° Citación (28 Inasistencias - 75%)</option>
+                <option value="CITACION_FAMILIA">Citación Presencial de Familia</option>
+              </select>
             </div>
+            <div class="form-group">
+              <label>WhatsApp Destino ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia)}';">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('notifInputTelDest').value='${escHtml(est.telefonoFamilia2)}';">Tel 2</a>)</span>` : ""}</label>
+              <input type="tel" id="notifInputTelDest" value="${escHtml(est.telefonoFamilia || est.telefonoFamilia2 || '')}" placeholder="Ej: 1154829301">
+            </div>
+            <div class="form-group">
+              <label>Fecha de Citación (Si aplica)</label>
+              <input type="date" id="notifInputFechaCit">
+            </div>
+            <div class="form-group">
+              <label>Hora de Citación (Si aplica)</label>
+              <input type="time" id="notifInputHoraCit" value="14:00">
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:8px;">
+            <label>Asunto de la Notificación</label>
+            <input type="text" id="notifInputAsunto" placeholder="Ej: Citación por Inasistencias Acumuladas">
+          </div>
+          <div class="form-group" style="margin-top:8px;">
+            <label>Mensaje Oficial</label>
+            <textarea id="notifInputMensaje" rows="4" placeholder="Escribí el mensaje o tocá una de las plantillas rápidas de arriba..."></textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn-main btn-print-blue" style="padding:9px 15px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, false)">
+              📢 Publicar en el Portal
+            </button>
+            <button type="button" class="btn-main btn-w4b" style="padding:9px 16px; font-size:12.5px;" onclick="enviarNotificacionFamiliaUI(${est.filaHoja}, true)">
+              💬 Publicar + Enviar por WhatsApp
+            </button>
+          </div>
+        </div>
+
+        <div class="report-config-card">
+          <strong style="font-size:13.5px; color:#15803d;">Comunicado Individual (WhatsApp / Cuaderno)</strong>
+          <div class="scope-pill-bar">
+            <button type="button" class="scope-pill ${amb === 'TODO' ? 'active-TODO' : ''}" onclick="cambiarAmbitoInformeAlumno('TODO')">📋 Todo</button>
+            <button type="button" class="scope-pill ${amb === 'TALLER' ? 'active-TALLER' : ''}" onclick="cambiarAmbitoInformeAlumno('TALLER')">${obtenerIconoTallerCurso()} Solo Taller</button>
+            <button type="button" class="scope-pill ${amb === 'TEORIA' ? 'active-TEORIA' : ''}" onclick="cambiarAmbitoInformeAlumno('TEORIA')">📘 Solo Teoría</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>WhatsApp Familiar ${(est.telefonoFamilia && est.telefonoFamilia2) ? `<span style="font-weight:700; text-transform:none;">(<a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia)}'; actualizarConfigInformeDesdeInputs();">Tel 1</a> | <a href="#" onclick="event.preventDefault(); document.getElementById('infTelefonoPadre').value='${escHtml(est.telefonoFamilia2)}'; actualizarConfigInformeDesdeInputs();">Tel 2</a>)</span>` : ""}</label>
+              <input type="tel" id="infTelefonoPadre" placeholder="Ej: 1154829301" value="${escHtml(configInformeAlumno.telefonoPadre || est.telefonoFamilia || est.telefonoFamilia2 || "")}" oninput="actualizarConfigInformeDesdeInputs()">
+            </div>
+            <div class="form-group">
+              <label>📲 App de WhatsApp</label>
+              <select id="infTipoAppWA" onchange="cambiarPreferenciaAppWA(this.value)">
+                <option value="W4B" ${preferenciaAppWA === "W4B" ? "selected" : ""}>WhatsApp Business</option>
+                <option value="PERSONAL" ${preferenciaAppWA === "PERSONAL" ? "selected" : ""}>WhatsApp Personal (Común)</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Fechas Teoría Extra</label><input type="text" id="infFechasExtraTeo" value="${escHtml(configInformeAlumno.fechasExtraTeo || "")}" oninput="actualizarConfigInformeDesdeInputs()"></div>
+            <div class="form-group"><label>Fechas Taller Extra</label><input type="text" id="infFechasExtraTal" value="${escHtml(configInformeAlumno.fechasExtraTal || "")}" oninput="actualizarConfigInformeDesdeInputs()"></div>
+            <div class="form-group"><label>Nota Opcional</label><input type="text" id="infNotaAdicional" value="${escHtml(configInformeAlumno.notaAdicional || "")}" oninput="actualizarConfigInformeDesdeInputs()"></div>
+          </div>
+          <div class="action-buttons" style="margin-top:10px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
+              <button type="button" class="btn-main btn-w4b" onclick="enviarInformeAlumnoImagenWhatsApp()">🖼️ Enviar Imagen por WhatsApp</button>
+              <button type="button" class="btn-main btn-print-blue" onclick="imprimirComunicadoAlumnoActual()">🖨️ Imprimir / PDF</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="btnEnviarWAAlumno" class="btn-outline" style="flex:1;" onclick="enviarInformeAlumnoWhatsApp()">💬 Enviar texto por ${nombreApp}</button>
+              <button type="button" class="btn-outline" style="flex:1;" onclick="copiarInformeAlumnoPortapapeles()">📋 Copiar Texto</button>
+              <button type="button" class="btn-outline" style="flex:1;" onclick="imprimirComunicadosCursoCompleto()">🖨️ Lote Todo el Curso</button>
+            </div>
+          </div>
+          <div class="wa-preview-box" id="waAlumnoPreviewBox">${escHtml(construirMensajeWhatsAppAlumno(est))}</div>
+        </div>
+      `;
+    }
+  } else if (tabActiva === "datos") {
+    if (esFam) {
+      html += `
+        <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
+          <div class="panel-title" style="margin-bottom:8px;">
+            <span>📞 Datos de Contacto Registrados</span>
+            ${est.datosFamiliaVerificados
+              ? `<span class="badge badge-ok">🔒 Verificados${est.datosFamiliaVerificadosEn ? ' el ' + escHtml(est.datosFamiliaVerificadosEn) : ''}</span>`
+              : `<button type="button" class="btn-outline" style="padding:3px 9px; font-size:11.5px; border-color:#16a34a; color:#15803d;" onclick="abrirModalVerificacionDatosFamilia(estado.estudiantes[0])">✏️ Verificar por única vez</button>`}
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:12.5px; color:#1e293b;">
+            <div><strong>Adulto Responsable:</strong><br>${escHtml(est.adultoResponsable || "Sin cargar")}</div>
+            <div><strong>Domicilio:</strong><br>${escHtml(est.domicilio || "Sin cargar")}</div>
+            <div><strong>Tel. Madre / Tutor 1:</strong><br>${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
+            <div><strong>Tel. Padre / Tutor 2:</strong><br>${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
+            <div><strong>Email de contacto:</strong><br>${escHtml(est.emailFamilia || "Sin cargar")}</div>
+          </div>
+          <small style="display:block; margin-top:10px; color:#64748b; font-size:11.5px;">
+            Si necesitás actualizar alguno de estos datos más adelante, solicitalo en Preceptoría o Secretaría.
+          </small>
+        </div>
+      `;
+    } else if (puedeEditarAlumnoCurso) {
+      html += `
+        <div class="panel" style="background:#f8fafc; border:1px solid #93c5fd; margin-bottom:14px;">
+          <div class="panel-title">
+            <span>Datos de Familia y Acceso</span>
+            ${est.datosFamiliaVerificados
+              ? `<span class="badge badge-ok">✅ Verificado por la familia${est.datosFamiliaVerificadosEn ? ' (' + escHtml(est.datosFamiliaVerificadosEn) + ')' : ''}</span>`
+              : `<span class="badge" style="background:#f1f5f9; color:#64748b;">⏳ Pendiente de verificación familiar</span>`}
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>DNI del Estudiante</label>
+              <input type="text" id="famInputDni" placeholder="Solo números, ej: 47839104" value="${escHtml(est.dni || '')}">
+            </div>
+            <div class="form-group">
+              <label>Adulto Responsable (Apellido y Nombre)</label>
+              <input type="text" id="famInputAdulto" placeholder="Ej: FERREYRA, VALERIA" value="${escHtml(est.adultoResponsable || '')}">
+            </div>
+            <div class="form-group">
+              <label>Email de la Familia</label>
+              <input type="email" id="famInputEmail" placeholder="familia@email.com" value="${escHtml(est.emailFamilia || '')}">
+            </div>
+            <div class="form-group">
+              <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
+              <div class="dp-tel-wrap">
+                <input type="tel" id="famInputTel" placeholder="Ej: 1154829301" value="${escHtml(est.telefonoFamilia || '')}" style="flex:1; min-width:0;">
+                ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
+              <div class="dp-tel-wrap">
+                <input type="tel" id="famInputTel2" placeholder="Ej: 1167392048" value="${escHtml(est.telefonoFamilia2 || '')}" style="flex:1; min-width:0;">
+                ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <button type="button" class="btn-main btn-print-blue" style="padding:8px 14px; font-size:12.5px;" onclick="guardarDatosFamiliaUI(${est.filaHoja})">
+              💾 Guardar Datos de Familia
+            </button>
           </div>
         </div>
       `;
-    });
-  }
-  html += `</div>`;
-
-  if (puedeEditarAlumnoCurso) html += construirBannerMigracionDicFebHTML();
-  const materiasOrdenadas = obtenerMateriasOrdenadasVisualmente();
-  let mostroBannerTeoria = false;
-  let mostroBannerTaller = false;
-
-  materiasOrdenadas.forEach(mat => {
-    const esTal = esMateriaDeTaller(mat);
-    if (amb === "TALLER" && !esTal) return;
-    if (amb === "TEORIA" && esTal) return;
-
-    if (!esTal && !mostroBannerTeoria) {
-      html += `<div class="section-divider-banner divider-teoria">📘 Calificaciones — Materias de Teoría</div>`;
-      mostroBannerTeoria = true;
-    }
-    if (esTal && !mostroBannerTaller) {
-      html += `<div class="section-divider-banner divider-taller">${obtenerIconoTallerCurso()} Calificaciones — Materias de Taller</div>`;
-      mostroBannerTaller = true;
-    }
-
-    const notasMat = (est.notas && est.notas[mat.indice]) || {};
-    const esResumenTaller = Boolean(mat.esResumenTallerCB);
-    const evIntCard = evaluarEstadoIntensificacionMateria(notasMat);
-
-    html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''}">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-        <strong style="font-size:13px; color:#1e3a8a;">${mat.nombre} ${esResumenTaller ? ' 🔧 (Promedio)' : ''}</strong>
-        <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-          ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Debe intensificar (${evIntCard.detalle})</span>` : ""}
-          <span class="tag-tipo-mat ${esTal ? 'tag-tipo-taller' : 'tag-tipo-teoria'}" ${puedeEditarAlumnoCurso ? `title="Tocá para cambiar entre Teoría y Taller" onclick="alternarTipoMateriaTallerTeoria(${mat.indice})"` : ''}>${esTal ? obtenerIconoTallerCurso() + ' Taller' : '📘 Teoría'}</span>
+    } else {
+      html += `
+        <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
+          <div class="panel-title" style="margin-bottom:8px;">
+            <span>📞 Datos de Familia (Solo lectura)</span>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:12.5px; color:#1e293b;">
+            <div><strong>Adulto Responsable:</strong><br>${escHtml(est.adultoResponsable || "Sin cargar")}</div>
+            <div><strong>DNI:</strong><br>${escHtml(est.dni || "Sin cargar")}</div>
+            <div><strong>Domicilio:</strong><br>${escHtml(est.domicilio || "Sin cargar")}</div>
+            <div><strong>Tel. Madre / Tutor 1:</strong><br>${escHtml(est.telefonoFamilia || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia, "Tutor 1") : ""}</div>
+            <div><strong>Tel. Padre / Tutor 2:</strong><br>${escHtml(est.telefonoFamilia2 || "Sin cargar")} ${typeof construirMiniAccionesTelefonoHTML === "function" ? construirMiniAccionesTelefonoHTML(est.telefonoFamilia2, "Tutor 2") : ""}</div>
+            <div><strong>Email:</strong><br>${escHtml(est.emailFamilia || "Sin cargar")}</div>
+          </div>
         </div>
-      </div>
-      <div class="grade-inputs-grid">`;
-    SUB_CAMPOS.forEach(sc => {
-      const colHoja = obtenerColumnaHojaSubCampo(mat, sc);
-      const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
-      html += `<div class="mini-field"><label>${etiquetaCampo}</label><div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false))}</div></div>`;
-    });
-    html += `</div></div>`;
-  });
+      `;
+    }
+  }
 
   cont.innerHTML = html;
 }
