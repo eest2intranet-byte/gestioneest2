@@ -857,7 +857,7 @@ function normalizarFechaDDMMYYYY(valor) {
     const [y, m, d] = str.split("-");
     return `${d}/${m}/${y}`;
   }
-  const parsed = new Date(str);
+  const parsed = new Date(str.includes(" ") && !str.includes("T") ? str.replace(" ", "T") : str);
   if (!isNaN(parsed.getTime())) {
     const dd = String(parsed.getDate()).padStart(2, "0");
     const mm = String(parsed.getMonth() + 1).padStart(2, "0");
@@ -1567,23 +1567,28 @@ function abrirWhatsAppBusinessDirecto(textoForzado, telefonoOpcional) {
   const encoded = encodeURIComponent(texto);
   const ua = navigator.userAgent || "";
   const esAndroid = /Android/i.test(ua);
+  const esIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const telLimpio = String(telefonoOpcional || "").replace(/\D/g, "");
   const paqueteAndroid = (preferenciaAppWA === "PERSONAL") ? "com.whatsapp" : "com.whatsapp.w4b";
 
   if (telLimpio) {
     const numFull = telLimpio.startsWith("54") ? telLimpio : "549" + telLimpio;
-    const urlWebPhone = `https://api.whatsapp.com/send?phone=${numFull}&text=${encoded}`;
+    const urlWebPhone = `https://wa.me/${numFull}?text=${encoded}`;
     if (esAndroid) {
       window.location.href = `intent://send?phone=${numFull}&text=${encoded}#Intent;scheme=whatsapp;package=${paqueteAndroid};S.browser_fallback_url=${encodeURIComponent(urlWebPhone)};end`;
+    } else if (esIOS) {
+      window.location.href = urlWebPhone;
     } else {
       window.open(urlWebPhone, "_blank");
     }
     return;
   }
 
-  const urlWebGeneral = `https://api.whatsapp.com/send?text=${encoded}`;
+  const urlWebGeneral = `https://wa.me/?text=${encoded}`;
   if (esAndroid) {
     window.location.href = `intent://send?text=${encoded}#Intent;scheme=whatsapp;package=${paqueteAndroid};S.browser_fallback_url=${encodeURIComponent(urlWebGeneral)};end`;
+  } else if (esIOS) {
+    window.location.href = urlWebGeneral;
   } else {
     window.open(urlWebGeneral, "_blank");
   }
@@ -3511,21 +3516,25 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
 
   let filas75 = "";
   resumenPorMateria.forEach(rm => {
+    const pctTxt = rm.clasesDictadas > 0 ? `${rm.porcentaje}%` : "100%";
     const badgeEstado = rm.clasesDictadas === 0
-      ? `<span class="badge badge-grp">Sin partes cargados</span>`
+      ? `<span class="badge badge-grp">Sin partes</span>`
       : (rm.enRegla75
-          ? `<span class="badge badge-ok">✅ Cumple (${rm.porcentaje}%)</span>`
-          : `<span class="badge badge-danger">⚠️ Intensifica (${rm.porcentaje}% < 75%)</span>`);
+          ? `<span class="badge badge-ok">Cumple · ${pctTxt}</span>`
+          : `<span class="badge badge-danger">Intensifica · ${pctTxt}</span>`);
 
     filas75 += `
-      <tr>
-        <td class="td-left">${rm.esTaller ? obtenerIconoTallerCurso() : '📘'} ${rm.nombre}</td>
-        <td><strong>${rm.clasesDictadas}</strong>${rm.clasesSinProfesor > 0 ? ` <small style="color:#b91c1c;">(-${rm.clasesSinProfesor} s/prof)</small>` : ''}</td>
-        <td style="color:#15803d; font-weight:800;">${rm.asistidasEfectivas}</td>
-        <td style="color:#b91c1c; font-weight:800;">${rm.ausentesInjustif}${rm.ausentesJustif > 0 ? ` <small style="color:#6d28d9;">(+${rm.ausentesJustif} J)</small>` : ''}</td>
-        <td><strong>${rm.clasesDictadas > 0 ? rm.porcentaje + '%' : '100%'}</strong></td>
-        <td>${badgeEstado}</td>
-      </tr>
+      <div class="asist75-row ${rm.clasesDictadas > 0 && !rm.enRegla75 ? 'asist75-risk' : ''}">
+        <div class="asist75-top">
+          <strong class="asist75-mat">${rm.esTaller ? obtenerIconoTallerCurso() : '📘'} ${escHtml(rm.nombre)}</strong>
+          ${badgeEstado}
+        </div>
+        <div class="asist75-meta">
+          <span>Dictadas: <strong>${rm.clasesDictadas}</strong>${rm.clasesSinProfesor > 0 ? ` <small style="color:#b91c1c;">(-${rm.clasesSinProfesor} s/prof)</small>` : ''}</span>
+          <span class="asist75-ok">Asist.: <strong>${rm.asistidasEfectivas}</strong></span>
+          <span class="asist75-aus">Aus.: <strong>${rm.ausentesInjustif}</strong>${rm.ausentesJustif > 0 ? ` <small style="color:#6d28d9;">(+${rm.ausentesJustif} J)</small>` : ''}</span>
+        </div>
+      </div>
     `;
   });
 
@@ -3564,20 +3573,8 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
         </span>
       </div>
 
-      <div class="table-wrap">
-        <table class="app-table">
-          <thead>
-            <tr>
-              <th>Materia</th>
-              <th>Dictadas</th>
-              <th>Asist.</th>
-              <th>Aus.</th>
-              <th>%</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>${filas75 || '<tr><td colspan="6">Sin materias configuradas.</td></tr>'}</tbody>
-        </table>
+      <div class="asist75-list">
+        ${filas75 || '<p style="font-size:12px; color:#64748b; padding:8px;">Sin materias configuradas.</p>'}
       </div>
     </div>
   `;
@@ -4019,22 +4016,37 @@ function renderVistaAlumno() {
     if (esFam) {
       html += `
         <div class="panel" style="background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px;">
-          <div class="panel-title" style="margin-bottom:8px;">
-            <span>📞 Datos de Contacto Registrados</span>
-            ${est.datosFamiliaVerificados
-              ? `<span class="badge badge-ok">🔒 Verificados${est.datosFamiliaVerificadosEn ? ' el ' + escHtml(est.datosFamiliaVerificadosEn) : ''}</span>`
-              : `<button type="button" class="btn-outline" style="padding:3px 9px; font-size:11.5px; border-color:#16a34a; color:#15803d;" onclick="abrirModalVerificacionDatosFamilia(estado.estudiantes[0])">✏️ Verificar por única vez</button>`}
+          <div class="panel-title" style="margin-bottom:10px;">
+            <span>Mis Datos de Contacto</span>
           </div>
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:12.5px; color:#1e293b;">
-            <div><strong>Adulto Responsable:</strong><br>${escHtml(est.adultoResponsable || "Sin cargar")}</div>
-            <div><strong>Domicilio:</strong><br>${escHtml(est.domicilio || "Sin cargar")}</div>
-            <div><strong>Tel. Madre / Tutor 1:</strong><br>${escHtml(est.telefonoFamilia || "Sin cargar")}</div>
-            <div><strong>Tel. Padre / Tutor 2:</strong><br>${escHtml(est.telefonoFamilia2 || "Sin cargar")}</div>
-            <div><strong>Email de contacto:</strong><br>${escHtml(est.emailFamilia || "Sin cargar")}</div>
+          <div id="famEditPropioError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Adulto Responsable</label>
+              <input type="text" id="famPropAdulto" placeholder="Apellido y Nombre" value="${escHtml(est.adultoResponsable || '')}">
+            </div>
+            <div class="form-group">
+              <label>Domicilio</label>
+              <input type="text" id="famPropDomicilio" placeholder="Calle, altura y localidad" value="${escHtml(est.domicilio || '')}">
+            </div>
+            <div class="form-group">
+              <label>Tel. Madre / Tutor 1</label>
+              <input type="tel" id="famPropTel1" inputmode="tel" placeholder="Ej: 1154829301" value="${escHtml(est.telefonoFamilia || '')}">
+            </div>
+            <div class="form-group">
+              <label>Tel. Padre / Tutor 2</label>
+              <input type="tel" id="famPropTel2" inputmode="tel" placeholder="Ej: 1167392048" value="${escHtml(est.telefonoFamilia2 || '')}">
+            </div>
+            <div class="form-group">
+              <label>Email de contacto</label>
+              <input type="email" id="famPropEmail" placeholder="familia@email.com" value="${escHtml(est.emailFamilia || estado.usuarioActual?.emailAbc || '')}">
+            </div>
           </div>
-          <small style="display:block; margin-top:10px; color:#64748b; font-size:11.5px;">
-            Si necesitás actualizar alguno de estos datos más adelante, solicitalo en Preceptoría o Secretaría.
-          </small>
+          <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+            <button type="button" id="btnGuardarDatosContactoFamPropio" class="btn-main btn-w4b" style="padding:10px 18px; font-size:13px;" onclick="guardarDatosContactoFamiliaPropioUI('${escHtml(est._uuid || '')}')">
+              💾 Guardar mis datos de contacto
+            </button>
+          </div>
         </div>
       `;
     } else if (puedeEditarAlumnoCurso) {

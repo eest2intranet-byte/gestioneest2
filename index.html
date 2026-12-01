@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
   <title>E.E.S.T. N° 2 — Gestión Escolar</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -175,7 +176,7 @@
         <button type="button" class="btn-outline btn-login-help" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
           ❓ ¿Cómo ingresar?
         </button>
-        <div class="login-version-foot">Versión <span data-app-version>v39</span></div>
+        <div class="login-version-foot">Versión <span data-app-version>v40</span></div>
       </div>
     </div>
   </div>
@@ -209,7 +210,7 @@
           <div class="app-title">
             E.E.S.T. N° 2 — Gestión Escolar
             <span class="brand-home-pill staff-only-ctrl"><svg class="hdr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg><span>Inicio</span></span>
-            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v39</span>
+            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v40</span>
           </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
@@ -1031,50 +1032,6 @@
   </div>
 
 
-  <div id="modalVerificacionDatosFamilia" class="modal-backdrop" style="z-index:9650;">
-    <div class="modal-box" style="max-width:560px;">
-      <div class="modal-header">
-        <h2>📋 Verificación de Datos de Contacto (Única vez)</h2>
-      </div>
-      <p style="font-size:12.5px; color:#334155; margin-bottom:10px; line-height:1.45;">
-        Antes de ingresar al Portal, revisá los datos cargados por la escuela y <b>actualizá si cambió tu domicilio o teléfono</b>.
-      </p>
-      <div id="verifFamEstInfo" style="background:#f0fdf4; border:1px solid #86efac; color:#166534; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
-      <div id="verifFamError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
-
-      <div class="form-group" style="margin-bottom:8px;">
-        <label>Adulto Responsable (Apellido y Nombre)</label>
-        <input type="text" id="verifFamAdulto" placeholder="Ej: FERREYRA, VALERIA">
-      </div>
-      <div class="form-group" style="margin-bottom:8px;">
-        <label>Domicilio (Calle, Nro, Localidad, CP)</label>
-        <input type="text" id="verifFamDomicilio" placeholder="Ej: BELGRANO 1420, SAN FERNANDO">
-      </div>
-      <div class="form-grid" style="margin-bottom:8px;">
-        <div class="form-group">
-          <label>Tel. Madre / Tutor 1 (WhatsApp)</label>
-          <input type="tel" id="verifFamTel1" inputmode="tel" placeholder="Ej: 1154829301">
-        </div>
-        <div class="form-group">
-          <label>Tel. Padre / Tutor 2 (WhatsApp)</label>
-          <input type="tel" id="verifFamTel2" inputmode="tel" placeholder="Ej: 1167392048">
-        </div>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label>Email de contacto</label>
-        <input type="email" id="verifFamEmail" placeholder="familia@email.com">
-      </div>
-
-      <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 10px; font-size:11.5px; font-weight:700; margin-bottom:12px; line-height:1.4;">
-        🔒 <b>Importante:</b> Esta verificación se habilita <b>solo en tu primer ingreso</b>. Una vez confirmada, los datos quedan bloqueados y cualquier modificación futura se solicita en Preceptoría o Secretaría.
-      </div>
-
-      <button type="button" id="btnConfirmarVerifFam" class="btn-main btn-w4b" style="width:100%; padding:10px 14px; font-size:13px;" onclick="confirmarVerificacionDatosFamiliaUI()">
-        ✅ Confirmar que los datos son correctos
-      </button>
-    </div>
-  </div>
-
   <div id="modalCambioClaveObligatorio" class="modal-backdrop" style="z-index:9600;">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-header">
@@ -1328,9 +1285,8 @@
       <div class="cfg-section-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <span class="cfg-section-title" style="margin-bottom:2px;">📦 Versión de la WebApp</span>
-          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v39</strong></small>
+          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v40</strong></small>
         </div>
-        <button type="button" id="btnForzarActPWA" class="btn-outline" onclick="forzarActualizacionPWA()">🔄 Actualizar App ahora</button>
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">

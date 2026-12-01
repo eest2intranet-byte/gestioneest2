@@ -4976,3 +4976,303 @@ html[data-theme="dark"] .ro-grade-cell.ro-empty {
     width: 100%;
   }
 }
+
+
+/* ============================================================================
+   FIX DEFINITIVO MOBILE, ALINEACIÓN, 75% SIN SCROLL Y SAFARI / IPHONE (v40)
+   ============================================================================ */
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+}
+
+.initial-loader-overlay,
+.login-overlay-screen,
+.modal-backdrop {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-header {
+  width: 100%;
+  max-width: 100%;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  overflow: hidden;
+}
+
+.header-top,
+.header-controls,
+.header-actions-bar,
+main.container,
+.panel,
+.pd-toolbar,
+.pd-scroll-preview {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.nav-tabs {
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  max-width: 100%;
+}
+
+/* Evitar desalineación de casillas en escritorio cuando un label ocupa 2 líneas */
+.form-grid {
+  align-items: end;
+}
+
+.form-group {
+  min-width: 0;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+
+/* Compatibilidad nativa Safari / iPhone WebKit (sin bordes grises ni zoom) */
+button,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+select,
+input[type="text"],
+input[type="tel"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 7px;
+}
+
+/* Flecha limpia consistente en Chrome, Edge y Safari iOS */
+select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px !important;
+}
+
+/* Excluir mini selectores de notas para que no pierdan espacio con la flecha */
+.mini-field select {
+  background-image: none !important;
+  padding-right: 6px !important;
+}
+
+/* Lista responsiva de Asistencia por Materia (75%) — CERO scroll horizontal */
+.asist75-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.asist75-row {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.asist75-row.asist75-risk {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.asist75-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.asist75-mat {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.asist75-top .badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.asist75-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.asist75-ok strong {
+  color: #15803d;
+}
+
+.asist75-aus strong {
+  color: #dc2626;
+}
+
+html[data-theme="dark"] .asist75-row {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .asist75-row.asist75-risk {
+  background: rgba(153, 27, 27, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+}
+
+html[data-theme="dark"] .asist75-mat {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .asist75-meta {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .asist75-ok strong {
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .asist75-aus strong {
+  color: #fca5a5 !important;
+}
+
+/* ============================================================================
+   FIX ESTRICTO DE CELULARES (<= 640px) — CERO DESBORDE, CERO DESALINEACIÓN
+   ============================================================================ */
+@media (max-width: 640px) {
+  .app-header {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 10px 10px;
+  }
+
+  .header-top {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .brand-home-trigger {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .brand-home-trigger > div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .app-title {
+    font-size: 13.5px;
+    line-height: 1.25;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Contenedor de botones estrictamente acotado al 100% con scroll interno limpio */
+  .header-actions-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 0;
+    gap: 6px;
+  }
+
+  /* Selectores de ciclo y curso + configuración perfectamente alineados en grilla */
+  .header-controls {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .header-controls select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    font-size: 13.5px;
+    padding: 8px 26px 8px 9px !important;
+  }
+
+  #btnHeaderConfigPersonal {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    padding: 8px 10px;
+  }
+
+  /* Formularios en 1 sola columna: adiós casillas desalineadas y textos cortados */
+  .form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+  }
+
+  /* 16px en inputs/selects evita el auto-zoom de Safari en iPhone */
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    font-size: 16px !important;
+    min-height: 42px;
+  }
+
+  .pd-toolbar {
+    width: 100%;
+    max-width: 100%;
+    padding: 10px;
+  }
+
+  .pd-toolbar-group {
+    width: 100%;
+  }
+
+  .pd-scroll-preview {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

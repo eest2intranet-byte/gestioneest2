@@ -235,6 +235,7 @@ function renderizarBotonOficialGoogle() {
       callback: sbManejarGoogleIdToken,
       ux_mode: "popup",
       auto_select: false,
+      use_fedcm_for_prompt: false,
       context: "signin"
     });
     _gisInicializado = true;
@@ -255,8 +256,23 @@ function renderizarBotonOficialGoogle() {
   return true;
 }
 
+function sbEsIOS() {
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function sbEsIOSStandalone() {
+  return sbEsIOS() && (window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
+}
+
 async function iniciarLoginConGoogle(modo) {
   localStorage.setItem("eest2_login_intent", modo);
+
+  // En iPhone/iPad instalado en Pantalla de Inicio (WebKit standalone), los popups de GIS se bloquean:
+  // usar OAuth redirect directo garantiza inicio de sesión 100% funcional en iOS.
+  if (sbEsIOSStandalone()) {
+    return iniciarLoginConGoogleOAuthFallback();
+  }
 
   const stepW = document.getElementById("loginStepWelcome");
   const stepG = document.getElementById("loginStepGoogleConfirm");
@@ -1150,7 +1166,7 @@ async function manejarAccionSupabase(payload) {
 
   // Bloqueo estricto por rol: cuentas FAMILIA solo pueden ejecutar sus acciones permitidas
   if (sbContexto.perfil && String(sbContexto.perfil.rol || "").toUpperCase() === "FAMILIA") {
-    const permitidasFamilia = ["obtenerDatos", "confirmarLecturaNotificacion", "confirmarDatosFamiliaPrimeraVez", "actualizarMiNombreVisible"];
+    const permitidasFamilia = ["obtenerDatos", "confirmarLecturaNotificacion", "actualizarDatosContactoFamilia", "actualizarMiNombreVisible"];
     if (!permitidasFamilia.includes(accion)) {
       throw new Error("Acción no permitida para cuentas del Portal de Familias.");
     }
@@ -1464,9 +1480,9 @@ async function manejarAccionSupabase(payload) {
     return { ok: true, data: await sbObtenerDatosCurso(cursoNom, sbContexto.cicloActual) };
   }
 
-  if (accion === "confirmarDatosFamiliaPrimeraVez") {
-    const dv = payload.datosVerificacion || {};
-    const { data: resV, error: errV } = await sb.rpc("confirmar_datos_familia_primera_vez", {
+  if (accion === "actualizarDatosContactoFamilia") {
+    const dv = payload.datosContacto || {};
+    const { data: resV, error: errV } = await sb.rpc("actualizar_datos_contacto_familia", {
       p_estudiante_id: dv.estudianteId,
       p_adulto_responsable: dv.adultoResponsable || "",
       p_domicilio: dv.domicilio || "",

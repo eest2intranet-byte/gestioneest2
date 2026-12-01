@@ -2982,16 +2982,8 @@ function aplicarDatosRecibidos(data, preservarSeleccionPantalla = false) {
   if (btnOtroHijo) btnOtroHijo.style.display = esFam ? "inline-flex" : "none";
   if (esFam) {
     mostrarVista("alumno");
-    const estFamVerif = (estado.estudiantes || [])[0];
-    const requiereVerif = Boolean(estFamVerif && !estFamVerif.datosFamiliaVerificados && !esAdminRealActual());
-    if (requiereVerif && typeof abrirModalVerificacionDatosFamilia === "function") {
-      const contF = document.getElementById("contenedorFichaAlumno");
-      if (contF) contF.innerHTML = "";
-      abrirModalVerificacionDatosFamilia(estFamVerif);
-    } else {
-      if (typeof renderVistaAlumno === "function") renderVistaAlumno();
-      if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
-    }
+    if (typeof renderVistaAlumno === "function") renderVistaAlumno();
+    if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") mostrarGuiaBienvenidaSiCorresponde();
     return;
   }
 
@@ -3916,41 +3908,15 @@ async function ejecutarCambioNombreVisibleUI(nuevoNombre) {
 }
 
 
-let estudianteEnVerificacionFamId = "";
-
-function abrirModalVerificacionDatosFamilia(est) {
-  if (!est || est.datosFamiliaVerificados) return;
-  const modal = document.getElementById("modalVerificacionDatosFamilia");
-  if (!modal) return;
-
-  estudianteEnVerificacionFamId = est._uuid || "";
-  const cursoLimpio = (estado.cursoActual || "").replace(/_/g, " ");
-  const infoEl = document.getElementById("verifFamEstInfo");
-  if (infoEl) {
-    infoEl.innerHTML = `👤 Estudiante: <b>${escHtml(est.nombre)}</b> &nbsp;|&nbsp; 🏫 Curso: <b>${escHtml(cursoLimpio)}</b> &nbsp;|&nbsp; 🪪 DNI: <b>${escHtml(est.dni || "-")}</b>`;
-  }
-  const errEl = document.getElementById("verifFamError");
+async function guardarDatosContactoFamiliaPropioUI(estudianteUuid) {
+  const errEl = document.getElementById("famEditPropioError");
   if (errEl) errEl.style.display = "none";
 
-  const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
-  setV("verifFamAdulto", est.adultoResponsable || estado.usuarioActual?.nombre || "");
-  setV("verifFamDomicilio", est.domicilio || "");
-  setV("verifFamTel1", est.telefonoFamilia || "");
-  setV("verifFamTel2", est.telefonoFamilia2 || "");
-  setV("verifFamEmail", est.emailFamilia || estado.usuarioActual?.emailAbc || "");
-
-  modal.classList.add("open");
-}
-
-async function confirmarVerificacionDatosFamiliaUI() {
-  const errEl = document.getElementById("verifFamError");
-  if (errEl) errEl.style.display = "none";
-
-  const adulto = (document.getElementById("verifFamAdulto")?.value || "").trim().toUpperCase();
-  const domicilio = (document.getElementById("verifFamDomicilio")?.value || "").trim().toUpperCase();
-  const tel1 = (document.getElementById("verifFamTel1")?.value || "").trim();
-  const tel2 = (document.getElementById("verifFamTel2")?.value || "").trim();
-  const email = (document.getElementById("verifFamEmail")?.value || "").trim().toLowerCase();
+  const adulto = (document.getElementById("famPropAdulto")?.value || "").trim().toUpperCase();
+  const domicilio = (document.getElementById("famPropDomicilio")?.value || "").trim().toUpperCase();
+  const tel1 = (document.getElementById("famPropTel1")?.value || "").trim();
+  const tel2 = (document.getElementById("famPropTel2")?.value || "").trim();
+  const email = (document.getElementById("famPropEmail")?.value || "").trim().toLowerCase();
 
   if (!adulto) {
     if (errEl) { errEl.textContent = "Ingresá el Apellido y Nombre del Adulto Responsable."; errEl.style.display = "block"; }
@@ -3961,17 +3927,17 @@ async function confirmarVerificacionDatosFamiliaUI() {
     return;
   }
 
-  const btn = document.getElementById("btnConfirmarVerifFam");
+  const btn = document.getElementById("btnGuardarDatosContactoFamPropio");
   try {
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando y confirmando..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando..."; }
     const resp = await fetch(scriptUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        accion: "confirmarDatosFamiliaPrimeraVez",
+        accion: "actualizarDatosContactoFamilia",
         curso: estado.cursoActual,
-        datosVerificacion: {
-          estudianteId: estudianteEnVerificacionFamId,
+        datosContacto: {
+          estudianteId: estudianteUuid,
           adultoResponsable: adulto,
           domicilio: domicilio,
           telefono1: tel1,
@@ -3983,18 +3949,12 @@ async function confirmarVerificacionDatosFamiliaUI() {
     const json = await resp.json();
     if (!json.ok) throw new Error(json.error);
 
-    const modal = document.getElementById("modalVerificacionDatosFamilia");
-    if (modal) modal.classList.remove("open");
-
     aplicarDatosRecibidos(json.data, true);
-    mostrarToast("✅ Datos de contacto verificados y guardados", 4000);
-    if (typeof mostrarGuiaBienvenidaSiCorresponde === "function") {
-      mostrarGuiaBienvenidaSiCorresponde();
-    }
+    mostrarToast("✅ Datos de contacto actualizados", 3500);
   } catch (err) {
-    if (errEl) { errEl.textContent = err.message || "Error al confirmar datos."; errEl.style.display = "block"; }
+    if (errEl) { errEl.textContent = err.message || "No se pudieron guardar los datos."; errEl.style.display = "block"; }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✅ Confirmar que los datos son correctos"; }
+    if (btn) { btn.disabled = false; btn.textContent = "💾 Guardar mis datos de contacto"; }
   }
 }
 
@@ -4102,11 +4062,14 @@ function abrirChatWhatsAppDirecto(telRaw) {
   }
   const ua = navigator.userAgent || "";
   const esAndroid = /Android/i.test(ua);
+  const esIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const paqueteAndroid = (preferenciaAppWA === "PERSONAL") ? "com.whatsapp" : "com.whatsapp.w4b";
   const numFull = telLimpio.startsWith("54") ? telLimpio : "549" + telLimpio;
-  const urlWeb = `https://api.whatsapp.com/send?phone=${numFull}`;
+  const urlWeb = `https://wa.me/${numFull}`;
   if (esAndroid) {
     window.location.href = `intent://send?phone=${numFull}#Intent;scheme=whatsapp;package=${paqueteAndroid};S.browser_fallback_url=${encodeURIComponent(urlWeb)};end`;
+  } else if (esIOS) {
+    window.location.href = urlWeb;
   } else {
     window.open(urlWeb, "_blank");
   }
@@ -4256,7 +4219,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v39";
+const APP_VERSION = "v40";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {
