@@ -454,6 +454,12 @@ async function confirmarPinRegistroPersonal() {
 function mostrarPantallaLogin(msgError) {
   const banner = document.getElementById("loginErrorBanner");
   const sw = document.getElementById("loginStepWelcome");
+  const sg = document.getElementById("loginStepGoogleConfirm");
+  const op = document.getElementById("loginStepOnboardPersonal");
+  const of = document.getElementById("loginStepOnboardFamilia");
+  if (sg) sg.style.display = "none";
+  if (op) op.style.display = "none";
+  if (of) of.style.display = "none";
   if (sw) sw.style.display = "block";
   if (banner) {
     if (msgError) {
@@ -4244,7 +4250,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v33";
+const APP_VERSION = "v34";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {

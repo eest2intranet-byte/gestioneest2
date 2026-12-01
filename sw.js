@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eest2-supabase-v33';
+const CACHE_NAME = 'eest2-supabase-v34';
 const ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  if (req.url.includes('supabase.co') || req.url.includes('script.google.com')) {
+  if (req.url.includes('supabase.co') || req.url.includes('script.google.com') || req.url.includes('accounts.google.com')) {
     return;
   }
 

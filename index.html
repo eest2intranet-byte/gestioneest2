@@ -14,6 +14,7 @@
   <link rel="apple-touch-icon" href="logo.png">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script>
     if ('serviceWorker' in navigator) {
@@ -80,6 +81,24 @@
               <small>Docentes, preceptores, EOE, Secretaría y Dirección (@abc.gob.ar)</small>
             </span>
             <span class="wr-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 1B: BOTÓN OFICIAL DE GOOGLE (MUESTRA EL NOMBRE DE LA ESCUELA) -->
+      <div id="loginStepGoogleConfirm" style="display:none; text-align:left;">
+        <div class="login-form-topbar">
+          <button type="button" class="btn-back-welcome" onclick="volverABienvenidaGoogle()">← Volver</button>
+          <span id="googleStepModePill" class="login-mode-pill mode-personal">🏫 Personal Escolar</span>
+        </div>
+        <div id="googleStepHintBox" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:9px 11px; font-size:12px; margin-bottom:12px; line-height:1.4;">
+          Elegí tu cuenta institucional <b>@abc.gob.ar</b> para ingresar.
+        </div>
+        <div id="googleStepError" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;"></div>
+        <div id="googleBtnRenderContainer" style="display:flex; justify-content:center; align-items:center; min-height:48px; margin:12px 0;"></div>
+        <div style="text-align:center; margin-top:6px;">
+          <button type="button" class="btn-outline" style="font-size:11px; padding:5px 10px; opacity:0.85;" onclick="iniciarLoginConGoogleOAuthFallback()">
+            ¿No abre la ventana? Usar acceso alternativo
           </button>
         </div>
       </div>
@@ -161,7 +180,7 @@
         <button type="button" class="btn-outline btn-login-help" style="width:100%; padding:9px 12px; font-size:12.5px; border-color:#93c5fd; color:#1e3a8a; background:#eff6ff;" onclick="abrirModalAyuda('LOGIN')">
           ❓ ¿Cómo ingresar?
         </button>
-        <div class="login-version-foot">Versión <span data-app-version>v33</span></div>
+        <div class="login-version-foot">Versión <span data-app-version>v34</span></div>
       </div>
     </div>
   </div>
@@ -195,7 +214,7 @@
           <div class="app-title">
             E.E.S.T. N° 2 — Gestión Escolar
             <span class="brand-home-pill staff-only-ctrl">🏠 Inicio</span>
-            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v33</span>
+            <span class="app-version-pill" data-app-version title="Versión instalada de la WebApp">v34</span>
           </div>
           <div class="app-subtitle" id="statusSubtitle">Conectando con la base de datos...</div>
         </div>
@@ -1314,7 +1333,7 @@
       <div class="cfg-section-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <span class="cfg-section-title" style="margin-bottom:2px;">📦 Versión de la WebApp</span>
-          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v33</strong></small>
+          <small style="color:var(--muted); font-size:11.5px;">Instalada actualmente: <strong data-app-version>v34</strong></small>
         </div>
         <button type="button" id="btnForzarActPWA" class="btn-outline" onclick="forzarActualizacionPWA()">🔄 Actualizar App ahora</button>
       </div>

@@ -8,6 +8,7 @@ const SUPABASE_URL = "https://mhfmvswpaxgewmuukjdk.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ORAHpoqf7Q738j-rA0qOlg_H2_DqXTf";
 const APP_REDIRECT_URL = "https://eest2intranet-byte.github.io/gestioneest2/";
 const ADMIN_SEED_EMAIL = "eest2intranet@gmail.com";
+const GOOGLE_CLIENT_ID = "1032031313044-m186ldtisukoabir5auocb7dtbailr8s.apps.googleusercontent.com";
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -156,10 +157,20 @@ function sbCoincidePersonaCelda(nombreUsuario, celdaHorario) {
 // GOOGLE OAUTH + ONBOARDING (PERSONAL @abc.gob.ar Y FAMILIAS CON DOBLE CANDADO)
 // ============================================================================
 
-async function iniciarLoginConGoogle(modo) {
+let _gisInicializado = false;
+
+function volverABienvenidaGoogle() {
+  const stepG = document.getElementById("loginStepGoogleConfirm");
+  const stepW = document.getElementById("loginStepWelcome");
+  const errG = document.getElementById("googleStepError");
+  if (errG) errG.style.display = "none";
+  if (stepG) stepG.style.display = "none";
+  if (stepW) stepW.style.display = "block";
+}
+
+async function iniciarLoginConGoogleOAuthFallback() {
+  const modo = localStorage.getItem("eest2_login_intent") || "PERSONAL";
   localStorage.setItem("eest2_login_intent", modo);
-  // Siempre mostramos el selector de cuentas de Google (sin hd: 'abc.gob.ar')
-  // para evitar redirecciones automáticas al portal ABC y permitir elegir cuenta o escribir clave.
   const { error } = await sb.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -171,6 +182,131 @@ async function iniciarLoginConGoogle(modo) {
   });
   if (error) {
     mostrarPantallaLogin("Error al iniciar con Google: " + error.message);
+  }
+}
+
+async function sbManejarGoogleIdToken(response) {
+  const cont = document.getElementById("googleBtnRenderContainer");
+  const errG = document.getElementById("googleStepError");
+  if (errG) errG.style.display = "none";
+  if (!response || !response.credential) {
+    if (errG) {
+      errG.textContent = "No se recibió la credencial de Google. Intentá nuevamente.";
+      errG.style.display = "block";
+    }
+    return;
+  }
+
+  try {
+    if (cont) {
+      cont.innerHTML = `<div style="font-size:12.5px; font-weight:700; color:var(--primary); padding:10px;">⏳ Verificando cuenta de Google...</div>`;
+    }
+    const { error } = await sb.auth.signInWithIdToken({
+      provider: "google",
+      token: response.credential
+    });
+    if (error) throw error;
+
+    const stepG = document.getElementById("loginStepGoogleConfirm");
+    if (stepG) stepG.style.display = "none";
+    sbVerificandoSesion = false;
+    await sbVerificarSesionInicial();
+  } catch (err) {
+    if (errG) {
+      errG.textContent = "No se pudo validar el ingreso con Google: " + (err.message || err);
+      errG.style.display = "block";
+    }
+    renderizarBotonOficialGoogle();
+  }
+}
+
+function renderizarBotonOficialGoogle() {
+  const cont = document.getElementById("googleBtnRenderContainer");
+  if (!cont) return;
+
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    cont.innerHTML = `<div style="font-size:12px; color:#64748b;">Cargando botón oficial de Google...</div>`;
+    return false;
+  }
+
+  if (!_gisInicializado) {
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: sbManejarGoogleIdToken,
+      ux_mode: "popup",
+      auto_select: false,
+      context: "signin"
+    });
+    _gisInicializado = true;
+  }
+
+  cont.innerHTML = "";
+  const esOscuro = document.documentElement.getAttribute("data-theme") === "dark";
+  const ancho = Math.min(320, Math.max(240, (cont.clientWidth || 300) - 8));
+  window.google.accounts.id.renderButton(cont, {
+    type: "standard",
+    theme: esOscuro ? "filled_black" : "outline",
+    size: "large",
+    text: "continue_with",
+    shape: "pill",
+    locale: "es",
+    width: ancho
+  });
+  return true;
+}
+
+async function iniciarLoginConGoogle(modo) {
+  localStorage.setItem("eest2_login_intent", modo);
+
+  const stepW = document.getElementById("loginStepWelcome");
+  const stepG = document.getElementById("loginStepGoogleConfirm");
+  const pill = document.getElementById("googleStepModePill");
+  const hint = document.getElementById("googleStepHintBox");
+  const errG = document.getElementById("googleStepError");
+
+  if (!stepG) {
+    return iniciarLoginConGoogleOAuthFallback();
+  }
+
+  if (errG) errG.style.display = "none";
+  if (stepW) stepW.style.display = "none";
+  stepG.style.display = "block";
+
+  if (modo === "FAMILIA") {
+    if (pill) {
+      pill.textContent = "👨‍👩‍👧 Portal de Familias";
+      pill.className = "login-mode-pill mode-familia";
+    }
+    if (hint) {
+      hint.innerHTML = "Tocá el botón de Google y elegí tu <b>correo personal (ej. Gmail)</b> para acceder al legajo de tu hijo/a.";
+      hint.style.background = "#f0fdf4";
+      hint.style.borderColor = "#86efac";
+      hint.style.color = "#166534";
+    }
+  } else {
+    if (pill) {
+      pill.textContent = "🏫 Personal de la Escuela";
+      pill.className = "login-mode-pill mode-personal";
+    }
+    if (hint) {
+      hint.innerHTML = "Tocá el botón de Google y elegí tu <b>cuenta institucional @abc.gob.ar</b> para ingresar.";
+      hint.style.background = "#eff6ff";
+      hint.style.borderColor = "#bfdbfe";
+      hint.style.color = "#1e3a8a";
+    }
+  }
+
+  if (!renderizarBotonOficialGoogle()) {
+    let intentos = 0;
+    const t = setInterval(() => {
+      intentos++;
+      if (renderizarBotonOficialGoogle()) {
+        clearInterval(t);
+      } else if (intentos >= 15) {
+        clearInterval(t);
+        iniciarLoginConGoogleOAuthFallback();
+      }
+    }, 200);
   }
 }
 
@@ -213,7 +349,12 @@ async function sbVerificarSesionInicial() {
 
     if (perfil) {
       if (!perfil.activo) {
-        await sb.auth.signOut();
+        try {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      window.google.accounts.id.disableAutoSelect();
+    }
+  } catch (e) {}
+  await sb.auth.signOut();
         ocultarPantallaCargaInicial();
         mostrarPantallaLogin("Tu cuenta se encuentra deshabilitada. Consultá con el Equipo Directivo.");
         return;
@@ -239,8 +380,10 @@ async function sbVerificarSesionInicial() {
       // Cerrar todas las pantallas de login/onboarding y entrar a la interfaz
       const onbP = document.getElementById("loginStepOnboardPersonal");
       const onbF = document.getElementById("loginStepOnboardFamilia");
+      const stepG = document.getElementById("loginStepGoogleConfirm");
       if (onbP) onbP.style.display = "none";
       if (onbF) onbF.style.display = "none";
+      if (stepG) stepG.style.display = "none";
       document.getElementById("loginOverlayScreen").classList.remove("open");
       ocultarPantallaCargaInicial();
 
