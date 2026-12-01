@@ -4220,7 +4220,7 @@ function dibujarMarcaAguaEscudoCanvas(ctx, W, H, img, topOffset = 68, alpha = 0.
 }
 
 
-const APP_VERSION = "v47";
+const APP_VERSION = "v48";
 
 function actualizarEtiquetasVersionApp() {
   document.querySelectorAll("[data-app-version]").forEach((el) => {
@@ -4248,3 +4248,94 @@ async function forzarActualizacionPWA() {
   url.searchParams.set("v", String(Date.now()));
   window.location.replace(url.toString());
 }
+
+
+function aplicarColumnaNombreFijaEnTabla(tabla) {
+  if (!tabla || tabla.dataset.stickyApplied === "1") return;
+  const firstHeadRow = tabla.querySelector("thead tr:first-child");
+  if (!firstHeadRow) return;
+
+  const ths = Array.from(firstHeadRow.children).filter(el => el.tagName === "TH" || el.tagName === "TD");
+  if (ths.length < 3) return;
+
+  let colIdx = -1;
+  let pos = 0;
+  let targetTh = null;
+
+  const esColumnaNombre = (txt) => {
+    const t = String(txt || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .trim();
+    return (
+      t.indexOf("ESTUDIANTE") !== -1 ||
+      t.indexOf("ALUMNO") !== -1 ||
+      t.indexOf("APELLIDO") !== -1 ||
+      t === "NOMBRE" ||
+      t.indexOf("NOMBRE Y") !== -1 ||
+      t.indexOf("DOCENTE") !== -1 ||
+      t.indexOf("PERSONAL") !== -1
+    );
+  };
+
+  for (const th of ths) {
+    const span = Number(th.colSpan) || 1;
+    if (esColumnaNombre(th.textContent)) {
+      colIdx = pos;
+      targetTh = th;
+      break;
+    }
+    pos += span;
+  }
+
+  if (colIdx === -1 || !targetTh) return;
+
+  tabla.classList.add("has-sticky-col");
+  targetTh.classList.add("sticky-col-name");
+
+  const marcarFilas = (rows) => {
+    rows.forEach(tr => {
+      let cPos = 0;
+      const cells = Array.from(tr.children).filter(el => el.tagName === "TD" || el.tagName === "TH");
+      for (const cell of cells) {
+        const span = Number(cell.colSpan) || 1;
+        if (cPos <= colIdx && colIdx < cPos + span) {
+          cell.classList.add("sticky-col-name");
+          break;
+        }
+        cPos += span;
+      }
+    });
+  };
+
+  marcarFilas(Array.from(tabla.querySelectorAll("tbody > tr")));
+  marcarFilas(Array.from(tabla.querySelectorAll("tfoot > tr")));
+  tabla.dataset.stickyApplied = "1";
+}
+
+function aplicarColumnasFijasEnTodasLasTablas() {
+  document.querySelectorAll(".table-wrap table.app-table").forEach(aplicarColumnaNombreFijaEnTabla);
+}
+
+(function iniciarObservadorTablasSticky() {
+  let timerSticky = null;
+  const programar = () => {
+    clearTimeout(timerSticky);
+    timerSticky = setTimeout(aplicarColumnasFijasEnTodasLasTablas, 60);
+  };
+  window.addEventListener("DOMContentLoaded", () => {
+    aplicarColumnasFijasEnTodasLasTablas();
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      const obs = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.addedNodes && m.addedNodes.length > 0) {
+            programar();
+            break;
+          }
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+  });
+})();

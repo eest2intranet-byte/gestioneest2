@@ -6566,3 +6566,113 @@ html[data-theme="dark"] #printComunicadosRoot .val-CI {
     display: none !important;
   }
 }
+
+
+/* ============================================================================
+   V48: COLUMNA DE NOMBRE FIJA (STICKY) AL HACER SCROLL LATERAL EN PLANILLAS
+   ============================================================================ */
+.table-wrap {
+  position: relative;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.app-table.has-sticky-col {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+table.app-table.has-sticky-col th,
+table.app-table.has-sticky-col td {
+  border: none;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+table.app-table.has-sticky-col thead tr:first-child th {
+  border-top: 1px solid #e2e8f0;
+}
+
+table.app-table.has-sticky-col th:first-child,
+table.app-table.has-sticky-col td:first-child {
+  border-left: 1px solid #e2e8f0;
+}
+
+table.app-table.has-sticky-col th.sticky-col-name,
+table.app-table.has-sticky-col td.sticky-col-name {
+  position: -webkit-sticky;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background-color: #ffffff;
+  border-right: 2px solid #cbd5e1 !important;
+  box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.14);
+  text-align: left !important;
+}
+
+table.app-table.has-sticky-col thead th.sticky-col-name {
+  z-index: 5;
+  background-color: #f1f5f9 !important;
+  color: #0f172a;
+}
+
+table.app-table.has-sticky-col tbody tr.fila-tachada td.sticky-col-name {
+  background-color: #f8fafc !important;
+}
+
+table.app-table.has-sticky-col tfoot td.sticky-col-name,
+table.app-table.has-sticky-col tfoot th.sticky-col-name {
+  background-color: #f1f5f9 !important;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  table.app-table.has-sticky-col th.sticky-col-name,
+  table.app-table.has-sticky-col td.sticky-col-name {
+    min-width: 112px;
+    max-width: 142px;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.22;
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+}
+
+/* Dark Mode para columna fija */
+html[data-theme="dark"] table.app-table.has-sticky-col th,
+html[data-theme="dark"] table.app-table.has-sticky-col td {
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] table.app-table.has-sticky-col td.sticky-col-name {
+  background-color: #111827 !important;
+  border-right-color: #475569 !important;
+  box-shadow: 3px 0 8px -2px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="dark"] table.app-table.has-sticky-col thead th.sticky-col-name,
+html[data-theme="dark"] table.app-table.has-sticky-col tfoot td.sticky-col-name,
+html[data-theme="dark"] table.app-table.has-sticky-col tfoot th.sticky-col-name {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-right-color: #475569 !important;
+}
+
+html[data-theme="dark"] table.app-table.has-sticky-col tbody tr.fila-tachada td.sticky-col-name {
+  background-color: #172033 !important;
+}
+
+/* En impresión / PDF volver al comportamiento normal */
+@media print {
+  table.app-table.has-sticky-col {
+    border-collapse: collapse !important;
+  }
+  table.app-table.has-sticky-col th.sticky-col-name,
+  table.app-table.has-sticky-col td.sticky-col-name {
+    position: static !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    border-right: 1px solid #334155 !important;
+  }
+}
