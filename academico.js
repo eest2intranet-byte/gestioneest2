@@ -2789,6 +2789,97 @@ function obtenerDocentesDeMateria(mat, grupoObjetivo = "") {
   return extraerUnicos(coincidentes);
 }
 
+function abreviarSubModuloTallerCB(nombre) {
+  const n = String(nombre || "").toLowerCase();
+  if (n.includes("procedimientos t")) return "PT";
+  if (n.includes("lenguajes tecnol") || n.includes("lenguaje tecnol")) return "LT";
+  if (n.includes("sistemas tecnol")) return "ST";
+  const limp = quitarPrefijoGenericoMateria(nombre);
+  return limp.slice(0, 3).toUpperCase() || "MOD";
+}
+
+function obtenerSubModulosTallerCBOrdenados() {
+  const ordenPref = { PT: 1, LT: 2, ST: 3 };
+  return (estado.materias || [])
+    .filter(m => m.esSubTallerCB)
+    .slice(0, 3)
+    .map(m => ({ mat: m, abrev: abreviarSubModuloTallerCB(m.nombre) }))
+    .sort((a, b) => (ordenPref[a.abrev] || 9) - (ordenPref[b.abrev] || 9));
+}
+
+function construirDocentesResumenTallerCBHTML(grupoObjetivo, esInline = false) {
+  const mods = obtenerSubModulosTallerCBOrdenados();
+  if (mods.length === 0) {
+    return esInline ? "" : `<span class="taller-grupo-docente taller-doc-empty">👩‍🏫 Sin docente cargado en Horarios</span>`;
+  }
+
+  let hayAlguno = false;
+  const items = mods.map(({ mat, abrev }) => {
+    const docs = obtenerDocentesDeMateria(mat, grupoObjetivo);
+    if (docs.length > 0) hayAlguno = true;
+    return { abrev, nombreFull: limpiarNombreMateria(mat.nombre), txt: docs.length > 0 ? docs.join(" / ") : "S/D", vacio: docs.length === 0 };
+  });
+
+  if (!hayAlguno) {
+    return esInline ? "" : `<span class="taller-grupo-docente taller-doc-empty">👩‍🏫 Sin docentes cargados en Horarios</span>`;
+  }
+
+  if (esInline) {
+    return `<div class="taller-cb-docs-inline">${items.map(it =>
+      `<span class="tcb-doc-mini ${it.vacio ? 'tcb-doc-sd' : ''}" title="${escHtml(it.nombreFull)}"><b>${it.abrev}:</b> ${escHtml(it.txt)}</span>`
+    ).join("")}</div>`;
+  }
+
+  return `<div class="taller-cb-docs-wrap">${items.map(it =>
+    `<span class="tcb-doc-chip ${it.vacio ? 'tcb-doc-sd' : ''}" title="${escHtml(it.nombreFull)}"><b>${it.abrev}:</b> ${escHtml(it.txt)}</span>`
+  ).join("")}</div>`;
+}
+
+function construirDesgloseSubModulosTallerCBHTML(est) {
+  const mods = obtenerSubModulosTallerCBOrdenados();
+  if (!est || mods.length === 0) return "";
+
+  const filasDatos = mods.map(({ mat, abrev }) => ({
+    abrev,
+    nombreFull: limpiarNombreMateria(mat.nombre),
+    notas: (est.notas && est.notas[mat.indice]) || {}
+  }));
+
+  const tieneInt1 = filasDatos.some(f => String(f.notas.int1 || "").trim() !== "");
+  const tieneDic = filasDatos.some(f => String(f.notas.intDic || "").trim() !== "");
+  const tieneFeb = filasDatos.some(f => String(f.notas.intFeb || "").trim() !== "");
+
+  const cols = [
+    { key: "val1", lbl: "1°V" },
+    { key: "cal1", lbl: "1°C" },
+    { key: "val2", lbl: "2°V" },
+    { key: "cal2", lbl: "2°C" }
+  ];
+  if (tieneInt1) cols.push({ key: "int1", lbl: "I1" });
+  if (tieneDic) cols.push({ key: "intDic", lbl: "Dic" });
+  if (tieneFeb) cols.push({ key: "intFeb", lbl: "Feb" });
+
+  let head = `<tr><th class="tcb-col-mod">Mód.</th>${cols.map(c => `<th>${c.lbl}</th>`).join("")}</tr>`;
+  let body = filasDatos.map(f => {
+    const tds = cols.map(c => {
+      const v = String(f.notas[c.key] || "").trim();
+      const cl = obtenerClaseColorNota(v);
+      return `<td class="${cl || 'tcb-empty'}">${v ? escHtml(v) : "-"}</td>`;
+    }).join("");
+    return `<tr><th class="tcb-col-mod" title="${escHtml(f.nombreFull)}">${f.abrev}</th>${tds}</tr>`;
+  }).join("");
+
+  return `
+    <div class="taller-cb-desglose">
+      <div class="tcb-desglose-lbl">Desglose por módulo (PT: Proc. Téc. · LT: Leng. Tec. · ST: Sist. Tec.)</div>
+      <table class="tcb-mini-table">
+        <thead>${head}</thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 function compararNombresGrupoAlfabeticamente(gA, gB) {
   const sinA = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(gA) : (gA === "SIN ASIGNAR");
   const sinB = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(gB) : (gB === "SIN ASIGNAR");
@@ -2872,7 +2963,7 @@ function renderVistaMateria() {
         <div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, soloLecturaMat)}</div>
       </div>`;
     });
-    card += `</div></div>`;
+    card += `</div>${esResumenTaller ? construirDesgloseSubModulosTallerCBHTML(est) : ""}</div>`;
     return card;
   };
 
@@ -2902,12 +2993,17 @@ function renderVistaMateria() {
       ordenarEstudiantesPorNumero(alumnosGrp);
 
       const esSinGrp = typeof esGrupoSinAsignar === "function" ? esGrupoSinAsignar(grpKey) : (grpKey === "SIN ASIGNAR");
-      const docentesGrp = !esSinGrp ? obtenerDocentesDeMateria(mat, grpKey) : [];
-      const docHTML = esSinGrp
-        ? `<span class="taller-grupo-docente taller-doc-warn">⚠️ Sin grupo asignado</span>`
-        : (docentesGrp.length > 0
-            ? `<span class="taller-grupo-docente">👩‍🏫 Docente: <strong>${escHtml(docentesGrp.join(" / "))}</strong></span>`
-            : `<span class="taller-grupo-docente taller-doc-empty">👩‍🏫 Sin docente cargado en Horarios</span>`);
+      let docHTML = "";
+      if (esSinGrp) {
+        docHTML = `<span class="taller-grupo-docente taller-doc-warn">⚠️ Sin grupo asignado</span>`;
+      } else if (esResumenTaller) {
+        docHTML = construirDocentesResumenTallerCBHTML(grpKey, false);
+      } else {
+        const docentesGrp = obtenerDocentesDeMateria(mat, grpKey);
+        docHTML = docentesGrp.length > 0
+          ? `<span class="taller-grupo-docente">👩‍🏫 Docente: <strong>${escHtml(docentesGrp.join(" / "))}</strong></span>`
+          : `<span class="taller-grupo-docente taller-doc-empty">👩‍🏫 Sin docente cargado en Horarios</span>`;
+      }
 
       html += `
         <div class="taller-grupo-section ${esSinGrp ? 'taller-grupo-sin-asignar' : ''}">
@@ -4143,12 +4239,15 @@ function renderVistaAlumno() {
       const evIntCard = evaluarEstadoIntensificacionMateria(notasMat);
 
       const soloLecturaMat = esFam || (typeof puedeEditarNotasMateriaActual === 'function' ? !puedeEditarNotasMateriaActual(mat) : false);
-      const docsMatAlu = obtenerDocentesDeMateria(mat, esTal ? est.grupo : "");
+      const docsMatAlu = esResumenTaller ? [] : obtenerDocentesDeMateria(mat, esTal ? est.grupo : "");
+      const docsAluHTML = esResumenTaller
+        ? construirDocentesResumenTallerCBHTML(est.grupo, true)
+        : (docsMatAlu.length > 0 ? `<span class="mat-docente-inline">👩‍🏫 ${escHtml(docsMatAlu.join(" / "))}</span>` : "");
       html += `<div class="grade-card ${esResumenTaller ? 'resumen-taller-card' : ''} ${soloLecturaMat ? 'grade-card-ro' : ''}">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <div style="display:flex; flex-direction:column; gap:2px;">
             <strong style="font-size:13px; color:#1e3a8a;">${escHtml(limpiarNombreMateria(mat.nombre))}${esResumenTaller ? ' (Promedio)' : ''}</strong>
-            ${docsMatAlu.length > 0 ? `<span class="mat-docente-inline">👩‍🏫 ${escHtml(docsMatAlu.join(" / "))}</span>` : ""}
+            ${docsAluHTML}
           </div>
           <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
             ${evIntCard.debeIntensificar ? `<span class="badge val-CI">Intensifica (${escHtml(evIntCard.detalle)})</span>` : ""}
@@ -4167,7 +4266,7 @@ function renderVistaAlumno() {
               <strong class="ro-grade-val">${valRaw ? escHtml(valRaw) : '—'}</strong>
             </div>`;
         });
-        html += `</div></div>`;
+        html += `</div>${esResumenTaller ? construirDesgloseSubModulosTallerCBHTML(est) : ""}</div>`;
       } else {
         html += `<div class="grade-inputs-grid">`;
         SUB_CAMPOS.forEach(sc => {
@@ -4175,7 +4274,7 @@ function renderVistaAlumno() {
           const etiquetaCampo = (sc.key === "final") ? `${sc.label} (Auto)` : sc.label;
           html += `<div class="mini-field"><label>${etiquetaCampo}</label><div>${crearSelectorNotaHTML(est.filaHoja, colHoja, notasMat[sc.key], sc.tipo, sc.key, esResumenTaller, notasMat, false)}</div></div>`;
         });
-        html += `</div></div>`;
+        html += `</div>${esResumenTaller ? construirDesgloseSubModulosTallerCBHTML(est) : ""}</div>`;
       }
     });
   } else if (tabActiva === "comunicados") {

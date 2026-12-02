@@ -6676,3 +6676,158 @@ html[data-theme="dark"] table.app-table.has-sticky-col tbody tr.fila-tachada td.
     border-right: 1px solid #334155 !important;
   }
 }
+
+
+/* ============================================================================
+   V50: TALLER GENERAL CB — 3 DOCENTES Y DESGLOSE ABREVIADO (PT / LT / ST)
+   ============================================================================ */
+.taller-cb-docs-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.tcb-doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.tcb-doc-chip b {
+  color: #1d4ed8;
+  font-weight: 900;
+}
+
+.tcb-doc-chip.tcb-doc-sd {
+  opacity: 0.72;
+  color: #64748b;
+}
+
+.taller-cb-docs-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 2px;
+}
+
+.tcb-doc-mini {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.tcb-doc-mini b {
+  color: #1e40af;
+  font-weight: 900;
+}
+
+.taller-cb-desglose {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.tcb-desglose-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+  margin-bottom: 5px;
+}
+
+table.tcb-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+}
+
+table.tcb-mini-table th,
+table.tcb-mini-table td {
+  border: 1px solid #e2e8f0;
+  padding: 3px 2px;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+table.tcb-mini-table thead th {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+table.tcb-mini-table .tcb-col-mod {
+  width: 38px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 900;
+}
+
+table.tcb-mini-table td.tcb-empty {
+  color: #94a3b8;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+/* Dark Mode para Taller General CB */
+html[data-theme="dark"] .tcb-doc-chip {
+  background: #1e293b !important;
+  border-color: #3b82f6 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .tcb-doc-chip b,
+html[data-theme="dark"] .tcb-doc-mini b {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .tcb-doc-mini {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .taller-cb-desglose {
+  border-top-color: #334155 !important;
+}
+
+html[data-theme="dark"] .tcb-desglose-lbl {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] table.tcb-mini-table {
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] table.tcb-mini-table th,
+html[data-theme="dark"] table.tcb-mini-table td {
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] table.tcb-mini-table thead th {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] table.tcb-mini-table .tcb-col-mod {
+  background: rgba(30, 64, 175, 0.30) !important;
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] table.tcb-mini-table td.tcb-empty {
+  background: #0f172a !important;
+  color: #64748b !important;
+}
