@@ -6831,3 +6831,47 @@ html[data-theme="dark"] table.tcb-mini-table td.tcb-empty {
   background: #0f172a !important;
   color: #64748b !important;
 }
+
+
+/* ============================================================================
+   V52: CARGA RÁPIDA DE MATERIAS PENDIENTES (CICLO + CURSO + DISEÑO CURRICULAR)
+   ============================================================================ */
+.pend-ciclo-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.pend-ciclo-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pend-ciclo-plus {
+  width: 40px;
+  min-width: 40px;
+  padding: 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pend-area-auto-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+html[data-theme="dark"] .pend-area-auto-tag {
+  background: rgba(22, 163, 74, 0.25) !important;
+  color: #86efac !important;
+}

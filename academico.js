@@ -3562,25 +3562,241 @@ function obtenerPendientesDeEstudiante(est) {
   });
 }
 
+function obtenerAnioCursoActualParaPendientes() {
+  const meta = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(estado.cursoActual) : null;
+  if (meta && meta.anio >= 1 && meta.anio <= 7) return meta.anio;
+  if (typeof detectarAnioDesdeNombreCurso === "function") {
+    const a = detectarAnioDesdeNombreCurso(estado.cursoActual);
+    if (a >= 1 && a <= 7) return a;
+  }
+  return 0;
+}
+
+function obtenerEspecialidadCursoActualParaPendientes() {
+  const meta = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(estado.cursoActual) : null;
+  if (meta && meta.modalidad && meta.modalidad !== "SIN_CLASIFICAR") return meta.modalidad;
+  if (typeof detectarEspecialidadCurso === "function") {
+    return detectarEspecialidadCurso(estado.cursoActual, estado.materias);
+  }
+  return "ELECTROMECANICA";
+}
+
+function construirOpcionesCicloPendienteHTML() {
+  const cicloBase = parseInt(estado.cicloActual, 10) || new Date().getFullYear();
+  let html = "";
+  for (let i = 1; i <= 4; i++) {
+    const y = cicloBase - i;
+    html += `<option value="${y}" ${i === 1 ? "selected" : ""}>${y}</option>`;
+  }
+  return html;
+}
+
+function agregarAnioAnteriorPendiente() {
+  const sel = document.getElementById("pendSelectCiclo");
+  if (!sel || !sel.options.length) return;
+  let minY = Infinity;
+  for (let i = 0; i < sel.options.length; i++) {
+    const n = parseInt(sel.options[i].value, 10);
+    if (!isNaN(n) && n < minY) minY = n;
+  }
+  if (!isFinite(minY) || minY <= 2010) return;
+  const nuevoY = minY - 1;
+  const opt = document.createElement("option");
+  opt.value = String(nuevoY);
+  opt.textContent = String(nuevoY);
+  sel.appendChild(opt);
+  sel.value = String(nuevoY);
+}
+
+function construirOpcionesCursoOrigenPendienteHTML() {
+  const anioActual = obtenerAnioCursoActualParaPendientes();
+  const espActual = obtenerEspecialidadCursoActualParaPendientes();
+  const aniosValidos = [];
+  if (anioActual > 1) {
+    for (let a = anioActual - 1; a >= 1; a--) aniosValidos.push(a);
+  } else if (anioActual === 1) {
+    aniosValidos.push(1);
+  } else {
+    for (let a = 6; a >= 1; a--) aniosValidos.push(a);
+  }
+
+  const todosCursos = (estado.cursosTotales && estado.cursosTotales.length > 0)
+    ? estado.cursosTotales
+    : (estado.cursos || []);
+  const ordenados = [...todosCursos].sort(
+    typeof compararCursosOrdenNatural === "function" ? compararCursosOrdenNatural : undefined
+  );
+
+  let html = "";
+  let seleccionoPrimero = false;
+
+  aniosValidos.forEach(a => {
+    const espDef = a <= 3 ? "CICLO_BASICO" : (espActual === "CICLO_BASICO" ? "ELECTROMECANICA" : espActual);
+    const cursosDelAnio = ordenados.filter(c => {
+      const m = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(c) : null;
+      const ca = (m && m.anio) || (typeof detectarAnioDesdeNombreCurso === "function" ? detectarAnioDesdeNombreCurso(c) : 0);
+      return ca === a;
+    });
+
+    // Priorizar cursos de la misma especialidad que el curso actual (si es Ciclo Superior)
+    if (a >= 4 && espActual && espActual !== "CICLO_BASICO") {
+      cursosDelAnio.sort((c1, c2) => {
+        const m1 = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(c1).modalidad : "";
+        const m2 = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(c2).modalidad : "";
+        const p1 = m1 === espActual ? 0 : 1;
+        const p2 = m2 === espActual ? 0 : 1;
+        return p1 - p2;
+      });
+    }
+
+    html += `<optgroup label="${a}° Año">`;
+    cursosDelAnio.forEach(c => {
+      const m = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(c) : null;
+      const modC = a <= 3
+        ? "CICLO_BASICO"
+        : ((m && m.modalidad && m.modalidad !== "SIN_CLASIFICAR") ? m.modalidad : espDef);
+      const limpio = c.replace(/_/g, " ");
+      const infoMod = (typeof MODALIDADES_CURSO_INFO !== "undefined" && a >= 4 && MODALIDADES_CURSO_INFO[modC])
+        ? ` (${MODALIDADES_CURSO_INFO[modC].label})`
+        : "";
+      const val = `${a}|${limpio}|${modC}`;
+      const sel = !seleccionoPrimero ? "selected" : "";
+      seleccionoPrimero = true;
+      html += `<option value="${escHtml(val)}" ${sel}>${escHtml(limpio + infoMod)}</option>`;
+    });
+
+    const valGen = `${a}|${a}° Año|${espDef}`;
+    const selGen = !seleccionoPrimero ? "selected" : "";
+    seleccionoPrimero = true;
+    html += `<option value="${escHtml(valGen)}" ${selGen}>${a}° Año (Otra división / Pase)</option>`;
+    html += `</optgroup>`;
+  });
+
+  return html;
+}
+
+function actualizarSelectMateriasPendiente() {
+  const selCurso = document.getElementById("pendSelectCursoOrigen");
+  const selMat = document.getElementById("pendSelectMateria");
+  if (!selCurso || !selMat) return;
+
+  const partes = String(selCurso.value || "").split("|");
+  const anio = parseInt(partes[0], 10) || 1;
+  const espRaw = partes[2] || (anio <= 3 ? "CICLO_BASICO" : obtenerEspecialidadCursoActualParaPendientes());
+  const esp = anio <= 3 ? "CICLO_BASICO" : (espRaw === "CICLO_BASICO" ? "ELECTROMECANICA" : espRaw);
+
+  const listaCat = typeof obtenerMateriasCatalogo === "function"
+    ? obtenerMateriasCatalogo(esp, anio)
+    : [];
+
+  const teo = [];
+  const tal = [];
+  const vistas = new Set();
+  const normK = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+
+  listaCat.forEach(item => {
+    const k = normK(item.nombre);
+    if (!k || vistas.has(k)) return;
+    vistas.add(k);
+    if (String(item.modalidad || "").toUpperCase() === "TALLER") {
+      tal.push(item.nombre);
+    } else {
+      teo.push(item.nombre);
+    }
+  });
+
+  if (anio <= 3 && !vistas.has("TALLER") && !vistas.has("TALLER (GENERAL)")) {
+    tal.unshift("Taller (General)");
+  }
+
+  let html = `<option value="">-- Elegir materia de ${anio}° Año --</option>`;
+  if (teo.length > 0) {
+    html += `<optgroup label="📘 Formación General / Teoría">`;
+    teo.forEach(nom => {
+      html += `<option value="${escHtml(nom)}" data-area="TEORIA">📘 ${escHtml(nom)}</option>`;
+    });
+    html += `</optgroup>`;
+  }
+  if (tal.length > 0) {
+    const icoT = typeof obtenerIconoTallerCurso === "function" ? obtenerIconoTallerCurso() : "🔧";
+    html += `<optgroup label="${icoT} Formación Técnica / Taller">`;
+    tal.forEach(nom => {
+      html += `<option value="${escHtml(nom)}" data-area="TALLER">${icoT} ${escHtml(nom)}</option>`;
+    });
+    html += `</optgroup>`;
+  }
+  html += `<option value="__MANUAL__">✏️ Otra materia (escribir manual)...</option>`;
+
+  selMat.innerHTML = html;
+  alCambiarMateriaPendiente();
+}
+
+function alCambiarMateriaPendiente() {
+  const selMat = document.getElementById("pendSelectMateria");
+  const inpManual = document.getElementById("pendInputMateriaManual");
+  const selArea = document.getElementById("pendInputArea");
+  const badgeAuto = document.getElementById("pendAreaAutoBadge");
+  if (!selMat) return;
+
+  const esManual = selMat.value === "__MANUAL__";
+  if (inpManual) {
+    inpManual.style.display = esManual ? "block" : "none";
+    if (esManual) setTimeout(() => inpManual.focus(), 40);
+  }
+
+  if (!esManual && selMat.value) {
+    const opt = selMat.options[selMat.selectedIndex];
+    const areaAuto = (opt && opt.dataset && opt.dataset.area) || "TEORIA";
+    if (selArea) selArea.value = areaAuto;
+    if (badgeAuto) {
+      badgeAuto.textContent = "Auto según Diseño Curricular";
+      badgeAuto.style.display = "inline-block";
+    }
+  } else if (badgeAuto) {
+    badgeAuto.style.display = "none";
+  }
+}
+
+function alEscribirMateriaManualPendiente(texto) {
+  const selArea = document.getElementById("pendInputArea");
+  if (!selArea || !texto) return;
+  if (typeof esMateriaDeTaller === "function") {
+    selArea.value = esMateriaDeTaller({ nombre: texto }) ? "TALLER" : "TEORIA";
+  }
+}
+
 function toggleFormNuevaPendiente() {
   const box = document.getElementById("formNuevaPendienteBox");
   if (!box) return;
-  box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+  const abrir = (box.style.display === "none" || !box.style.display);
+  box.style.display = abrir ? "block" : "none";
+  if (abrir) {
+    actualizarSelectMateriasPendiente();
+  }
 }
 
 async function guardarNuevaPendienteUI(filaHoja) {
   const est = (estado.estudiantes || []).find(e => e.filaHoja === Number(filaHoja));
   if (!est) return;
 
-  const materia = document.getElementById("pendInputMateria")?.value.trim() || "";
-  const anioOrigen = document.getElementById("pendInputAnioOrigen")?.value.trim() || "";
+  const selMat = document.getElementById("pendSelectMateria");
+  const valSelMat = selMat ? selMat.value : "";
+  const materia = valSelMat === "__MANUAL__"
+    ? (document.getElementById("pendInputMateriaManual")?.value.trim() || "")
+    : valSelMat.trim();
+
+  const cicloOrigen = document.getElementById("pendSelectCiclo")?.value || "";
+  const cursoOrigenRaw = document.getElementById("pendSelectCursoOrigen")?.value || "";
+  const cursoLabel = (cursoOrigenRaw.split("|")[1] || "").trim();
+  const anioOrigen = [cursoLabel, cicloOrigen].filter(Boolean).join(" - ");
+
   const area = document.getElementById("pendInputArea")?.value || "TEORIA";
   const condicion = document.getElementById("pendInputCondicion")?.value || "COMISION_EVALUADORA";
   const instanciaFecha = document.getElementById("pendInputInstancia")?.value.trim() || "";
   const observaciones = document.getElementById("pendInputObs")?.value.trim() || "";
 
   if (!materia) {
-    mostrarToast("⚠️ Escribí el nombre de la materia pendiente");
+    mostrarToast("⚠️ Elegí o escribí la materia pendiente");
     return;
   }
 
@@ -3764,15 +3980,25 @@ function construirSeccionPendientesAlumnoHTML(est, esFam) {
       <div id="formNuevaPendienteBox" style="display:none; background:#ffffff; border:1px solid #fed7aa; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
         <div class="form-grid">
           <div class="form-group">
-            <label>Materia Pendiente</label>
-            <input type="text" id="pendInputMateria" placeholder="Ej: Matemática, Taller, Física...">
+            <label>Ciclo Lectivo de Origen</label>
+            <div class="pend-ciclo-row">
+              <select id="pendSelectCiclo">${construirOpcionesCicloPendienteHTML()}</select>
+              <button type="button" class="btn-outline pend-ciclo-plus" title="Agregar un ciclo anterior más" onclick="agregarAnioAnteriorPendiente()">+</button>
+            </div>
           </div>
           <div class="form-group">
             <label>Año / Curso de Origen</label>
-            <input type="text" id="pendInputAnioOrigen" placeholder="Ej: 4to - 2025">
+            <select id="pendSelectCursoOrigen" onchange="actualizarSelectMateriasPendiente()">
+              ${construirOpcionesCursoOrigenPendienteHTML()}
+            </select>
           </div>
           <div class="form-group">
-            <label>Área</label>
+            <label>Materia Pendiente (Diseño Curricular)</label>
+            <select id="pendSelectMateria" onchange="alCambiarMateriaPendiente()"></select>
+            <input type="text" id="pendInputMateriaManual" style="display:none; margin-top:6px;" placeholder="Escribí el nombre de la materia..." oninput="alEscribirMateriaManualPendiente(this.value)">
+          </div>
+          <div class="form-group">
+            <label>Área <span id="pendAreaAutoBadge" class="pend-area-auto-tag" style="display:none;">Auto</span></label>
             <select id="pendInputArea">
               <option value="TEORIA">📘 Teoría</option>
               <option value="TALLER">${obtenerIconoTallerCurso()} Taller</option>
