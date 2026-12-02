@@ -728,12 +728,20 @@ function claveMateriaNormalizada(nom) {
     .toUpperCase();
 }
 
+function quitarPrefijoGenericoMateria(nom) {
+  let s = limpiarNombreMateria(nom);
+  const sinTaller = s.replace(/^Taller\s*[:\-–]\s*/i, "").trim();
+  if (sinTaller) s = sinTaller;
+  return s;
+}
+
 function materiasCoincidenNombre(nomPlanilla, nomHorario) {
-  const a = claveMateriaNormalizada(limpiarNombreMateria(nomPlanilla));
-  const b = claveMateriaNormalizada(nomHorario);
+  const a = claveMateriaNormalizada(quitarPrefijoGenericoMateria(nomPlanilla));
+  const b = claveMateriaNormalizada(quitarPrefijoGenericoMateria(nomHorario));
   if (!a || !b) return false;
-  if (a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
-  if (a.length >= 6 && b.length >= 6 && a.slice(0, 6) === b.slice(0, 6)) return true;
+  if (a === b) return true;
+  if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) !== -1 || b.indexOf(a) !== -1)) return true;
+  if (a.length >= 7 && b.length >= 7 && a.slice(0, 7) === b.slice(0, 7)) return true;
   return false;
 }
 
