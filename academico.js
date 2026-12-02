@@ -1822,6 +1822,51 @@ async function compartirODescargarImagenPNG(blob, nombreArchivo, titulo, textoAc
   }
 }
 
+async function compartirODescargarImagenesPNG(itemsArr, titulo, textoAcomp) {
+  if (!Array.isArray(itemsArr) || itemsArr.length === 0) return false;
+  if (itemsArr.length === 1) {
+    return compartirODescargarImagenPNG(itemsArr[0].blob, itemsArr[0].nombreArchivo, titulo, textoAcomp);
+  }
+  if (_compartiendoImagenEnCurso) return false;
+  _compartiendoImagenEnCurso = true;
+  try {
+    const files = itemsArr.map(it => new File([it.blob], it.nombreArchivo, { type: "image/png" }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try {
+        await navigator.share({
+          files,
+          title: titulo,
+          text: textoAcomp || ""
+        });
+        return true;
+      } catch (err) {
+        if (err && (err.name === "AbortError" || err.name === "InvalidStateError")) {
+          return false;
+        }
+      }
+    }
+
+    for (let i = 0; i < itemsArr.length; i++) {
+      const it = itemsArr[i];
+      const urlObj = URL.createObjectURL(it.blob);
+      const a = document.createElement("a");
+      a.href = urlObj;
+      a.download = it.nombreArchivo;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(urlObj), 5000);
+      if (i < itemsArr.length - 1) {
+        await new Promise(r => setTimeout(r, 240));
+      }
+    }
+    mostrarToast(`🖼️ Se descargaron ${itemsArr.length} imágenes de la Planilla (Rindex completo).`, 4500);
+    return true;
+  } finally {
+    setTimeout(() => { _compartiendoImagenEnCurso = false; }, 350);
+  }
+}
+
 function obtenerMetadatosEncabezadoImpresion(grupoEspecifico = "") {
   const curso = (estado.cursoActual || "Curso").replace(/_/g, " ");
   const cicloNum = estado.cicloActual || String(new Date().getFullYear());
@@ -5256,7 +5301,10 @@ function renderTablaCompleta() {
     <th rowspan="2">Ord</th><th rowspan="2">Estudiante</th><th rowspan="2">Grp</th>${puedeEditarCurso ? '<th rowspan="2">Acción</th>' : ''}`;
   mats.forEach(m => {
     const esTal = esMateriaDeTaller(m);
-    const bgHeader = esTal ? "background:#e8f0fe; color:#0d47a1;" : "background:#f1f5f9; color:#1e293b;";
+    const esResTal = Boolean(m.esResumenTallerCB);
+    const bgHeader = esResTal
+      ? "background:#1e3a8a; color:#ffffff;"
+      : (esTal ? "background:#e8f0fe; color:#0d47a1;" : "background:#f1f5f9; color:#1e293b;");
     html += `<th colspan="8" style="${bgHeader}">${esTal ? obtenerIconoTallerCurso() + ' ' : '📘 '}${m.nombre}</th>`;
   });
   html += `</tr><tr>`;
@@ -5281,9 +5329,8 @@ function renderTablaCompleta() {
     mats.forEach(m => {
       const nm = (est.notas && est.notas[m.indice]) || {};
       SUB_CAMPOS.forEach(sc => {
-        const valCelda = nm[sc.key] || "";
-        const clColor = obtenerClaseColorNota(valCelda);
-        html += `<td class="${clColor}">${valCelda || "-"}</td>`;
+        const celda = obtenerCeldaRindexValorYClase(nm, sc.key);
+        html += `<td class="${celda.cls}">${celda.txt}</td>`;
       });
     });
     html += `</tr>`;
@@ -5981,62 +6028,53 @@ async function enviarResumenIntensificacionImagen() {
   }
 }
 
-function obtenerCeldaCompactaPlanillaImagen(nm) {
-  if (!nm) return { txt: "-", bg: "#ffffff", fg: "#94a3b8", bold: false };
-  const fin = String(nm.final || "").trim();
-  if (fin) {
-    const st = obtenerColoresCeldaCanvas(fin);
-    return { txt: fin, bg: st.bg, fg: st.fg, bold: true };
+function obtenerCeldaRindexValorYClase(nm, scKey) {
+  const valRaw = String((nm && nm[scKey]) || "").trim();
+  if (valRaw) {
+    return { txt: valRaw, cls: obtenerClaseColorNota(valRaw) };
   }
-  const c1 = String(nm.cal1 || "").trim();
-  const c2 = String(nm.cal2 || "").trim();
-  if (c1 || c2) {
-    const ev = evaluarEstadoIntensificacionMateria(nm);
-    if (ev.debeIntensificar) {
-      return { txt: `${c1 || "-"}/${c2 || "-"}`, bg: "#fef3c7", fg: "#b45309", bold: true };
-    }
-    const refVal = c2 || c1;
-    const st = obtenerColoresCeldaCanvas(refVal);
-    return { txt: c2 ? `${c1 || "-"}/${c2}` : c1, bg: st.bg, fg: st.fg, bold: true };
+  if (scKey === "final" && evaluarEstadoIntensificacionMateria(nm).debeIntensificar) {
+    return { txt: "Int.", cls: "val-CI" };
   }
-  const v1 = String(nm.val1 || "").trim();
-  const v2 = String(nm.val2 || "").trim();
-  if (v1 || v2) {
-    const refV = v2 || v1;
-    const st = obtenerColoresCeldaCanvas(refV);
-    return { txt: v2 ? `${v1 || "-"}/${v2}` : v1, bg: st.bg, fg: st.fg, bold: true };
-  }
-  return { txt: "-", bg: "#ffffff", fg: "#94a3b8", bold: false };
+  return { txt: "-", cls: "" };
 }
 
-function generarImagenPlanillaGeneralBlobSync() {
-  const mostrarTachados = Boolean(document.getElementById("chkMostrarTachadosPlanilla")?.checked);
-  const matsAll = obtenerMateriasOrdenadasVisualmente();
-  const tieneSubTaller = matsAll.some(m => m.esSubTallerCB);
-  const mats = matsAll.filter(m => !(tieneSubTaller && m.esResumenTallerCB));
-  const estudiantes = (estado.estudiantes || []).filter(est => mostrarTachados || !esEstudianteTachado(est));
-  if (estudiantes.length === 0) throw new Error("No hay estudiantes para generar la imagen.");
+function dividirMateriasEnBloquesRindex(mats, maxPorHoja = 4) {
+  const teo = (mats || []).filter(m => !esMateriaDeTaller(m));
+  const tal = (mats || []).filter(m => esMateriaDeTaller(m));
+  const bloques = [];
 
-  const hoy = new Date();
-  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
-  const meta = obtenerMetadatosEncabezadoImpresion();
-  const grupoLinea = meta.grupoTaller ? `  ·  Grupos: ${meta.grupoTaller}` : "";
+  for (let i = 0; i < teo.length; i += maxPorHoja) {
+    bloques.push({ area: "Teoría", mats: teo.slice(i, i + maxPorHoja) });
+  }
+  for (let i = 0; i < tal.length; i += maxPorHoja) {
+    bloques.push({ area: "Taller", mats: tal.slice(i, i + maxPorHoja) });
+  }
+  if (bloques.length === 0) {
+    bloques.push({ area: "General", mats: [] });
+  }
+  return bloques;
+}
 
+function generarCanvasHojaRindexSync(estudiantes, matsBloque, areaBloque, idxHoja, totalHojas, fechaHoy, meta, filtroTxt) {
   const PAD = 18;
   const ORD_W = 34;
-  const ALU_W = 195;
-  const GRP_W = 38;
-  const MAT_W = Math.max(58, Math.min(82, Math.floor(820 / Math.max(1, mats.length))));
-  const CW = ORD_W + ALU_W + GRP_W + mats.length * MAT_W;
-  const W = Math.max(880, CW + PAD * 2);
-  const SCALE = 1.5;
-  const HDR_H = 44;
+  const ALU_W = 192;
+  const GRP_W = 36;
+  const SUB_W = 34;
+  const MAT_W = SUB_W * 8;
+  const CW = ORD_W + ALU_W + GRP_W + Math.max(1, matsBloque.length) * MAT_W;
+  const W = Math.max(920, CW + PAD * 2);
+  const SCALE = 1.4;
+  const HDR_TOP_H = 28;
+  const HDR_SUB_H = 20;
+  const HDR_TOTAL_H = HDR_TOP_H + HDR_SUB_H;
   const ROW_H = 22;
-  const H = PAD + 52 + 10 + HDR_H + estudiantes.length * ROW_H + 26 + PAD;
+  const H = PAD + 52 + 10 + HDR_TOTAL_H + estudiantes.length * ROW_H + 28 + PAD;
 
   const canvas = document.createElement("canvas");
-  canvas.width = W * SCALE;
-  canvas.height = H * SCALE;
+  canvas.width = Math.round(W * SCALE);
+  canvas.height = Math.round(H * SCALE);
   const ctx = canvas.getContext("2d");
   ctx.scale(SCALE, SCALE);
 
@@ -6048,6 +6086,9 @@ function generarImagenPlanillaGeneralBlobSync() {
 
   let y = PAD;
   const imgEscudo = typeof obtenerEscudoCanvasSync === "function" ? obtenerEscudoCanvasSync() : null;
+  const grupoLinea = meta.grupoTaller ? `  ·  Grupos: ${meta.grupoTaller}` : "";
+
+  // Encabezado institucional
   ctx.fillStyle = "#1e3a8a";
   ctx.fillRect(PAD, y, W - PAD * 2, 50);
   if (typeof dibujarEscudoHeaderCanvas === "function") {
@@ -6059,50 +6100,81 @@ function generarImagenPlanillaGeneralBlobSync() {
   ctx.fillText('E.E.S.T. N° 2 "PBRO. MANUEL DE SAN GINÉS" — SAN FERNANDO', xTit, y + 20);
   ctx.fillStyle = "#dbeafe";
   ctx.font = "bold 11.5px Arial, sans-serif";
-  ctx.fillText(`PLANILLA DE CALIFICACIONES  ·  ${meta.curso}  ·  ${meta.ciclo}${grupoLinea}`, xTit, y + 38);
+  ctx.fillText(`RINDEX / PLANILLA GENERAL (${areaBloque.toUpperCase()})  ·  ${meta.curso}  ·  ${meta.ciclo}${grupoLinea}`, xTit, y + 38);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 11px Arial, sans-serif";
-  ctx.fillText(`Fecha: ${fechaHoy}`, W - PAD - 10, y + 20);
+  ctx.fillText(`Fecha: ${fechaHoy}  ·  Hoja ${idxHoja + 1} de ${totalHojas}`, W - PAD - 10, y + 20);
   ctx.fillStyle = "#bfdbfe";
-  ctx.fillText(`${estudiantes.length} estudiantes`, W - PAD - 10, y + 38);
+  ctx.fillText(`${estudiantes.length} estudiantes · ${filtroTxt}`, W - PAD - 10, y + 38);
   ctx.textAlign = "left";
   y += 60;
 
-  // Encabezado tabla
+  // Encabezado de tabla (2 filas: Materia arriba + 8 subcolumnas abajo)
   let cx = PAD;
-  const drawHdrCell = (txt, w, bg, fg, align = "center") => {
-    ctx.fillStyle = bg;
-    ctx.fillRect(cx, y, w, HDR_H);
+  const drawFixedHdr = (txt, w, align = "center") => {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(cx, y, w, HDR_TOTAL_H);
     ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 0.9;
-    ctx.strokeRect(cx, y, w, HDR_H);
-    ctx.fillStyle = fg;
-    ctx.font = "bold 9.5px Arial, sans-serif";
-    const lines = envolverTextoCanvas(ctx, txt, w - 6).slice(0, 3);
-    const startY = y + Math.max(13, (HDR_H - lines.length * 11) / 2 + 9);
-    lines.forEach((ln, idx) => {
-      if (align === "left") ctx.fillText(truncarTextoCanvas(ctx, ln, w - 6), cx + 4, startY + idx * 11);
-      else {
-        ctx.textAlign = "center";
-        ctx.fillText(truncarTextoCanvas(ctx, ln, w - 4), cx + w / 2, startY + idx * 11);
-        ctx.textAlign = "left";
-      }
-    });
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx, y, w, HDR_TOTAL_H);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 10px Arial, sans-serif";
+    if (align === "left") {
+      ctx.fillText(txt, cx + 5, y + HDR_TOTAL_H / 2 + 4);
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillText(txt, cx + w / 2, y + HDR_TOTAL_H / 2 + 4);
+      ctx.textAlign = "left";
+    }
     cx += w;
   };
 
-  drawHdrCell("ORD", ORD_W, "#e2e8f0", "#0f172a");
-  drawHdrCell("ESTUDIANTE", ALU_W, "#e2e8f0", "#0f172a", "left");
-  drawHdrCell("GRP", GRP_W, "#e2e8f0", "#0f172a");
-  mats.forEach(m => {
-    const esTal = esMateriaDeTaller(m);
-    drawHdrCell(limpiarNombreMateria(m.nombre), MAT_W, esTal ? "#dbeafe" : "#f1f5f9", esTal ? "#0d47a1" : "#0f172a");
-  });
-  y += HDR_H;
+  drawFixedHdr("ORD", ORD_W);
+  drawFixedHdr("ESTUDIANTE", ALU_W, "left");
+  drawFixedHdr("GRP", GRP_W);
 
-  // Filas estudiantes
+  const subLabels = ["1°V", "1°C", "2°V", "2°C", "Int1", "Dic", "Feb", "Fin"];
+  matsBloque.forEach(m => {
+    const esTal = esMateriaDeTaller(m);
+    const esResTal = Boolean(m.esResumenTallerCB);
+    const bgTop = esResTal ? "#1e3a8a" : (esTal ? "#dbeafe" : "#f1f5f9");
+    const fgTop = esResTal ? "#ffffff" : (esTal ? "#0d47a1" : "#0f172a");
+    const nomMat = limpiarNombreMateria(m.nombre);
+
+    ctx.fillStyle = bgTop;
+    ctx.fillRect(cx, y, MAT_W, HDR_TOP_H);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx, y, MAT_W, HDR_TOP_H);
+
+    ctx.fillStyle = fgTop;
+    ctx.font = "bold 10.5px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(truncarTextoCanvas(ctx, nomMat, MAT_W - 10), cx + MAT_W / 2, y + 18);
+    ctx.textAlign = "left";
+
+    subLabels.forEach((sl, sIdx) => {
+      const sx = cx + sIdx * SUB_W;
+      ctx.fillStyle = sIdx === 7 ? (esResTal ? "#dbeafe" : "#e2e8f0") : "#f8fafc";
+      ctx.fillRect(sx, y + HDR_TOP_H, SUB_W, HDR_SUB_H);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(sx, y + HDR_TOP_H, SUB_W, HDR_SUB_H);
+      ctx.fillStyle = sIdx === 7 ? "#0f172a" : "#334155";
+      ctx.font = sIdx === 7 ? "bold 9.5px Arial, sans-serif" : "bold 9px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(sl, sx + SUB_W / 2, y + HDR_TOP_H + 14);
+      ctx.textAlign = "left";
+    });
+    cx += MAT_W;
+  });
+
+  const yTablaTop = y;
+  y += HDR_TOTAL_H;
+
+  // Filas de estudiantes
   estudiantes.forEach((est, rIdx) => {
     const tachado = esEstudianteTachado(est);
     const bgBase = tachado ? "#f1f5f9" : (rIdx % 2 === 1 ? "#f8fafc" : "#ffffff");
@@ -6112,11 +6184,11 @@ function generarImagenPlanillaGeneralBlobSync() {
     // Ord
     ctx.fillStyle = bgBase;
     ctx.fillRect(cx, y, ORD_W, ROW_H);
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = "#475569";
     ctx.lineWidth = 0.7;
     ctx.strokeRect(cx, y, ORD_W, ROW_H);
     ctx.fillStyle = tachado ? "#64748b" : "#0f172a";
-    ctx.font = "bold 10.5px Arial, sans-serif";
+    ctx.font = "bold 10px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(String(est.orden), cx + ORD_W / 2, y + 15);
     ctx.textAlign = "left";
@@ -6127,7 +6199,7 @@ function generarImagenPlanillaGeneralBlobSync() {
     ctx.fillRect(cx, y, ALU_W, ROW_H);
     ctx.strokeRect(cx, y, ALU_W, ROW_H);
     ctx.fillStyle = tachado ? "#64748b" : "#0f172a";
-    ctx.font = "bold 10.5px Arial, sans-serif";
+    ctx.font = "bold 10px Arial, sans-serif";
     ctx.fillText(truncarTextoCanvas(ctx, est.nombre + (tachado ? " (Baja)" : ""), ALU_W - 8), cx + 4, y + 15);
     cx += ALU_W;
 
@@ -6136,48 +6208,108 @@ function generarImagenPlanillaGeneralBlobSync() {
     ctx.fillRect(cx, y, GRP_W, ROW_H);
     ctx.strokeRect(cx, y, GRP_W, ROW_H);
     ctx.fillStyle = "#1e40af";
-    ctx.font = "bold 10px Arial, sans-serif";
+    ctx.font = "bold 9.5px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(grpCorto, cx + GRP_W / 2, y + 15);
     ctx.textAlign = "left";
     cx += GRP_W;
 
-    // Materias
-    mats.forEach(m => {
+    // 8 columnas por materia
+    matsBloque.forEach(m => {
       const nm = (est.notas && est.notas[m.indice]) || {};
-      const cell = obtenerCeldaCompactaPlanillaImagen(nm);
-      ctx.fillStyle = cell.bg;
-      ctx.fillRect(cx, y, MAT_W, ROW_H);
-      ctx.strokeRect(cx, y, MAT_W, ROW_H);
-      ctx.fillStyle = cell.fg;
-      ctx.font = `${cell.bold ? "bold " : ""}10px Arial, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(truncarTextoCanvas(ctx, cell.txt, MAT_W - 4), cx + MAT_W / 2, y + 15);
-      ctx.textAlign = "left";
+      SUB_CAMPOS.forEach((sc, sIdx) => {
+        const sx = cx + sIdx * SUB_W;
+        const celda = obtenerCeldaRindexValorYClase(nm, sc.key);
+        const st = celda.txt === "Int."
+          ? { bg: "#fef3c7", fg: "#b45309", bold: true }
+          : (celda.txt === "-" ? { bg: bgBase, fg: "#94a3b8", bold: false } : obtenerColoresCeldaCanvas(celda.txt));
+
+        ctx.fillStyle = st.bg;
+        ctx.fillRect(sx, y, SUB_W, ROW_H);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(sx, y, SUB_W, ROW_H);
+
+        ctx.fillStyle = st.fg;
+        ctx.font = `${(st.bold || sIdx === 7) ? "bold " : ""}9.5px Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(truncarTextoCanvas(ctx, celda.txt, SUB_W - 3), sx + SUB_W / 2, y + 15);
+        ctx.textAlign = "left";
+      });
       cx += MAT_W;
     });
 
     y += ROW_H;
   });
 
+  // Líneas separadoras gruesas entre materias para lectura clara
+  const yTablaFin = y;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.4;
+  let lx = PAD + ORD_W + ALU_W + GRP_W;
+  for (let i = 0; i <= matsBloque.length; i++) {
+    ctx.beginPath();
+    ctx.moveTo(lx, yTablaTop);
+    ctx.lineTo(lx, yTablaFin);
+    ctx.stroke();
+    lx += MAT_W;
+  }
+
+  // Pie explicativo
   ctx.fillStyle = "#475569";
   ctx.font = "bold 10px Arial, sans-serif";
-  ctx.fillText("Referencia: Muestra Calif. Final si está cerrada, o 1°C/2°C (en amarillo si debe intensificar), o 1°V/2°V.", PAD, y + 16);
+  ctx.fillText("Columnas por materia: 1°V · 1°C · 2°V · 2°C · Int1 · Dic · Feb · Fin (Int. = Debe intensificar).", PAD, y + 17);
 
   if (typeof dibujarMarcaAguaEscudoCanvas === "function") {
-    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.045);
+    dibujarMarcaAguaEscudoCanvas(ctx, W, H, imgEscudo, PAD + 60, 0.04);
   }
 
   return canvasABlobPNGSync(canvas);
 }
 
+function generarImagenesPlanillaGeneralBlobsSync() {
+  const mostrarTachados = Boolean(document.getElementById("chkMostrarTachadosPlanilla")?.checked);
+  const mats = obtenerMateriasOrdenadasVisualmente();
+  const estudiantes = (estado.estudiantes || []).filter(est => mostrarTachados || !esEstudianteTachado(est));
+  if (estudiantes.length === 0) throw new Error("No hay estudiantes para generar la imagen.");
+
+  const hoy = new Date();
+  const fechaHoy = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  const meta = obtenerMetadatosEncabezadoImpresion();
+  const filtroTxt = mostrarTachados ? "Incluye tachados" : "Solo activos";
+  const bloques = dividirMateriasEnBloquesRindex(mats, 4);
+  const cursoSlug = meta.curso.replace(/\s+/g, "_");
+
+  return bloques.map((blq, idx) => {
+    const blob = generarCanvasHojaRindexSync(
+      estudiantes,
+      blq.mats,
+      blq.area,
+      idx,
+      bloques.length,
+      fechaHoy,
+      meta,
+      filtroTxt
+    );
+    const areaSlug = blq.area.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const sufijo = bloques.length > 1 ? `_Hoja${idx + 1}de${bloques.length}_${areaSlug}` : "";
+    return {
+      blob,
+      nombreArchivo: `Rindex_${cursoSlug}_${meta.cicloNum}${sufijo}.png`
+    };
+  });
+}
+
 async function enviarPlanillaGeneralImagen() {
   try {
-    const blob = generarImagenPlanillaGeneralBlobSync();
+    mostrarToast("⏳ Generando imágenes del Rindex completo...", 3000);
+    const items = generarImagenesPlanillaGeneralBlobsSync();
     const meta = obtenerMetadatosEncabezadoImpresion();
-    const cursoSlug = meta.curso.replace(/\s+/g, "_");
-    const nombreArchivo = `Planilla_${cursoSlug}_${meta.cicloNum}.png`;
-    await compartirODescargarImagenPNG(blob, nombreArchivo, `Planilla — ${meta.curso}`, `Planilla de Calificaciones — ${meta.curso} (${meta.ciclo})`);
+    await compartirODescargarImagenesPNG(
+      items,
+      `Rindex — ${meta.curso}`,
+      `Planilla General (Rindex completo) — ${meta.curso} (${meta.ciclo})`
+    );
   } catch (err) {
     mostrarToast("⚠️ " + err.message, 4000);
   }
@@ -6201,29 +6333,25 @@ function imprimirPlanillaGeneralRindex() {
   const meta = obtenerMetadatosEncabezadoImpresion();
   const grupoLinea = meta.grupoTaller ? ` · Grupos: ${meta.grupoTaller}` : "";
   const filtroTxt = mostrarTachados ? "Incluye tachados / pases / bajas" : "Solo estudiantes activos";
-
-  const MATS_POR_HOJA = 4;
-  const bloquesMats = [];
-  for (let i = 0; i < mats.length; i += MATS_POR_HOJA) {
-    bloquesMats.push(mats.slice(i, i + MATS_POR_HOJA));
-  }
-  if (bloquesMats.length === 0) bloquesMats.push([]);
+  const bloques = dividirMateriasEnBloquesRindex(mats, 4);
 
   let pagesHTML = "";
-  bloquesMats.forEach((matsBloque, bIdx) => {
+  bloques.forEach((blq, bIdx) => {
+    const matsBloque = blq.mats;
     let tabla = `<table class="rindex-print-table"><thead><tr>
       <th rowspan="2" style="width:28px;">Ord</th>
       <th rowspan="2" style="min-width:155px; text-align:left;">Estudiante</th>
       <th rowspan="2" style="width:42px;">Grp</th>`;
     matsBloque.forEach(m => {
       const esTal = esMateriaDeTaller(m);
-      const bgH = esTal ? "#e8f0fe" : "#f1f5f9";
-      const fgH = esTal ? "#0d47a1" : "#0f172a";
-      tabla += `<th colspan="8" style="background:${bgH}; color:${fgH};">${escHtml(limpiarNombreMateria(m.nombre))}</th>`;
+      const esResTal = Boolean(m.esResumenTallerCB);
+      const bgH = esResTal ? "#1e3a8a" : (esTal ? "#e8f0fe" : "#f1f5f9");
+      const fgH = esResTal ? "#ffffff" : (esTal ? "#0d47a1" : "#0f172a");
+      tabla += `<th colspan="8" style="background:${bgH}; color:${fgH}; border-left:2px solid #0f172a;">${escHtml(limpiarNombreMateria(m.nombre))}</th>`;
     });
     tabla += `</tr><tr>`;
     matsBloque.forEach(() => {
-      tabla += `<th>1°V</th><th>1°C</th><th>2°V</th><th>2°C</th><th>Int1</th><th>Dic</th><th>Feb</th><th>Fin</th>`;
+      tabla += `<th style="border-left:2px solid #0f172a;">1°V</th><th>1°C</th><th>2°V</th><th>2°C</th><th>Int1</th><th>Dic</th><th>Feb</th><th>Fin</th>`;
     });
     tabla += `</tr></thead><tbody>`;
 
@@ -6236,10 +6364,10 @@ function imprimirPlanillaGeneralRindex() {
         <td>${escHtml(grpCorto)}</td>`;
       matsBloque.forEach(m => {
         const nm = (est.notas && est.notas[m.indice]) || {};
-        SUB_CAMPOS.forEach(sc => {
-          const valCelda = nm[sc.key] || "";
-          const clColor = obtenerClaseColorNota(valCelda);
-          tabla += `<td class="${clColor}">${valCelda ? escHtml(valCelda) : "-"}</td>`;
+        SUB_CAMPOS.forEach((sc, sIdx) => {
+          const celda = obtenerCeldaRindexValorYClase(nm, sc.key);
+          const brdL = sIdx === 0 ? ' style="border-left:2px solid #0f172a;"' : "";
+          tabla += `<td class="${celda.cls}"${brdL}>${escHtml(celda.txt)}</td>`;
         });
       });
       tabla += `</tr>`;
@@ -6253,12 +6381,12 @@ function imprimirPlanillaGeneralRindex() {
             <img src="logo.png" class="print-crest-sm" alt="" onerror="this.style.display='none'">
             <div>
               <div class="rindex-hdr-title">E.E.S.T. N° 2 "Pbro. Dr. Manuel de San Ginés" — San Fernando</div>
-              <div class="rindex-hdr-sub">PLANILLA GENERAL DE CALIFICACIONES (RINDEX) — ${escHtml(meta.curso)} · ${escHtml(meta.ciclo)}${escHtml(grupoLinea)}</div>
+              <div class="rindex-hdr-sub">PLANILLA GENERAL DE CALIFICACIONES (RINDEX — ${escHtml(blq.area.toUpperCase())}) — ${escHtml(meta.curso)} · ${escHtml(meta.ciclo)}${escHtml(grupoLinea)}</div>
             </div>
           </div>
           <div class="rindex-hdr-right">
             Fecha: ${fechaHoy}<br>
-            ${filtroTxt} · Hoja ${bIdx + 1} de ${bloquesMats.length}
+            ${filtroTxt} · Hoja ${bIdx + 1} de ${bloques.length}
           </div>
         </div>
         ${tabla}
