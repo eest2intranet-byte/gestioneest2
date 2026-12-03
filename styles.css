@@ -6928,3 +6928,63 @@ html[data-theme="dark"] .badge-aprob-dia-parcial {
 html[data-theme="dark"] .asist-student-row.asist-row-aprob-all {
   border-left-color: #14b8a6 !important;
 }
+
+
+/* ============================================================================
+   V54: SEMÁFORO DE INASISTENCIAS (<10 VERDE | 10-20 AMARILLO | 20-25 NARANJA | 25+ ROJO)
+   ============================================================================ */
+.badge-orange {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fb923c;
+}
+
+.faltas-verde {
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+  font-weight: 800 !important;
+}
+
+.faltas-amarillo {
+  background-color: #fef9c3 !important;
+  color: #a16207 !important;
+  font-weight: 800 !important;
+}
+
+.faltas-naranja {
+  background-color: #ffedd5 !important;
+  color: #c2410c !important;
+  font-weight: 800 !important;
+}
+
+.faltas-rojo {
+  background-color: #fee2e2 !important;
+  color: #dc2626 !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="dark"] .badge-orange {
+  background: rgba(234, 88, 12, 0.28) !important;
+  color: #fdba74 !important;
+  border: 1px solid rgba(251, 146, 60, 0.55) !important;
+}
+
+html[data-theme="dark"] .faltas-verde {
+  background-color: rgba(22, 163, 74, 0.24) !important;
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .faltas-amarillo {
+  background-color: rgba(202, 138, 4, 0.26) !important;
+  color: #fde047 !important;
+}
+
+html[data-theme="dark"] .faltas-naranja {
+  background-color: rgba(234, 88, 12, 0.30) !important;
+  color: #fdba74 !important;
+}
+
+html[data-theme="dark"] .faltas-rojo {
+  background-color: rgba(220, 38, 38, 0.30) !important;
+  color: #fca5a5 !important;
+}

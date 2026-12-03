@@ -1469,6 +1469,58 @@ function obtenerEstadoAprobadasDelDiaEstudiante(est, bloquesDiaTurno) {
   return res;
 }
 
+function obtenerNivelColorInasistencias(totalRaw) {
+  const tot = Number(totalRaw) || 0;
+  if (tot >= 28) {
+    return {
+      nivel: "ROJO_28",
+      claseCelda: "faltas-rojo",
+      claseBadge: "badge-danger",
+      colorHex: "#dc2626",
+      textoBadge: `🚨 Acum: ${tot} (Rige 75%)`,
+      textoAnillo: "🚨 Límite 28 alcanzado (Rige 75% por materia)"
+    };
+  }
+  if (tot >= 25) {
+    return {
+      nivel: "ROJO_25",
+      claseCelda: "faltas-rojo",
+      claseBadge: "badge-danger",
+      colorHex: "#dc2626",
+      textoBadge: `🚨 Acum: ${tot} (Cerca de 28)`,
+      textoAnillo: "🚨 A 3 o menos faltas del límite de 28"
+    };
+  }
+  if (tot >= 20) {
+    return {
+      nivel: "NARANJA",
+      claseCelda: "faltas-naranja",
+      claseBadge: "badge-orange",
+      colorHex: "#ea580c",
+      textoBadge: `⚠️ Acum: ${tot} (Citar 20)`,
+      textoAnillo: "⚠️ Alerta 20 inasistencias (2° Citación)"
+    };
+  }
+  if (tot >= 10) {
+    return {
+      nivel: "AMARILLO",
+      claseCelda: "faltas-amarillo",
+      claseBadge: "badge-warn",
+      colorHex: "#ca8a04",
+      textoBadge: `🔔 Acum: ${tot} (Citar 10)`,
+      textoAnillo: "🔔 Alerta 10 inasistencias (1° Citación)"
+    };
+  }
+  return {
+    nivel: "VERDE",
+    claseCelda: "faltas-verde",
+    claseBadge: "badge-ok",
+    colorHex: "#16a34a",
+    textoBadge: `Acum: ${tot}`,
+    textoAnillo: "En regla (< 10 faltas)"
+  };
+}
+
 function renderListaAsistencia() {
   const cont = document.getElementById("listaAsistenciaContainer");
   const contTachados = document.getElementById("contenedorTachadosAsistencia");
@@ -1554,11 +1606,9 @@ function renderListaAsistencia() {
       else if (estadoAlu === "T") t++;
 
       const totalAnual = (est.inasistencias && est.inasistencias.total) ? est.inasistencias.total : 0;
-      let claseBadgeFaltas = "badge-ok";
-      let textoAlerta = `Acum: ${totalAnual}`;
-      if (totalAnual >= 28) { claseBadgeFaltas = "badge-danger"; textoAlerta = `🚨 Acum: ${totalAnual} (Rige 75%)`; }
-      else if (totalAnual >= 20) { claseBadgeFaltas = "badge-danger"; textoAlerta = `⚠️ Acum: ${totalAnual} (Citar 20)`; }
-      else if (totalAnual >= 10) { claseBadgeFaltas = "badge-warn"; textoAlerta = `🔔 Acum: ${totalAnual} (Citar 10)`; }
+      const semFaltas = obtenerNivelColorInasistencias(totalAnual);
+      const claseBadgeFaltas = semFaltas.claseBadge;
+      const textoAlerta = semFaltas.textoBadge;
 
       const infoAprobDia = obtenerEstadoAprobadasDelDiaEstudiante(est, bloquesDiaTurnoAsist);
       let badgeAprobDiaHTML = "";
@@ -2362,7 +2412,7 @@ function generarImagenInformeAlumnoBlobSync(est) {
   ctx.fillText(`DNI: ${est.dni || "-"}`, PAD + 440, y + 18);
   ctx.fillText(`GRUPO: ${est.grupo || "-"}`, PAD + 590, y + 18);
   ctx.textAlign = "right";
-  ctx.fillStyle = totFaltas >= 20 ? "#b91c1c" : "#0f172a";
+  ctx.fillStyle = obtenerNivelColorInasistencias(totFaltas).colorHex;
   ctx.fillText(`TOTAL INASISTENCIAS: ${totFaltas}`, PAD + CW - 8, y + 18);
   ctx.textAlign = "left";
   y += 36;
@@ -2613,7 +2663,7 @@ function renderTablaAcumuladoInasistencias() {
   (estado.estudiantes || []).forEach(est => {
     if (esEstudianteTachado(est)) return;
     const tot = (est.inasistencias && est.inasistencias.total) || 0;
-    const clTot = tot >= 20 ? "cal-rojo" : (tot >= 10 ? "val-TEP" : "");
+    const clTot = obtenerNivelColorInasistencias(tot).claseCelda;
     html += `<tr><td>${est.orden}</td><td class="td-left">${est.nombre}</td><td>${est.grupo}</td>`;
     MESES_LISTA.forEach(m => {
       const val = (est.inasistencias && est.inasistencias.meses && est.inasistencias.meses[m]) || 0;
@@ -4170,18 +4220,9 @@ function construirSeccionGraficosAsistenciaHTML(est, resumenPorMateria) {
   jornadasEstimadas = Math.max(fechasUnicasNormales.size, Math.ceil(totFaltas + 10), 40);
 
   const porcentajeAnual = Math.max(0, Math.min(100, Math.round(((jornadasEstimadas - totFaltas) / jornadasEstimadas) * 100)));
-  let colorAnillo = "#16a34a";
-  let textoEstadoAnual = "En regla (< 10 faltas)";
-  if (totFaltas >= 28) {
-    colorAnillo = "#dc2626";
-    textoEstadoAnual = "🚨 Límite 28 alcanzado (Rige 75% por materia)";
-  } else if (totFaltas >= 20) {
-    colorAnillo = "#ea580c";
-    textoEstadoAnual = "⚠️ Alerta 20 inasistencias (2° Citación)";
-  } else if (totFaltas >= 10) {
-    colorAnillo = "#d97706";
-    textoEstadoAnual = "🔔 Alerta 10 inasistencias (1° Citación)";
-  }
+  const semAnillo = obtenerNivelColorInasistencias(totFaltas);
+  const colorAnillo = semAnillo.colorHex;
+  const textoEstadoAnual = semAnillo.textoAnillo;
 
   let maxMes = 4;
   MESES_LISTA.forEach(m => {
@@ -4461,7 +4502,7 @@ function renderVistaAlumno() {
             <strong>Curso:</strong> ${escHtml((estado.cursoActual || "").replace(/_/g, " "))} &nbsp;|&nbsp;
             <strong>DNI:</strong> ${escHtml(est.dni || "Sin cargar")} &nbsp;|&nbsp;
             <strong>Grupo:</strong> ${escHtml(est.grupo)} &nbsp;|&nbsp;
-            <strong>Faltas Acumuladas:</strong> <b style="color:#b91c1c;">${totFaltas}</b>
+            <strong>Faltas Acumuladas:</strong> <span class="badge ${obtenerNivelColorInasistencias(totFaltas).claseBadge}">${totFaltas}</span>
           </div>
           ${(!esFam && !puedeEditarAlumnoCurso) ? `<div style="margin-top:5px;"><span class="badge badge-warn">Solo consulta</span></div>` : ''}
         </div>
