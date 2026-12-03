@@ -64,8 +64,88 @@ function esMateriaDeTaller(mat) {
   return palabrasTaller.some(p => nom.indexOf(p) !== -1);
 }
 
+const ORDEN_FORMACION_GENERAL_CS = [
+  "LITERATURA",
+  "INGLES",
+  "EDUCACION FISICA",
+  "SALUD Y ADOLESCENCIA",
+  "POLITICA Y CIUDADANIA",
+  "FILOSOFIA",
+  "HISTORIA",
+  "GEOGRAFIA",
+  "ARTE"
+];
+
+const ORDEN_TALLER_CB_OFICIAL = [
+  "PROCEDIMIENTOS TECNICOS",
+  "LENGUAJES TECNOLOGICOS",
+  "SISTEMAS TECNOLOGICOS"
+];
+
+function obtenerListaOrdenCalificadorActual() {
+  const meta = typeof obtenerMetaCurso === "function" ? obtenerMetaCurso(estado.cursoActual) : null;
+  let anio = (meta && meta.anio >= 1 && meta.anio <= 7) ? meta.anio : 0;
+  if (!anio && typeof detectarAnioDesdeNombreCurso === "function") {
+    anio = detectarAnioDesdeNombreCurso(estado.cursoActual) || 0;
+  }
+  let esp = (meta && meta.modalidad && meta.modalidad !== "SIN_CLASIFICAR") ? meta.modalidad : "";
+  if (!esp) {
+    if (anio >= 1 && anio <= 3) esp = "CICLO_BASICO";
+    else if (typeof detectarEspecialidadCurso === "function") esp = detectarEspecialidadCurso(estado.cursoActual, estado.materias);
+  }
+
+  let listaCat = [];
+  if (esp && anio && typeof obtenerMateriasCatalogo === "function") {
+    listaCat = obtenerMateriasCatalogo(esp, anio) || [];
+  }
+
+  const normFG = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9 ]/gi, "").replace(/\s+/g, " ").trim().toUpperCase();
+
+  if (anio >= 4 && listaCat.length > 0) {
+    const fg = [];
+    const resto = [];
+    listaCat.forEach(item => {
+      const k = normFG(item.nombre);
+      const idxFG = ORDEN_FORMACION_GENERAL_CS.indexOf(k);
+      if (idxFG !== -1) fg.push({ item, idxFG });
+      else resto.push(item);
+    });
+    fg.sort((x, y) => x.idxFG - y.idxFG);
+    return [...fg.map(x => x.item.nombre), ...resto.map(x => x.nombre)];
+  }
+
+  if (anio >= 1 && anio <= 3 && listaCat.length > 0) {
+    return listaCat.map(x => x.nombre);
+  }
+
+  return [...ORDEN_FORMACION_GENERAL_CS, ...ORDEN_TALLER_CB_OFICIAL];
+}
+
+function obtenerPosicionCalificadorMateria(mat, listaOficial) {
+  if (!mat || !Array.isArray(listaOficial) || listaOficial.length === 0) return 9999;
+  const kMat = claveMateriaNormalizada(quitarPrefijoGenericoMateria(mat.nombre));
+  if (!kMat) return 9999;
+
+  // 1. Coincidencia exacta normalizada (evita falsos cruces como "Física" vs "Educación Física")
+  for (let i = 0; i < listaOficial.length; i++) {
+    const kOf = claveMateriaNormalizada(quitarPrefijoGenericoMateria(listaOficial[i]));
+    if (kOf && kOf === kMat) return i;
+  }
+
+  // 2. Coincidencia flexible (para abreviaturas como "Resis. y Ens. de los Mat.", "Dis. y Proc. Mecánico", "Inst. y Aplic. de la Energía")
+  for (let i = 0; i < listaOficial.length; i++) {
+    const kOf = claveMateriaNormalizada(quitarPrefijoGenericoMateria(listaOficial[i]));
+    if (!kOf) continue;
+    if ((kMat === "FISICA" && kOf.includes("EDUCACION")) || (kOf === "FISICA" && kMat.includes("EDUCACION"))) continue;
+    if (materiasCoincidenNombre(mat.nombre, listaOficial[i])) return i;
+  }
+
+  return 9999;
+}
+
 function obtenerMateriasOrdenadasVisualmente() {
   const lista = [...(estado.materias || [])];
+  const listaOficial = obtenerListaOrdenCalificadorActual();
   return lista.sort((a, b) => {
     const peso = (m) => {
       if (m.esResumenTallerCB) return 2;
@@ -74,6 +154,11 @@ function obtenerMateriasOrdenadasVisualmente() {
     const pa = peso(a);
     const pb = peso(b);
     if (pa !== pb) return pa - pb;
+
+    const posA = obtenerPosicionCalificadorMateria(a, listaOficial);
+    const posB = obtenerPosicionCalificadorMateria(b, listaOficial);
+    if (posA !== posB) return posA - posB;
+
     return a.indice - b.indice;
   });
 }
