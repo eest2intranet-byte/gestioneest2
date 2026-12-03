@@ -1422,6 +1422,53 @@ function obtenerValorAusenciaActual() {
   return 0.5;
 }
 
+function obtenerEstadoAprobadasDelDiaEstudiante(est, bloquesDiaTurno) {
+  const res = { totalProgramadas: 0, aprobadas: [], todasAprobadas: false };
+  if (!est || !Array.isArray(bloquesDiaTurno) || bloquesDiaTurno.length === 0) return res;
+
+  const grpAluNorm = normalizarLetraGrupo(est.grupo);
+  const matsDelDia = [];
+
+  bloquesDiaTurno.forEach(b => {
+    if (!b || !b.materia) return;
+    const nomMat = String(b.materia || "").trim();
+    if (!nomMat) return;
+    const esTalB = !esBloqueEdFisica(b) && (String(b.modalidad || "").toUpperCase() === "TALLER" || Boolean(b.esTaller));
+    if (esTalB) {
+      const grpB = normalizarLetraGrupo(b.grupo);
+      if (grpB !== "ALL" && grpAluNorm !== "ALL" && grpB !== grpAluNorm) return;
+    }
+    if (!matsDelDia.some(m => materiasCoincidenNombre(m, nomMat))) {
+      matsDelDia.push(nomMat);
+    }
+  });
+
+  res.totalProgramadas = matsDelDia.length;
+  if (matsDelDia.length === 0) return res;
+
+  const matsPlanilla = (estado.materias || []).filter(m => !m.esResumenTallerCB);
+
+  matsDelDia.forEach(nomMatHorario => {
+    const matObj = matsPlanilla.find(m => materiasCoincidenNombre(m.nombre, nomMatHorario));
+    if (!matObj) return;
+    const notasMat = (est.notas && est.notas[matObj.indice]) || {};
+    const finStr = String(notasMat.final || calcularCalificacionFinalMateria(notasMat) || "").trim();
+    const finNum = parsearNotaNumerica(finStr);
+    if (!isNaN(finNum) && finNum >= 4) {
+      const nombreLimpio = quitarPrefijoGenericoMateria(matObj.nombre);
+      const nombreCorto = matObj.esSubTallerCB ? abreviarSubModuloTallerCB(matObj.nombre) : nombreLimpio;
+      res.aprobadas.push({
+        nombre: nombreLimpio,
+        nombreCorto: nombreCorto,
+        nota: finStr
+      });
+    }
+  });
+
+  res.todasAprobadas = res.totalProgramadas > 0 && res.aprobadas.length === res.totalProgramadas;
+  return res;
+}
+
 function renderListaAsistencia() {
   const cont = document.getElementById("listaAsistenciaContainer");
   const contTachados = document.getElementById("contenedorTachadosAsistencia");
@@ -1496,6 +1543,8 @@ function renderListaAsistencia() {
       </div>
     `;
   } else {
+    const fechaAsistActual = formatearFechaInput();
+    const bloquesDiaTurnoAsist = obtenerBloquesDelDiaYTurno(fechaAsistActual, turnoSelNombre, false);
     let html = "";
     lista.forEach(est => {
       const estadoAlu = asistenciaActual[est.filaHoja] || "P";
@@ -1511,8 +1560,23 @@ function renderListaAsistencia() {
       else if (totalAnual >= 20) { claseBadgeFaltas = "badge-danger"; textoAlerta = `⚠️ Acum: ${totalAnual} (Citar 20)`; }
       else if (totalAnual >= 10) { claseBadgeFaltas = "badge-warn"; textoAlerta = `🔔 Acum: ${totalAnual} (Citar 10)`; }
 
+      const infoAprobDia = obtenerEstadoAprobadasDelDiaEstudiante(est, bloquesDiaTurnoAsist);
+      let badgeAprobDiaHTML = "";
+      if (infoAprobDia.aprobadas.length > 0) {
+        const detTooltip = infoAprobDia.aprobadas.map(x => `${x.nombre} (${x.nota})`).join(" · ");
+        const detLista = infoAprobDia.aprobadas.map(x => `${x.nombreCorto} (${x.nota})`).join(", ");
+        if (infoAprobDia.todasAprobadas) {
+          const txtBadge = infoAprobDia.totalProgramadas === 1
+            ? `🎓 Aprobada hoy: ${detLista}`
+            : `🎓 Aprobó todas hoy (${infoAprobDia.aprobadas.length}/${infoAprobDia.totalProgramadas}): ${detLista}`;
+          badgeAprobDiaHTML = `<div class="asist-aprob-dia-wrap"><span class="badge badge-aprob-dia-all" title="${escHtml(detTooltip)}">${escHtml(txtBadge)}</span></div>`;
+        } else {
+          badgeAprobDiaHTML = `<div class="asist-aprob-dia-wrap"><span class="badge badge-aprob-dia-parcial" title="${escHtml(detTooltip)}">🎓 Ya aprobó hoy: ${escHtml(detLista)}</span></div>`;
+        }
+      }
+
       html += `
-        <div class="asist-student-row status-${estadoAlu}">
+        <div class="asist-student-row status-${estadoAlu} ${infoAprobDia.todasAprobadas ? 'asist-row-aprob-all' : ''}">
           <div class="stu-info">
             <div class="stu-name">${est.orden}. ${est.nombre}</div>
             <div class="stu-meta">
@@ -1522,6 +1586,7 @@ function renderListaAsistencia() {
               }
               <span class="badge ${claseBadgeFaltas}">${textoAlerta}</span>
             </div>
+            ${badgeAprobDiaHTML}
             <div class="stu-actions-inline">
               ${totalAnual >= 10 ? `<button type="button" class="btn-outline btn-stu-mini" onclick="prepararActaDesdeAlumno(${est.filaHoja}, 'INASISTENCIAS')">📄 Acta</button>` : ""}
               <button type="button" class="btn-outline btn-stu-mini" title="Editar N° de Orden, Nombre o Grupo" onclick="editarDatosEstudiante(${est.filaHoja})">✏️ Editar</button>
