@@ -1,12 +1,17 @@
-const CACHE_NAME = 'eest2-supabase-v55';
+const CACHE_NAME = 'eest2-supabase-v56';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './catalogo_materias.js',
   './core.js',
+  './auth_roles.js',
+  './cursos_horarios.js',
   './supabase-api.js',
-  './academico.js',
+  './asistencia.js',
+  './calificaciones.js',
+  './alumno_familias.js',
+  './actas.js',
   './parte.js',
   './ayuda.js',
   './personal_home.js',
